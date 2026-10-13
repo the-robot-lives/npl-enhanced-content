@@ -20,6 +20,7 @@
 import { deriveSummary } from '../shared/summary.js';
 import { normalizeMd } from '../shared/mdsource.js';
 import { parseMarks } from '../shared/marks.js';
+import { cdataSource } from '../shared/cdata.js';
 
 /** One extracted record. Shape is normative; see spec/extraction.md §2. */
 export interface SemRecord {
@@ -104,6 +105,7 @@ const CHROME_CLASSES = [
   // reading bundle (R/W1)
   'sem-code-chrome',
   'sem-code-status',
+  'sem-code-render',
   'sem-references-backlinks',
   'sem-references-link',
   'sem-popover',
@@ -503,10 +505,12 @@ function buildEvent(el: Element): Payload {
 function buildCode(el: Element): Payload {
   // `source` is VERBATIM — the one field whose whitespace is content
   // (spec/schema/sem-code.md, machine contract). Line-wrapping spans and
-  // <mark> are read through; chrome is skipped.
+  // <mark> are read through; chrome is skipped. A CDATA section (or its
+  // HTML-parsed comment form) is unwrapped raw — no entity decoding,
+  // whitespace intact; without one the plain text read applies unchanged.
   const pre = el.querySelector('pre');
   const code = pre ? pre.querySelector('code') || pre : null;
-  const source = code ? collectText(code, isChrome) : '';
+  const source = code ? (cdataSource(code) ?? collectText(code, isChrome)) : '';
   const lines = source === '' ? 0 : source.split('\n').length;
   return {
     fields: {

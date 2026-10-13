@@ -233,6 +233,10 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
 mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
   background: color-mix(in srgb, var(--sem-accent) 14%, transparent);
   box-shadow: -1rem 0 0 color-mix(in srgb, var(--sem-accent) 14%, transparent); }
+/* render option — the listing shown as HTML instead of the source */
+:is(sem-code, .sem-code)[data-render] > pre { display: none; }
+.sem-code-render { padding: .9rem 1rem; border-top: 1px solid var(--sem-border);
+  overflow-x: auto; }
 
 /* markdown — the element's text is Markdown; the Markdown bundle (or the
    Lit wrapper) renders it into .sem-md-body and keeps the normalised
@@ -636,7 +640,7 @@ th[aria-sort="descending"] .sem-data-sort::after { content: "↓"; opacity: 1; c
    <details> are opened by fallback/target on `beforeprint`; CSS cannot. */
 @media print {
   .sem-facts-chrome, .sem-quiz-options, .sem-views-tabs, .sem-note-summary,
-  .sem-code-chrome, .sem-popover, .sem-references-backlinks, .sem-references-link,
+  .sem-code-chrome, .sem-code-render, .sem-popover, .sem-references-backlinks, .sem-references-link,
   sem-reader, .sem-reader, .sem-table-chrome, .sem-source-chrome, .sem-source-fence,
   .sem-md-chrome, .sem-md-raw, .sem-data-tools, .sem-data-modal { display: none !important; }
   .sem-md-body { display: block !important; }

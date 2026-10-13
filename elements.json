@@ -1229,7 +1229,7 @@
       "family": "sem",
       "source": "spec/schema/sem-code.md",
       "summary": "A source listing with provenance.",
-      "description": "A source listing with provenance. The element exists because plain `<pre><code>` cannot carry a filename, a language, or a set of emphasised lines that a machine can read back, and because copy / wrap are reading affordances that need JS. The listing itself is **verbatim**: whitespace inside `<code>` is content, never normalised.",
+      "description": "A source listing with provenance. The element exists because plain `<pre><code>` cannot carry a filename, a language, or a set of emphasised lines that a machine can read back, and because copy / paste / render / save / wrap are reading affordances that need JS. The listing itself is **verbatim**: whitespace inside `<code>` is content, never normalised.",
       "attributes": [
         {
           "name": "lang",
@@ -1270,6 +1270,14 @@
           "allowedValues": [],
           "default": "copy",
           "description": "(optional): comma flags from `copy`, `wrap`; Unknown flags are ignored."
+        },
+        {
+          "name": "options",
+          "required": false,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "(optional): comma flags from `copy`, `paste`, `render`, `save` — the card controls, one button per enabled flag in the order written, e.g. `options=\"copy,render,save\"`. `paste` replaces the listing with the clipboard text (announces `Pasted`; an empty clipboard announces `Clipboard empty` and replaces nothing; reading that fails or is unavailable announces `Paste failed` — without Clipboard `readText` the button is not rendered, as with `copy`). `render` toggles a rendered view of the listing (`.sem-code-render` panel; the listing is treated as HTML — authored content, shown only on click, reflected through `aria-pressed` and `data-render`). `save` downloads the listing as `code.<lang>` (`code.txt` when there is no usable `lang`). `options` and `controls` may both be set: both button sets appear, `options` first, flags deduplicated. Unknown flags are ignored."
         },
         {
           "name": "id",
