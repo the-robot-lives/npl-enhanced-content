@@ -1,5 +1,9 @@
 # Schema — `sem-progress`
 
+A completion meter: one number between 0 and 1 shown as a labelled bar and a percentage.
+
+`value` is required and canonical in 0..1 - out-of-range values render clamped while the attribute keeps what you wrote. `label` names the meter (default `progress`); `status="done"` by convention means value 1. Pre-set `role="meter"` and the `aria-value*` attributes as in the example so assistive tech works without JavaScript. Gotcha: JS-off the value reads as `label :: N%` text - no fake bar is drawn.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-progress.cy.js`. Changes here precede spec changes
 precede code.
@@ -18,6 +22,10 @@ fake bar. `status="done"` ⇔ value 1 by convention.
 ```html
 <sem-progress value="0.62" label="coverage"
      role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.62"></sem-progress>
+
+<!-- variants -->
+<sem-progress value="1" label="rollout" status="done" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="1"></sem-progress>
+<sem-progress value="0.05" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0.05"></sem-progress>
 ```
 
 Class-form alias (conventions Appendix A): `div.sem-progress[data-value][data-label]`.

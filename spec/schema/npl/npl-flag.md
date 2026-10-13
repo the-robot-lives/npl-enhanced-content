@@ -1,5 +1,9 @@
 # Schema — `npl-flag`
 
+One tunable flag row: a name, a value, and click-to-apply.
+
+The value renders verbatim and is checked only when the name implies a numeric range - `freq` in the name means 0..1, `factor` means -10..10, `threshold` means any number. An out-of-range or non-numeric value is not an error: the flag renders with a warning class. Clicking toggles `data-applied` and fires `npl-flags-change`. Usable standalone or inside `npl-flags`.
+
 Contract per conventions.md v0.6 and the namespace recipe in
 `src/lit/npl/index.ts`. Child of `npl-flags` (`npl-flags.md`); usable
 standalone. Mirrors the sem-* prose contracts in `spec/schema/*.md`:
@@ -10,6 +14,10 @@ this file is the BDD source of truth for `test/unit/npl-flag.test.ts`.
 
 ```html
 <npl-flag name="calm_factor" value="0.5"></npl-flag>
+
+<!-- variants -->
+<npl-flag name="curiosity_freq" value="0.8"></npl-flag>
+<npl-flag name="focus_threshold" value="abc"></npl-flag>
 ```
 
 Class-form alias (conventions Appendix A, npl namespace):

@@ -1,5 +1,9 @@
 # Schema — `sem-data-visualizer`
 
+A container that turns one or more data sources into sortable tables with named views, an editable query and a full-page viewer.
+
+Wrap `sem-data-source` children, plus optional `sem-data-join` and `sem-data-query` declaration children. The container is the unit of enhancement, of deep links (`#dv=<id>&view=...`, `&q=...`, `modal=1`) and of the modal viewer; give it an `id` so copy-link and the modal work. Gotchas: it mints no records itself - the sources mint; without JavaScript the authored text reads as pre-wrapped text.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-data-visualizer.cy.js`. Changes here precede spec changes
 precede code.
@@ -24,6 +28,27 @@ authored text reads as pre-wrapped text).
     | access | 200     | 15 min   | true    | 2026-01-05 |
     | id     | 1000    | 1 hour   | false   | 2026-02-14 |
   </sem-data-source>
+</sem-data-visualizer>
+
+<!-- variants: join + query declarations; a file-loaded source -->
+<sem-data-visualizer id="dv-joins">
+  <sem-data-source data-name="Users" data-format="table">
+    | user-id | name |
+    | :------ | :--- |
+    | u1      | kim  |
+  </sem-data-source>
+  <sem-data-source data-name="Orders" data-format="table">
+    | order | user-id |
+    | :---- | :------ |
+    | o-9   | u1      |
+  </sem-data-source>
+  <sem-data-join name="user-orders" left="Users" right="Orders" on="user-id"></sem-data-join>
+  <sem-data-query>SELECT name, order FROM user-orders</sem-data-query>
+</sem-data-visualizer>
+
+<sem-data-visualizer id="dv-remote">
+  <sem-data-source data-name="Releases" data-format="json" data-path="data.items"
+                   source="/data/releases.json"></sem-data-source>
 </sem-data-visualizer>
 ```
 

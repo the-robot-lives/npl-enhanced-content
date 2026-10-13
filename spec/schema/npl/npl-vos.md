@@ -1,12 +1,8 @@
 # Schema — `npl-vos`
 
-Display-only bracket for an NPL vector-of-self block
-(`src/lit/npl/npl-vos.ts`): the psychodynamic state an NPL persona
-brackets each substantive response with — id, ego, mood, super-ego,
-optional collective (source: NPL `vos` blocks, npl-full.md
-"Psychodynamic State"). One component renders one bracket; `phase`
-marks which half of the bracket it is. When vector-of-self is active it
-subsumes standalone `<npl-mood>` — do not author both.
+A vector-of-self bracket: the persona's inner state - impulse, reality-tested approach, mood, standards, and an optional system-level observation - around each substantive response.
+
+Each child element carries its part name as `data-vos="<part>"` (the bare `vos="<part>"` spelling also reads): `id`, `ego`, `mood`, `super-ego`, `collective`. `phase` (`entry` or `exit`) marks which half of the bracket this is. Gotchas: rows render in canonical order whatever the authored order; vector-of-self subsumes the standalone mood chip - do not author both.
 
 Contract per conventions.md v0.6 and the namespace recipe in
 `src/lit/npl/index.ts`.
@@ -20,6 +16,16 @@ Contract per conventions.md v0.6 and the namespace recipe in
   <p data-vos="mood">🔥 — energized by the profiling work</p>
   <p data-vos="super-ego">internalized standards — what should be upheld here</p>
   <p data-vos="collective">system-level observation from outside the persona</p>
+</npl-vos>
+
+<!-- variants -->
+<npl-vos phase="exit">
+  <p data-vos="mood">🙂 - tension resolved</p>
+  <p vos="collective">fleet-wide the same pattern holds</p>
+</npl-vos>
+<npl-vos phase="entry">
+  <p data-vos="id">ship it now</p>
+  <p data-vos="ego">ship behind a flag instead</p>
 </npl-vos>
 ```
 

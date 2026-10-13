@@ -1,11 +1,8 @@
 # Schema — `npl-poa`
 
-The NPL plan-of-action block: a decision tree with weighted reasoning.
-Source is the NPL `poa` block — a ```mermaid fence for the decision
-tree, a `<reasoning>` element with the weighted paths, and a
-`<selected>` element naming the chosen option. Display-only: the
-component never loads mermaid or any runtime library, so the tree
-degrades to its own source, which reads as a plain code block.
+A plan-of-action card: a mermaid decision tree, the weighted reasoning behind each path, and the chosen option highlighted.
+
+Author the tree as a `pre > code.language-mermaid` fence, a `<reasoning>` element with the weighted paths, and a `<selected>` element naming the choice. `direction` (`lr` default, or `td`) declares the intended flow. Gotcha: no diagram runtime is ever loaded - the tree stays as its own readable source, stamped so a host that wants to render it later can key on the attribute.
 
 Contract per conventions.md v0.6 and the namespace recipe in
 `src/lit/npl/index.ts`.
@@ -22,6 +19,14 @@ Contract per conventions.md v0.6 and the namespace recipe in
     A --[40%]--> C: why this is less preferred
   </reasoning>
   <selected>Path B — 90% weight; lowest migration cost.</selected>
+</npl-poa>
+
+<!-- variants -->
+<npl-poa direction="td">
+  <pre><code class="language-mermaid">graph TD
+  A{Choice} -->|majority| B[Path B]</code></pre>
+  <reasoning>B is cheapest.</reasoning>
+  <selected>Path B</selected>
 </npl-poa>
 ```
 

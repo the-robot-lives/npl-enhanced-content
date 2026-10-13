@@ -41,6 +41,8 @@ export class SemMediaGallery extends LitElement {
     :host {
       display: block;
     }
+    /* --sem-* tokens with the demo look as fallback (same channel as the
+       light-DOM tiers); one accent, one radius per role, one focus ring. */
     .sr-only {
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
@@ -53,22 +55,24 @@ export class SemMediaGallery extends LitElement {
     @media (max-width: 720px) { .grid { grid-template-columns: repeat(2, 1fr); } }
     @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
     .card {
-      display: block; width: 100%; border: none; background: #1e1e2e;
+      display: block; width: 100%; border: none; background: var(--sem-surface, #1e1e2e);
       border-radius: 8px; overflow: hidden; cursor: pointer; padding: 0;
-      color: #cdd6f4; text-align: left; font: inherit;
+      color: var(--sem-fg, #cdd6f4); text-align: left; font: inherit;
       transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
     .card:hover, .card:focus-visible {
       transform: scale(1.02);
       box-shadow: 0 4px 16px rgba(0,0,0,0.4);
-      outline: 2px solid #89b4fa;
+    }
+    .card:focus-visible {
+      outline: 2px solid var(--sem-accent, #89b4fa); outline-offset: 2px;
     }
     .card-media {
       width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block;
-      background: #181825;
+      background: var(--sem-bg, #181825);
     }
     .card-caption {
-      padding: 0.5rem 0.75rem; font-size: 0.85rem; color: #a6adc8;
+      padding: 0.5rem 0.75rem; font-size: 0.8125rem; color: var(--sem-muted, #a6adc8);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     /* lightbox */
@@ -80,19 +84,18 @@ export class SemMediaGallery extends LitElement {
       max-width: 90vw; max-height: 85vh; display: flex; flex-direction: column;
       align-items: center; gap: 0.75rem;
     }
-    .lb-media { max-width: 100%; max-height: 70vh; border-radius: 4px; }
-    .lb-caption { color: #cdd6f4; font-size: 0.95rem; }
+    .lb-media { max-width: 100%; max-height: 70vh; border-radius: 8px; }
+    .lb-caption { color: var(--sem-fg, #cdd6f4); font-size: 0.95rem; }
     .lb-controls { display: flex; gap: 0.5rem; align-items: center; }
     .lb-btn {
       background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
-      color: #cdd6f4; border-radius: 6px; padding: 0.4rem 0.9rem;
-      cursor: pointer; font-size: 0.9rem;
+      color: var(--sem-fg, #cdd6f4); border-radius: 6px; padding: 0.4rem 0.9rem;
+      cursor: pointer; font-size: 0.8125rem;
     }
-    .lb-btn:hover, .lb-btn:focus-visible {
-      background: rgba(255,255,255,0.22); outline: 2px solid #89b4fa;
-    }
+    .lb-btn:hover { background: rgba(255,255,255,0.22); }
+    .lb-btn:focus-visible { outline: 2px solid var(--sem-accent, #89b4fa); outline-offset: 2px; }
     .lb-close { position: fixed; top: 1rem; right: 1rem; z-index: 1001; }
-    .lb-counter { color: #a6adc8; font-size: 0.85rem; }
+    .lb-counter { color: var(--sem-muted, #a6adc8); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
   `;
 
   connectedCallback(): void {
@@ -151,7 +154,9 @@ export class SemMediaGallery extends LitElement {
     const total = this.#parsed.length;
     return html`
       <div class="lb-backdrop" @click=${this.#backdropClick} @keydown=${this.#keyBound}>
-        <div class="lb-content" @click=${(e: Event) => e.stopPropagation()}>
+        <div class="lb-content" role="dialog" aria-modal="true" aria-label="Media viewer"
+          @click=${(e: Event) => e.stopPropagation()}
+        >
           ${item.mime?.startsWith('video/')
             ? html`<video class="lb-media" controls autoplay src=${item.src}></video>`
             : html`<img class="lb-media" src=${item.src} alt=${item.caption}>`}
@@ -159,7 +164,7 @@ export class SemMediaGallery extends LitElement {
           <div class="lb-controls">
             <button class="lb-btn" aria-label="Previous" ?disabled=${this.#lightboxIndex <= 0}
               @click=${() => this.#prev()}>Previous</button>
-            <span class="lb-counter">${this.#lightboxIndex + 1} / ${total}</span>
+            <span class="lb-counter" aria-live="polite">${this.#lightboxIndex + 1} / ${total}</span>
             <button class="lb-btn" aria-label="Next" ?disabled=${this.#lightboxIndex >= total - 1}
               @click=${() => this.#next()}>Next</button>
           </div>

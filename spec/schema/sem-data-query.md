@@ -1,5 +1,9 @@
 # Schema — `sem-data-query`
 
+The page's editable default query: one SQL-subset SELECT whose results render as a table under the query box.
+
+The element text is the query: `SELECT ... FROM <bucket> [WHERE ...] [ORDER BY ...] [LIMIT ...]`. Readers edit it in place, re-run it (debounced, or with Ctrl/Cmd+Enter), and share the edit through the `#dv=<id>&q=...` deep link. Gotchas: no JOIN in the grammar - reference a `sem-data-join` bucket by name; the authored text is never rewritten, edits are session-only presentation.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-data-visualizer.cy.js`. Changes here precede spec changes
 precede code.
@@ -17,6 +21,10 @@ text (it *is* the document's record of the default query).
 
 ```html
 <sem-data-query>SELECT name, port FROM services WHERE ready = true ORDER BY port LIMIT 5</sem-data-query>
+
+<!-- variants -->
+<sem-data-query>SELECT name, port FROM services WHERE ready = true</sem-data-query>
+<sem-data-query>SELECT name, port FROM user-orders ORDER BY port LIMIT 10</sem-data-query>
 ```
 
 Class-form alias (conventions Appendix A): `.sem-data-query`.

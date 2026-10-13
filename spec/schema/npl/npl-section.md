@@ -1,15 +1,17 @@
 # Schema — `npl-section`
 
-Generic typed section for NPL prompt-section blocks
-(`src/lit/npl/npl-section.ts`): display-only chrome over untouched
-authored content — a labelled header for known types, a warning box for
-unknown ones. Light DOM per the namespace recipe; content stays
-searchable/copyable.
+A typed section: a labelled header over your content, for the standard NPL prompt-section types.
+
+`type` is required and one of the known tokens: `alg`, `alg-pseudo`, `diagram`, `example`, `format`, `logic`, `note`, `syntax`, `template`. Gotchas: a missing or unknown type is never fatal - the content renders plain with a visible warning class; `type="note"` is deliberately plain because `sem-note` owns the callout behaviour.
 
 ## Authoring form
 
 ```html
 <npl-section type="example">body HTML</npl-section>
+
+<!-- variants -->
+<npl-section type="syntax">SELECT name FROM services</npl-section>
+<npl-section type="walkthrough">unknown type - renders plain with a warning class</npl-section>
 ```
 
 Class-form alias (conventions Appendix A, npl namespace):

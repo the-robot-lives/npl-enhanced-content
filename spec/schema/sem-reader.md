@@ -1,5 +1,9 @@
 # Schema — `sem-reader`
 
+The reading toolbar for a long document: outline, progress bar, focus mode, text size and face, colour scheme, print, audience picker.
+
+One per document, as chrome only - it renders no content and extraction ignores it. `controls` picks the features (`outline`, `progress` by default; plus `focus`, `type`, `color`, `print`, `audience`); `outline-depth` caps the generated outline (default 3, starts at h2). Preferences persist in localStorage; the audience choice lives in the URL hash so links carry it. An authored `<nav aria-label="Contents">` child is used verbatim as the JS-off outline. Gotcha: without JavaScript the toolbar is absent - the browser's own zoom, print and colour-scheme controls cover the same needs.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-reader.cy.js`. Changes here precede spec changes precede code.
 
@@ -21,6 +25,15 @@ One per document, a direct child of the root wrapper.
 
 ```html
 <sem-reader controls="outline,progress,focus,type,color,print,audience" outline-depth="3"></sem-reader>
+
+<!-- variants -->
+<sem-reader></sem-reader>
+<sem-reader controls="outline" outline-depth="2"></sem-reader>
+<sem-reader controls="outline,progress,type,color">
+  <nav aria-label="Contents">
+    <ul><li><a href="#intro">Intro</a></li></ul>
+  </nav>
+</sem-reader>
 ```
 
 Class-form alias (conventions Appendix A): `div.sem-reader[data-controls][data-outline-depth]`. Parameters are read

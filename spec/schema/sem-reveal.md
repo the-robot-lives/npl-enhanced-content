@@ -1,5 +1,9 @@
 # Schema — `sem-reveal`
 
+A question-and-answer disclosure: the answer is folded under a summary the reader clicks open.
+
+`summary` labels the closed state - omit it and the first body line (max 60 characters) becomes the label. `collapsed` starts the reveal hidden; without it the answer shows immediately. The component wraps the element in native `<details>`, so click and keyboard toggling work and, without JavaScript, the content is simply fully visible. Gotcha: a reveal is exposition, not an assertion - for citable claim pairs use `sem-fact`.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-reveal.cy.js`. Changes here precede spec changes
 precede code.
@@ -20,6 +24,14 @@ content is fully visible (summary as a small-caps heading).
 ```html
 <sem-reveal summary="Why not localStorage?" collapsed>
   Tokens in localStorage are readable by any script on the page…
+</sem-reveal>
+
+<!-- variants -->
+<sem-reveal collapsed>
+  No summary authored - the first body line (max 60 chars) becomes the label.
+</sem-reveal>
+<sem-reveal summary="Open by default">
+  No collapsed attribute - the answer shows immediately.
 </sem-reveal>
 ```
 

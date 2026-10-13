@@ -34,7 +34,7 @@ export class SemDetails extends SemElement {
       span.textContent = h.textContent;
       span.setAttribute('role', 'button');
       span.setAttribute('tabindex', '0');
-      span.setAttribute('aria-label', 'reveal');
+      span.setAttribute('aria-label', 'Reveal answer');
       const reveal = () => {
         span.className = 'sem-highlight sem-revealed';
         span.removeAttribute('role');

@@ -1,8 +1,8 @@
 # Schema — `npl-mindread`
 
-Theory-of-mind reading of the other party — the display upgrade of the NPL
-`<npl-mindread>` block (NoizuPromptLingo `npl/npl-full.md` §3.6 Social
-Cognition). Source block:
+A theory-of-mind reading: what the author believes the other party intends, feels and needs, and how the author adapts.
+
+Author `subject`, `signals` (typed `signal` children), `inferred` (`motive`, `mood`, `cognitive`, `unspoken`) and `adaptation`; `confidence` (0..1) grades the guess and is clamped and marked when out of range. Gotchas: a reading is a guess until corrected; a signal with an unknown or missing type renders shown, with its chip marked. Source block:
 
 ```html
 <npl-mindread>
@@ -36,6 +36,17 @@ Contract per conventions.md v0.6 and the namespace recipe in
     <unspoken>Reassurance that it'll be ready.</unspoken>
   </inferred>
   <adaptation>Working solution first; edge cases deferred. Short replies.</adaptation>
+</npl-mindread>
+
+<!-- variants -->
+<npl-mindread confidence="1.4">
+  <subject>Reviewer</subject>
+  <signals><signal type="mood">unknown signal type - shown, chip marked</signal></signals>
+  <adaptation>Answer the checklist directly.</adaptation>
+</npl-mindread>
+<npl-mindread>
+  <subject>User</subject>
+  <adaptation>Short answers only.</adaptation>
 </npl-mindread>
 ```
 

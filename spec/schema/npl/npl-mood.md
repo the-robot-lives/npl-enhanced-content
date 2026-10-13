@@ -1,8 +1,8 @@
 # Schema — `npl-mood`
 
-Affective-state chip (display-only). Source: NPL mood blocks — the block's
-emoji and optional qualifier ride the `mood` attribute; its tone, context
-and approach annotations ride optional children.
+A mood chip: one emoji plus an optional qualifier, with optional tone, context and approach notes.
+
+`mood` is required - one emoji then an optional qualifier (`"🙂 wistful"`; a lone emoji is valid). The three optional children (`.npl-mood-tone`, `-context`, `-approach`) group into a generated detail panel. Gotchas: the self-closing form `<npl-mood mood="..."/>` is the whole chip; when vector-of-self is active it subsumes this element - do not author both.
 
 ## Authoring form
 
@@ -12,6 +12,9 @@ and approach annotations ride optional children.
   <div class="npl-mood-context">draft reply to a cold opener</div>
   <div class="npl-mood-approach">ask one concrete question</div>
 </npl-mood>
+
+<npl-mood mood="🔥 sharp"/>
+<npl-mood mood="🌀 scattered"></npl-mood>
 ```
 
 Self-closing form is valid with no children at all:

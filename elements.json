@@ -49,8 +49,8 @@
       "name": "npl-agent",
       "family": "npl",
       "source": "spec/schema/npl/npl-agent.md",
-      "summary": "",
-      "description": "",
+      "summary": "An agent definition card: names an NPL agent, states its archetype and contract version, and carries its behavioural spec.",
+      "description": "An agent definition card: names an NPL agent, states its archetype and contract version, and carries its behavioural spec. The header fields ride attributes - `name`, `type` and `version` required, `extends` optional - and the body prose is left untouched. Gotcha: nothing validates the fields; they render as authored.",
       "attributes": [
         {
           "name": "name",
@@ -110,14 +110,14 @@
         }
       ],
       "children": [],
-      "example": "<npl-agent name=\"scout\" type=\"scout\" version=\"0.3\" extends=\"base-agent\">\nLong-form description and behavioural spec prose.\n</npl-agent>"
+      "example": "<npl-agent name=\"scout\" type=\"scout\" version=\"0.3\" extends=\"base-agent\">\nLong-form description and behavioural spec prose.\n</npl-agent>\n\n<!-- variants -->\n<npl-agent name=\"coder\" type=\"coder\" version=\"0.6\">\nImplementation notes and behavioural spec prose.\n</npl-agent>"
     },
     {
       "name": "npl-artifact",
       "family": "npl",
       "source": "spec/schema/npl/npl-artifact.md",
-      "summary": "A structured output block with metadata — the display of an NPL artifact (Lit `NplArtifact`, `src/lit/npl/npl-artifact.ts`).",
-      "description": "A structured output block with metadata — the display of an NPL artifact (Lit `NplArtifact`, `src/lit/npl/npl-artifact.ts`). Display-only: no events, no state; the authored children carry the data and the upgrade turns them into display chrome in place.",
+      "summary": "A labelled output block: a titled artifact - text, code, markdown - whose content renders preformatted, or sandboxed in an iframe when it is SVG.",
+      "description": "A labelled output block: a titled artifact - text, code, markdown - whose content renders preformatted, or sandboxed in an iframe when it is SVG. Author `<title>` and `<content>` children; `type` picks the treatment. Gotcha: `type=\"svg\"` routes the content through a sandboxed iframe with scripts, same-origin, forms and popups all disabled - untrusted SVG is never inlined; every other value (or no type) renders the content preformatted.",
       "attributes": [
         {
           "name": "type",
@@ -162,14 +162,14 @@
           "note": ""
         }
       ],
-      "example": "<npl-artifact type=\"code\">\n  <title>Q3 revenue breakdown</title>\n  <content>def q3(): return rows(\"2026-Q3\")</content>\n</npl-artifact>"
+      "example": "<npl-artifact type=\"code\">\n  <title>Q3 revenue breakdown</title>\n  <content>def q3(): return rows(\"2026-Q3\")</content>\n</npl-artifact>\n\n<!-- variants -->\n<npl-artifact type=\"markdown\">\n  <title>Notes</title>\n  <content>**preformatted** markdown source</content>\n</npl-artifact>\n<npl-artifact type=\"svg\">\n  <title>Icon</title>\n  <content><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\"></svg></content>\n</npl-artifact>"
     },
     {
       "name": "npl-cot",
       "family": "npl",
       "source": "spec/schema/npl/cot.md",
-      "summary": "Chain-of-thought block: the steps of an NPL `cot` block's `thought_process` plus its outcome, folded in a native `<details>`.",
-      "description": "Chain-of-thought block: the steps of an NPL `cot` block's `thought_process` plus its outcome, folded in a native `<details>`. Lit component: `src/lit/npl/npl-cot.ts`; toggle is native, so it works without JavaScript.",
+      "summary": "A chain-of-thought block: the model's reasoning steps, folded away under a clickable heading with the final answer left visible.",
+      "description": "A chain-of-thought block: the model's reasoning steps, folded away under a clickable heading with the final answer left visible. Each child step element is one reasoning step and the child carrying the `outcome` attribute is the answer; `collapsed` starts the reasoning folded (native `<details>`, so it also works without JavaScript). Gotcha: the outcome stays outside the fold - it is the point of the block.",
       "attributes": [
         {
           "name": "collapsed",
@@ -206,22 +206,22 @@
       ],
       "children": [
         {
-          "name": "sem-step",
+          "name": "outcome",
           "note": ""
         },
         {
-          "name": "outcome",
+          "name": "sem-step",
           "note": ""
         }
       ],
-      "example": "<npl-cot collapsed>\n  <sem-step>first thought_process step</sem-step>\n  <sem-step>second thought_process step</sem-step>\n  <div outcome>the answer the steps arrive at</div>\n</npl-cot>"
+      "example": "<npl-cot collapsed>\n  <sem-step>first thought_process step</sem-step>\n  <sem-step>second thought_process step</sem-step>\n  <div outcome>the answer the steps arrive at</div>\n</npl-cot>\n\n<!-- variants -->\n<npl-cot>\n  <sem-step>the only step</sem-step>\n  <div outcome>the answer</div>\n</npl-cot>"
     },
     {
       "name": "npl-critique",
       "family": "npl",
       "source": "spec/schema/npl/npl-critique.md",
-      "summary": "Structured critique of one subject from one perspective, with strengths, weaknesses, and a verdict.",
-      "description": "Structured critique of one subject from one perspective, with strengths, weaknesses, and a verdict. Source: NPL critique blocks. Display-only — the component structures authored children; it hides nothing, fires nothing, and owns no state (Lit `NplCritique`, `src/lit/npl/npl-critique.ts`).",
+      "summary": "A structured critique: one subject viewed from one perspective, with strengths, weaknesses and a closing verdict.",
+      "description": "A structured critique: one subject viewed from one perspective, with strengths, weaknesses and a closing verdict. Author any subset of the five children - `subject`, `perspective`, `strengths`, `weaknesses`, `verdict` - and the component labels them, renders the two lists, and highlights the verdict. Gotcha: a list part authored as plain prose (no `item` children) is left as authored, never rewritten.",
       "attributes": [
         {
           "name": "id",
@@ -252,16 +252,20 @@
         {
           "name": "verdict",
           "note": "the closing judgement (one block; rendered as the highlighted line)."
+        },
+        {
+          "name": "item",
+          "note": ""
         }
       ],
-      "example": "<npl-critique id=\"c1\">\n  <subject>the launch prompt</subject>\n  <perspective>security reviewer</perspective>\n  <strengths><item>explicit failure modes</item><item>bounded output</item></strengths>\n  <weaknesses><item>no examples</item></weaknesses>\n  <verdict>ship after one revision</verdict>\n</npl-critique>"
+      "example": "<npl-critique id=\"c1\">\n  <subject>the launch prompt</subject>\n  <perspective>security reviewer</perspective>\n  <strengths><item>explicit failure modes</item><item>bounded output</item></strengths>\n  <weaknesses><item>no examples</item></weaknesses>\n  <verdict>ship after one revision</verdict>\n</npl-critique>\n\n<!-- variants -->\n<npl-critique id=\"c2\">\n  <subject>the deploy script</subject>\n  <verdict>hold - no rollback path</verdict>\n</npl-critique>\n<npl-critique id=\"c3\">\n  <subject>the spec</subject>\n  <strengths>plain prose strength list - left as authored</strengths>\n  <weaknesses><item>none noted</item></weaknesses>\n  <verdict>ship</verdict>\n</npl-critique>"
     },
     {
       "name": "npl-declaration",
       "family": "npl",
       "source": "spec/schema/npl/npl-declaration.md",
-      "summary": "Display-only banner for an NPL declaration block: the version/extension header of a rules document (`src/lit/npl/npl-declaration.ts`).",
-      "description": "Display-only banner for an NPL declaration block: the version/extension header of a rules document (`src/lit/npl/npl-declaration.ts`). The source forms are the NPL fences `⌜NPL@<version>⌝ … ⌞NPL@⌟` (definition) and `⌜extend:NPL@⌝ … ⌞NPL@⌟` (extension); the component renders the banner text the source spells, with the rules content as authored children.",
+      "summary": "A rules-document banner: states the NPL contract version a document is written against - or which document it extends.",
+      "description": "A rules-document banner: states the NPL contract version a document is written against - or which document it extends. `version` is required and shown in the banner mark; `type=\"extension\"` switches the mark to the extend form and `extend-target` names the extended document. The rules content stays as authored children beneath the banner. Gotcha: any `type` other than `definition`/`extension` falls back to `definition`.",
       "attributes": [
         {
           "name": "version",
@@ -312,15 +316,24 @@
           "description": "per the global attribute catalog (conventions.md §2)"
         }
       ],
-      "children": [],
-      "example": "<npl-declaration version=\"0.6\">rules content…</npl-declaration>\n<npl-declaration version=\"0.6\" type=\"extension\" extend-target=\"npl-core\">extending rules…</npl-declaration>"
+      "children": [
+        {
+          "name": "definition",
+          "note": ""
+        },
+        {
+          "name": "extension",
+          "note": ""
+        }
+      ],
+      "example": "<npl-declaration version=\"0.6\">rules content…</npl-declaration>\n<npl-declaration version=\"0.6\" type=\"extension\" extend-target=\"npl-core\">extending rules…</npl-declaration>\n\n<npl-declaration version=\"0.6\" type=\"definition\">explicit definition banner</npl-declaration>"
     },
     {
       "name": "npl-directive",
       "family": "npl",
       "source": "spec/schema/npl/npl-directive.md",
-      "summary": "Inline directive chip: the element form of an NPL inline directive `⟪glyph: instruction | elaboration⟫` or prefix chip `emoji➤ instruction`.",
-      "description": "Inline directive chip: the element form of an NPL inline directive `⟪glyph: instruction | elaboration⟫` or prefix chip `emoji➤ instruction`. Display-only (Lit `NplDirective`, `src/lit/npl/npl-directive.ts`).",
+      "summary": "A directive chip: a short instruction with a leading glyph, the way an NPL prompt carries inline commands.",
+      "description": "A directive chip: a short instruction with a leading glyph, the way an NPL prompt carries inline commands. `glyph` is the required emoji or symbol; `kind=\"prefix\"` renders the arrow-prefix form instead of the bracketed one; `qualifier` adds a trailing label; a `|` in the body separates the elaboration, shown as the hover tooltip. Gotchas: an authored `title` attribute wins over the pipe-derived tooltip; the authored text is never rewritten.",
       "attributes": [
         {
           "name": "glyph",
@@ -368,14 +381,14 @@
         }
       ],
       "children": [],
-      "example": "<npl-directive glyph=\"🔮\" kind=\"directive\" qualifier=\"style\">\n  be terse | because the reader is skimming\n</npl-directive>"
+      "example": "<npl-directive glyph=\"🔮\" kind=\"directive\" qualifier=\"style\">\n  be terse | because the reader is skimming\n</npl-directive>\n\n<!-- variants -->\n<npl-directive glyph=\"🎯\" kind=\"prefix\">cite sources for every claim</npl-directive>\n<npl-directive glyph=\"🧪\">test the fallback path first</npl-directive>"
     },
     {
       "name": "npl-example",
       "family": "npl",
       "source": "spec/schema/npl/npl-example.md",
-      "summary": "Placeholder component proving the `npl-*` pattern end to end (`src/lit/npl/npl-example.ts`).",
-      "description": "Placeholder component proving the `npl-*` pattern end to end (`src/lit/npl/npl-example.ts`). Delete this file together with the component once real components exist; keep the recipe it demonstrates (`src/lit/npl/index.ts` header, `spec/schema/npl/TEMPLATE.md`).",
+      "summary": "A labelled placeholder box proving the `npl-*` component pattern end to end - scheduled for deletion once real components cover the recipe.",
+      "description": "A labelled placeholder box proving the `npl-*` component pattern end to end - scheduled for deletion once real components cover the recipe. `label` sets the rendered label (default `npl-example`); authored children survive beside it, and the element announces itself to the host app with an `npl-example-seen` event. Gotcha: do not build on this element - copy the recipe (`src/lit/npl/index.ts`, `spec/schema/npl/TEMPLATE.md`) instead.",
       "attributes": [
         {
           "name": "label",
@@ -410,15 +423,24 @@
           "description": "per the global attribute catalog (conventions.md §2)"
         }
       ],
-      "children": [],
-      "example": "<npl-example label=\"hello\">authored children survive beside the label</npl-example>"
+      "children": [
+        {
+          "name": "npl-example",
+          "note": ""
+        },
+        {
+          "name": "npl-example-seen",
+          "note": ""
+        }
+      ],
+      "example": "<npl-example label=\"hello\">authored children survive beside the label</npl-example>\n\n<!-- variants -->\n<npl-example>no label - falls back to npl-example</npl-example>\n<npl-example label=\"status\">a custom label</npl-example>"
     },
     {
       "name": "npl-flag",
       "family": "npl",
       "source": "spec/schema/npl/npl-flag.md",
-      "summary": "Child of `npl-flags` (`npl-flags.md`); usable standalone.",
-      "description": "Child of `npl-flags` (`npl-flags.md`); usable standalone. Mirrors the sem-* prose contracts in `spec/schema/*.md`: prose is normative — changes here precede spec changes precede code, and this file is the BDD source of truth for `test/unit/npl-flag.test.ts`.",
+      "summary": "One tunable flag row: a name, a value, and click-to-apply.",
+      "description": "One tunable flag row: a name, a value, and click-to-apply. The value renders verbatim and is checked only when the name implies a numeric range - `freq` in the name means 0..1, `factor` means -10..10, `threshold` means any number. An out-of-range or non-numeric value is not an error: the flag renders with a warning class. Clicking toggles `data-applied` and fires `npl-flags-change`. Usable standalone or inside `npl-flags`. Child of `npl-flags` (`npl-flags.md`); usable standalone. Mirrors the sem-* prose contracts in `spec/schema/*.md`: prose is normative — changes here precede spec changes precede code, and this file is the BDD source of truth for `test/unit/npl-flag.test.ts`.",
       "attributes": [
         {
           "name": "name",
@@ -467,14 +489,14 @@
           "note": ""
         }
       ],
-      "example": "<npl-flag name=\"calm_factor\" value=\"0.5\"></npl-flag>"
+      "example": "<npl-flag name=\"calm_factor\" value=\"0.5\"></npl-flag>\n\n<!-- variants -->\n<npl-flag name=\"curiosity_freq\" value=\"0.8\"></npl-flag>\n<npl-flag name=\"focus_threshold\" value=\"abc\"></npl-flag>"
     },
     {
       "name": "npl-flags",
       "family": "npl",
       "source": "spec/schema/npl/npl-flags.md",
-      "summary": "Container for `npl-flag` children (`npl-flag.md`) plus optional note text.",
-      "description": "Container for `npl-flag` children (`npl-flag.md`) plus optional note text. Mirrors the sem-* prose contracts in `spec/schema/*.md`: prose is normative — changes here precede spec changes precede code, and this file is the BDD source of truth for `test/unit/npl-flags.test.ts`.",
+      "summary": "A group of tunable flags with an optional preset badge - the switchboard of an NPL agent's behaviour.",
+      "description": "A group of tunable flags with an optional preset badge - the switchboard of an NPL agent's behaviour. Children are `npl-flag` rows plus optional note text; `preset` names a known bundle (`minimal`, `full`, `production`, `creative`, `tireless`) shown as a badge. Gotchas: an unknown preset is not an error - it warns and renders with a warning class; omit `preset` entirely for no badge. Container for `npl-flag` children (`npl-flag.md`) plus optional note text. Mirrors the sem-* prose contracts in `spec/schema/*.md`: prose is normative — changes here precede spec changes precede code, and this file is the BDD source of truth for `test/unit/npl-flags.test.ts`.",
       "attributes": [
         {
           "name": "preset",
@@ -515,16 +537,36 @@
         {
           "name": "npl-flag",
           "note": ""
+        },
+        {
+          "name": "minimal",
+          "note": ""
+        },
+        {
+          "name": "full",
+          "note": ""
+        },
+        {
+          "name": "production",
+          "note": ""
+        },
+        {
+          "name": "creative",
+          "note": ""
+        },
+        {
+          "name": "tireless",
+          "note": ""
         }
       ],
-      "example": "<npl-flags preset=\"production\">\n  <npl-flag name=\"calm_factor\" value=\"0.5\"></npl-flag>\n  tuning notes…\n</npl-flags>"
+      "example": "<npl-flags preset=\"production\">\n  <npl-flag name=\"calm_factor\" value=\"0.5\"></npl-flag>\n  tuning notes…\n</npl-flags>\n\n<!-- variants -->\n<npl-flags preset=\"creative\">\n  <npl-flag name=\"calm_factor\" value=\"0.5\"></npl-flag>\n</npl-flags>\n<npl-flags>\n  <npl-flag name=\"verbosity\" value=\"high\"></npl-flag>\n  no preset - no badge\n</npl-flags>"
     },
     {
       "name": "npl-hormones",
       "family": "npl",
       "source": "spec/schema/npl/npl-hormones.md",
-      "summary": "Source block: the NPL synthetic-hormones pump (NoizuPromptLingo `conventions/pumps.yaml`, `synthetic-hormones`) — seven biochemical-analog hormones (Momentum MTM, Tension TNS, Curiosity CRS, Confidenc",
-      "description": "Source block: the NPL synthetic-hormones pump (NoizuPromptLingo `conventions/pumps.yaml`, `synthetic-hormones`) — seven biochemical-analog hormones (Momentum MTM, Tension TNS, Curiosity CRS, Confidence CNF, Affinity AFN, Fatigue FTG, Restlessness RST) drawn as bars with delta arrows and threshold alerts. Display-only: no events, no network, no timers.",
+      "summary": "A hormone-panel readout: seven motivational drives drawn as bars with delta arrows, a compound-state line, and threshold alerts.",
+      "description": "A hormone-panel readout: seven motivational drives drawn as bars with delta arrows, a compound-state line, and threshold alerts. Author `<h>` rows (`name`, `symbol`, `value` in -10..10 - clamped and marked when out of range - `delta`, `trigger`) inside `<panel>`, plus optional `<state>`, `<triggered>` and `<alert>` children. `variant` picks the display: `panel` (default, everything), `bars` (rows only), `alert` (alerts only). Gotcha: `<triggered>` decides which rows highlight - by symbol, name or trigger text; `none` highlights nothing. Source block: the NPL synthetic-hormones pump (NoizuPromptLingo `conventions/pumps.yaml`, `synthetic-hormones`) — seven biochemical-analog hormones (Momentum MTM, Tension TNS, Curiosity CRS, Confidence CNF, Affinity AFN, Fatigue FTG, Restlessness RST) drawn as bars with delta arrows and threshold alerts. Display-only: no events, no network, no timers.",
       "attributes": [
         {
           "name": "variant",
@@ -587,16 +629,48 @@
         {
           "name": "h",
           "note": "`<h>` (one per hormone, inside `panel`): `name` (`string`), `symbol` (`string`), `value` (`number`, range [-10, 10] — out-of-range values are clamped into range and the row is marked `data-clamped`, the raw text mirrored to `data-value`), `delta` (`number`; the sign drives the arrow: positive up `↑`, negative down `↓`, zero or absent flat `→`), `trigger` (`string`)."
+        },
+        {
+          "name": "name",
+          "note": ""
+        },
+        {
+          "name": "symbol",
+          "note": ""
+        },
+        {
+          "name": "value",
+          "note": ""
+        },
+        {
+          "name": "delta",
+          "note": ""
+        },
+        {
+          "name": "trigger",
+          "note": ""
+        },
+        {
+          "name": "panel",
+          "note": ""
+        },
+        {
+          "name": "bars",
+          "note": ""
+        },
+        {
+          "name": "none",
+          "note": ""
         }
       ],
-      "example": "<npl-hormones variant=\"panel\">\n  <panel>\n    <h name=\"Momentum\"     symbol=\"MTM\" value=\"6\"   delta=\"+2\" trigger=\"Tests passed first try\"></h>\n    <h name=\"Restlessness\" symbol=\"RST\" value=\"8.5\" delta=\"-1\" trigger=\"Strategy failed\"></h>\n  </panel>\n  <state>Productive tension</state>\n  <triggered>RST threshold crossed</triggered>\n  <alert hormone=\"RST\" value=\"8.5\" threshold=\"7\" behavior=\"strategy-switch\">\n    Restlessness threshold crossed. Initiating plan-of-action.\n  </alert>\n</npl-hormones>"
+      "example": "<npl-hormones variant=\"panel\">\n  <panel>\n    <h name=\"Momentum\"     symbol=\"MTM\" value=\"6\"   delta=\"+2\" trigger=\"Tests passed first try\"></h>\n    <h name=\"Restlessness\" symbol=\"RST\" value=\"8.5\" delta=\"-1\" trigger=\"Strategy failed\"></h>\n  </panel>\n  <state>Productive tension</state>\n  <triggered>RST threshold crossed</triggered>\n  <alert hormone=\"RST\" value=\"8.5\" threshold=\"7\" behavior=\"strategy-switch\">\n    Restlessness threshold crossed. Initiating plan-of-action.\n  </alert>\n</npl-hormones>\n\n<!-- variants -->\n<npl-hormones variant=\"bars\">\n  <panel>\n    <h name=\"Momentum\" symbol=\"MTM\" value=\"6\" delta=\"+2\"></h>\n  </panel>\n</npl-hormones>\n<npl-hormones variant=\"alert\">\n  <alert hormone=\"RST\" value=\"8.5\" threshold=\"7\" behavior=\"strategy-switch\">Restlessness crossed.</alert>\n</npl-hormones>"
     },
     {
       "name": "npl-intent",
       "family": "npl",
       "source": "spec/schema/npl/intent.md",
-      "summary": "Display-only render of an NPL intent block: goal, scope, outcomes and an assumptions grid.",
-      "description": "Display-only render of an NPL intent block: goal, scope, outcomes and an assumptions grid. Lit `NplIntent` (`src/lit/npl/npl-intent.ts`); this file is the normative source of the BDD spec `test/unit/npl-intent.test.ts`.",
+      "summary": "An intent card: states a goal, its scope, the expected outcomes, and a table of assumptions with confidence levels.",
+      "description": "An intent card: states a goal, its scope, the expected outcomes, and a table of assumptions with confidence levels. Author the four section children - `npl-intent-overview` (the goal), `npl-intent-scope`, `npl-intent-outcomes`, `npl-intent-assumptions` - and the component labels each and renders the assumptions as a grid. Gotchas: sections are optional and a block with none of them gets no chrome; each assumption's `confidence` defaults to an em dash when not authored.",
       "attributes": [],
       "children": [
         {
@@ -616,18 +690,22 @@
           "note": ""
         },
         {
+          "name": "confidence",
+          "note": ""
+        },
+        {
           "name": "npl-intent-assumption",
           "note": "`confidence`: string — default `—`. Rendered into the grid's second column; either spelling, `data-confidence` wins."
         }
       ],
-      "example": "<npl-intent id=\"launch\" kind=\"initiative\">\n  <npl-intent-overview>Ship the fleet dashboard to stage.</npl-intent-overview>\n  <npl-intent-scope>Metrics only; no alerting yet.</npl-intent-scope>\n  <npl-intent-outcomes>\n    <ul><li>One pane per service</li></ul>\n  </npl-intent-outcomes>\n  <npl-intent-assumptions>\n    <npl-intent-assumption confidence=\"high\">SigNoz keeps serving uptime queries.</npl-intent-assumption>\n    <npl-intent-assumption data-confidence=\"medium\">The chart repo stays ArgoCD-watched.</npl-intent-assumption>\n  </npl-intent-assumptions>\n</npl-intent>"
+      "example": "<npl-intent id=\"launch\" kind=\"initiative\">\n  <npl-intent-overview>Ship the fleet dashboard to stage.</npl-intent-overview>\n  <npl-intent-scope>Metrics only; no alerting yet.</npl-intent-scope>\n  <npl-intent-outcomes>\n    <ul><li>One pane per service</li></ul>\n  </npl-intent-outcomes>\n  <npl-intent-assumptions>\n    <npl-intent-assumption confidence=\"high\">SigNoz keeps serving uptime queries.</npl-intent-assumption>\n    <npl-intent-assumption data-confidence=\"medium\">The chart repo stays ArgoCD-watched.</npl-intent-assumption>\n  </npl-intent-assumptions>\n</npl-intent>\n\n<!-- variants -->\n<npl-intent>\n  <npl-intent-overview>Goal only - every other section omitted.</npl-intent-overview>\n</npl-intent>\n\n<npl-intent kind=\"spike\">\n  <npl-intent-assumptions>\n    <npl-intent-assumption>confidence defaults to an em dash</npl-intent-assumption>\n  </npl-intent-assumptions>\n</npl-intent>"
     },
     {
       "name": "npl-mindread",
       "family": "npl",
       "source": "spec/schema/npl/npl-mindread.md",
-      "summary": "Theory-of-mind reading of the other party — the display upgrade of the NPL `<npl-mindread>` block (NoizuPromptLingo `npl/npl-full.md` §3.6 Social Cognition).",
-      "description": "Theory-of-mind reading of the other party — the display upgrade of the NPL `<npl-mindread>` block (NoizuPromptLingo `npl/npl-full.md` §3.6 Social Cognition). Source block: ```html <npl-mindread> <subject>{who — user, collaborator, agent name}</subject> <signals> <signal type=\"tone|pattern|omission|context|contradiction|expertise\">{observed evidence}</signal> </signals> <inferred> <motive>{goal behind the stated request}</motive> <mood>{emotional state}</mood> <cognitive>{how they're thinking}</cognitive> <unspoken>{what they need but haven't articulated}</unspoken> </inferred> <adaptation>{concrete behavioral change}</adaptation> </npl-mindread> ``` Contract per conventions.md v0.6 and the namespace recipe in `src/lit/npl/index.ts`. Display-only: no events, no interactivity.",
+      "summary": "A theory-of-mind reading: what the author believes the other party intends, feels and needs, and how the author adapts.",
+      "description": "A theory-of-mind reading: what the author believes the other party intends, feels and needs, and how the author adapts. Author `subject`, `signals` (typed `signal` children), `inferred` (`motive`, `mood`, `cognitive`, `unspoken`) and `adaptation`; `confidence` (0..1) grades the guess and is clamped and marked when out of range. Gotchas: a reading is a guess until corrected; a signal with an unknown or missing type renders shown, with its chip marked. Source block: ```html <npl-mindread> <subject>{who — user, collaborator, agent name}</subject> <signals> <signal type=\"tone|pattern|omission|context|contradiction|expertise\">{observed evidence}</signal> </signals> <inferred> <motive>{goal behind the stated request}</motive> <mood>{emotional state}</mood> <cognitive>{how they're thinking}</cognitive> <unspoken>{what they need but haven't articulated}</unspoken> </inferred> <adaptation>{concrete behavioral change}</adaptation> </npl-mindread> ``` Contract per conventions.md v0.6 and the namespace recipe in `src/lit/npl/index.ts`. Display-only: no events, no interactivity.",
       "attributes": [
         {
           "name": "confidence",
@@ -649,10 +727,6 @@
         },
         {
           "name": "signal",
-          "note": ""
-        },
-        {
-          "name": "type",
           "note": ""
         },
         {
@@ -680,6 +754,10 @@
           "note": ""
         },
         {
+          "name": "type",
+          "note": ""
+        },
+        {
           "name": "npl-mindread-signal-unknown",
           "note": ""
         },
@@ -688,14 +766,14 @@
           "note": ""
         }
       ],
-      "example": "<npl-mindread confidence=\"0.7\">\n  <subject>User</subject>\n  <signals><signal type=\"tone\">Terse fragments — formality dropped.</signal></signals>\n  <inferred>\n    <motive>Quick resolution over thoroughness.</motive>\n    <mood>😤 Pressured, time-crunched</mood>\n    <cognitive>Execution mode — solutions, not options.</cognitive>\n    <unspoken>Reassurance that it'll be ready.</unspoken>\n  </inferred>\n  <adaptation>Working solution first; edge cases deferred. Short replies.</adaptation>\n</npl-mindread>"
+      "example": "<npl-mindread confidence=\"0.7\">\n  <subject>User</subject>\n  <signals><signal type=\"tone\">Terse fragments — formality dropped.</signal></signals>\n  <inferred>\n    <motive>Quick resolution over thoroughness.</motive>\n    <mood>😤 Pressured, time-crunched</mood>\n    <cognitive>Execution mode — solutions, not options.</cognitive>\n    <unspoken>Reassurance that it'll be ready.</unspoken>\n  </inferred>\n  <adaptation>Working solution first; edge cases deferred. Short replies.</adaptation>\n</npl-mindread>\n\n<!-- variants -->\n<npl-mindread confidence=\"1.4\">\n  <subject>Reviewer</subject>\n  <signals><signal type=\"mood\">unknown signal type - shown, chip marked</signal></signals>\n  <adaptation>Answer the checklist directly.</adaptation>\n</npl-mindread>\n<npl-mindread>\n  <subject>User</subject>\n  <adaptation>Short answers only.</adaptation>\n</npl-mindread>"
     },
     {
       "name": "npl-mode",
       "family": "npl",
       "source": "spec/schema/npl/npl-mode.md",
-      "summary": "Cognitive lens declaration (display-only): the authored `mode` children enumerate the cognitive lenses of an NPL agent; the component renders one chip per lens, marked when the declaration is primary.",
-      "description": "Cognitive lens declaration (display-only): the authored `mode` children enumerate the cognitive lenses of an NPL agent; the component renders one chip per lens, marked when the declaration is primary.",
+      "summary": "A cognitive-lens declaration: one chip per lens the agent reasons through, marked when the declaration is primary.",
+      "description": "A cognitive-lens declaration: one chip per lens the agent reasons through, marked when the declaration is primary. Children are `mode` elements with a required `type` (the lens name - the chip's label); `primary` marks the chips of this declaration as the primary lens. Gotcha: a `mode` without `type` is skipped. Cognitive lens declaration (display-only): the authored `mode` children enumerate the cognitive lenses of an NPL agent; the component renders one chip per lens, marked when the declaration is primary.",
       "attributes": [
         {
           "name": "primary",
@@ -733,17 +811,21 @@
       "children": [
         {
           "name": "mode",
+          "note": ""
+        },
+        {
+          "name": "type",
           "note": "`type`: `string` — required. The lens name; the chip's label. A `mode` without `type` is skipped."
         }
       ],
-      "example": "<npl-mode primary>\n  <mode type=\"reasoning\"></mode>\n  <mode type=\"critic\"></mode>\n</npl-mode>"
+      "example": "<npl-mode primary>\n  <mode type=\"reasoning\"></mode>\n  <mode type=\"critic\"></mode>\n</npl-mode>\n\n<!-- variants -->\n<npl-mode>\n  <mode type=\"reasoning\"></mode>\n</npl-mode>\n<npl-mode primary>\n  <mode type=\"reasoning\"></mode>\n  <mode type=\"critic\"></mode>\n  <mode type=\"planner\"></mode>\n  <mode type=\"historian\"></mode>\n</npl-mode>"
     },
     {
       "name": "npl-mood",
       "family": "npl",
       "source": "spec/schema/npl/npl-mood.md",
-      "summary": "Affective-state chip (display-only).",
-      "description": "Affective-state chip (display-only). Source: NPL mood blocks — the block's emoji and optional qualifier ride the `mood` attribute; its tone, context and approach annotations ride optional children.",
+      "summary": "A mood chip: one emoji plus an optional qualifier, with optional tone, context and approach notes.",
+      "description": "A mood chip: one emoji plus an optional qualifier, with optional tone, context and approach notes. `mood` is required - one emoji then an optional qualifier (`\"🙂 wistful\"`; a lone emoji is valid). The three optional children (`.npl-mood-tone`, `-context`, `-approach`) group into a generated detail panel. Gotchas: the self-closing form `<npl-mood mood=\"...\"/>` is the whole chip; when vector-of-self is active it subsumes this element - do not author both.",
       "attributes": [
         {
           "name": "mood",
@@ -792,14 +874,14 @@
           "note": "the stance the mood implies going forward."
         }
       ],
-      "example": "<npl-mood mood=\"🙂 wistful\">\n  <div class=\"npl-mood-tone\">restrained, unhurried</div>\n  <div class=\"npl-mood-context\">draft reply to a cold opener</div>\n  <div class=\"npl-mood-approach\">ask one concrete question</div>\n</npl-mood>"
+      "example": "<npl-mood mood=\"🙂 wistful\">\n  <div class=\"npl-mood-tone\">restrained, unhurried</div>\n  <div class=\"npl-mood-context\">draft reply to a cold opener</div>\n  <div class=\"npl-mood-approach\">ask one concrete question</div>\n</npl-mood>\n\n<npl-mood mood=\"🔥 sharp\"/>\n<npl-mood mood=\"🌀 scattered\"></npl-mood>"
     },
     {
       "name": "npl-poa",
       "family": "npl",
       "source": "spec/schema/npl/npl-poa.md",
-      "summary": "The NPL plan-of-action block: a decision tree with weighted reasoning.",
-      "description": "The NPL plan-of-action block: a decision tree with weighted reasoning. Source is the NPL `poa` block — a ```mermaid fence for the decision tree, a `<reasoning>` element with the weighted paths, and a `<selected>` element naming the chosen option. Display-only: the component never loads mermaid or any runtime library, so the tree degrades to its own source, which reads as a plain code block.",
+      "summary": "A plan-of-action card: a mermaid decision tree, the weighted reasoning behind each path, and the chosen option highlighted.",
+      "description": "A plan-of-action card: a mermaid decision tree, the weighted reasoning behind each path, and the chosen option highlighted. Author the tree as a `pre > code.language-mermaid` fence, a `<reasoning>` element with the weighted paths, and a `<selected>` element naming the choice. `direction` (`lr` default, or `td`) declares the intended flow. Gotcha: no diagram runtime is ever loaded - the tree stays as its own readable source, stamped so a host that wants to render it later can key on the attribute.",
       "attributes": [
         {
           "name": "direction",
@@ -841,14 +923,14 @@
         }
       ],
       "children": [],
-      "example": "<npl-poa direction=\"lr\">\n  <pre><code class=\"language-mermaid\">graph LR\n  A{Decision} -->|\"90%\"| B[Path B]\n  A -->|\"40%\"| C[Path C]</code></pre>\n  <reasoning>\n    A --[90%]--> B: why this path is weighted high\n    A --[40%]--> C: why this is less preferred\n  </reasoning>\n  <selected>Path B — 90% weight; lowest migration cost.</selected>\n</npl-poa>"
+      "example": "<npl-poa direction=\"lr\">\n  <pre><code class=\"language-mermaid\">graph LR\n  A{Decision} -->|\"90%\"| B[Path B]\n  A -->|\"40%\"| C[Path C]</code></pre>\n  <reasoning>\n    A --[90%]--> B: why this path is weighted high\n    A --[40%]--> C: why this is less preferred\n  </reasoning>\n  <selected>Path B — 90% weight; lowest migration cost.</selected>\n</npl-poa>\n\n<!-- variants -->\n<npl-poa direction=\"td\">\n  <pre><code class=\"language-mermaid\">graph TD\n  A{Choice} -->|majority| B[Path B]</code></pre>\n  <reasoning>B is cheapest.</reasoning>\n  <selected>Path B</selected>\n</npl-poa>"
     },
     {
       "name": "npl-ref",
       "family": "npl",
       "source": "spec/schema/npl/npl-ref.md",
-      "summary": "Display-only rendering of an NPL ref block: post-hoc reflection over a finished turn (assessment, improvements, validation, eval, fine-tune).",
-      "description": "Display-only rendering of an NPL ref block: post-hoc reflection over a finished turn (assessment, improvements, validation, eval, fine-tune).",
+      "summary": "A post-turn reflection card: what worked, what to improve, how it was validated, the eval numbers, and any fine-tuning decision.",
+      "description": "A post-turn reflection card: what worked, what to improve, how it was validated, the eval numbers, and any fine-tuning decision. Author any subset of the five section children - `assessment`, `improvements`, `validation`, `eval`, `fine-tune` - in either tag or class spelling; sections render in authored order. `variant=\"compact\"` collapses each section to one emoji line. Gotcha: the variant is read at upgrade and never switched afterwards.",
       "attributes": [
         {
           "name": "variant",
@@ -905,14 +987,14 @@
           "note": ""
         }
       ],
-      "example": "<npl-ref variant=\"full\">\n  <assessment>the approach held; one gap in the eval loop</assessment>\n  <improvements>add a regression harness before the next run</improvements>\n  <validation>checked against three traces</validation>\n  <eval>quality 0.82 vs 0.71 baseline</eval>\n  <fine-tune>retrain on the two rejected traces</fine-tune>\n</npl-ref>"
+      "example": "<npl-ref variant=\"full\">\n  <assessment>the approach held; one gap in the eval loop</assessment>\n  <improvements>add a regression harness before the next run</improvements>\n  <validation>checked against three traces</validation>\n  <eval>quality 0.82 vs 0.71 baseline</eval>\n  <fine-tune>retrain on the two rejected traces</fine-tune>\n</npl-ref>\n\n<!-- variants -->\n<npl-ref variant=\"compact\">\n  <assessment>held</assessment>\n  <eval>0.82 vs 0.71 baseline</eval>\n</npl-ref>\n<npl-ref>\n  <validation>three traces checked</validation>\n</npl-ref>"
     },
     {
       "name": "npl-rubric",
       "family": "npl",
       "source": "spec/schema/npl/npl-rubric.md",
-      "summary": "Display-only weighted scoring rubric (`src/lit/npl/npl-rubric.ts`).",
-      "description": "Display-only weighted scoring rubric (`src/lit/npl/npl-rubric.ts`). Source: NPL rubric blocks.",
+      "summary": "A scoring rubric table: weighted criteria, their scores, and an overall figure - stated or computed.",
+      "description": "A scoring rubric table: weighted criteria, their scores, and an overall figure - stated or computed. Author `npl-criterion` children (`name`, `weight`, `score`) and one optional `npl-overall-score`; `title` becomes the table caption. Gotchas: a criterion with a missing or non-numeric weight or score is flagged and excluded from the average; omit `value` on the overall score and the weighted average is computed for you (all-zero weights mean no figure).",
       "attributes": [
         {
           "name": "title",
@@ -955,15 +1037,36 @@
           "description": "per the global attribute catalog (conventions.md §2)"
         }
       ],
-      "children": [],
-      "example": "<npl-rubric title=\"Code review\">\n  <npl-criterion name=\"Correctness\" weight=\"3\" score=\"4\"></npl-criterion>\n  <npl-criterion name=\"Style\" weight=\"1\" score=\"5\"></npl-criterion>\n  <npl-overall-score value=\"4.2\"></npl-overall-score>\n</npl-rubric>"
+      "children": [
+        {
+          "name": "npl-criterion",
+          "note": ""
+        },
+        {
+          "name": "name",
+          "note": ""
+        },
+        {
+          "name": "weight",
+          "note": ""
+        },
+        {
+          "name": "score",
+          "note": ""
+        },
+        {
+          "name": "value",
+          "note": ""
+        }
+      ],
+      "example": "<npl-rubric title=\"Code review\">\n  <npl-criterion name=\"Correctness\" weight=\"3\" score=\"4\"></npl-criterion>\n  <npl-criterion name=\"Style\" weight=\"1\" score=\"5\"></npl-criterion>\n  <npl-overall-score value=\"4.2\"></npl-overall-score>\n</npl-rubric>\n\n<!-- variants -->\n<npl-rubric>\n  <npl-criterion name=\"Tests\" weight=\"2\" score=\"5\"></npl-criterion>\n  <npl-criterion name=\"Docs\"></npl-criterion>\n</npl-rubric>\n<npl-rubric title=\"Hotfix review\">\n  <npl-criterion name=\"Risk\" weight=\"3\" score=\"2\"></npl-criterion>\n  <npl-overall-score value=\"2\"></npl-overall-score>\n</npl-rubric>"
     },
     {
       "name": "npl-section",
       "family": "npl",
       "source": "spec/schema/npl/npl-section.md",
-      "summary": "Generic typed section for NPL prompt-section blocks (`src/lit/npl/npl-section.ts`): display-only chrome over untouched authored content — a labelled header for known types, a warning box for unknown o",
-      "description": "Generic typed section for NPL prompt-section blocks (`src/lit/npl/npl-section.ts`): display-only chrome over untouched authored content — a labelled header for known types, a warning box for unknown ones. Light DOM per the namespace recipe; content stays searchable/copyable.",
+      "summary": "A typed section: a labelled header over your content, for the standard NPL prompt-section types.",
+      "description": "A typed section: a labelled header over your content, for the standard NPL prompt-section types. `type` is required and one of the known tokens: `alg`, `alg-pseudo`, `diagram`, `example`, `format`, `logic`, `note`, `syntax`, `template`. Gotchas: a missing or unknown type is never fatal - the content renders plain with a visible warning class; `type=\"note\"` is deliberately plain because `sem-note` owns the callout behaviour.",
       "attributes": [
         {
           "name": "type",
@@ -1010,15 +1113,38 @@
         }
       ],
       "children": [],
-      "example": "<npl-section type=\"example\">body HTML</npl-section>"
+      "example": "<npl-section type=\"example\">body HTML</npl-section>\n\n<!-- variants -->\n<npl-section type=\"syntax\">SELECT name FROM services</npl-section>\n<npl-section type=\"walkthrough\">unknown type - renders plain with a warning class</npl-section>"
     },
     {
       "name": "npl-thought",
       "family": "npl",
       "source": "spec/schema/npl/npl-thought.md",
-      "summary": "Typed associative thought bubble (source: NPL thought blocks) — a display-only container whose typed children are `npl-thought` tags carrying a `type` attribute, one per NPL thought-block type (`src/l",
-      "description": "Typed associative thought bubble (source: NPL thought blocks) — a display-only container whose typed children are `npl-thought` tags carrying a `type` attribute, one per NPL thought-block type (`src/lit/npl/npl-thought.ts`).",
+      "summary": "A thought bubble: associative asides the thinking agent emits alongside its answer, each labelled by its type.",
+      "description": "A thought bubble: associative asides the thinking agent emits alongside its answer, each labelled by its type. Children are `npl-thought` elements whose `type` names one of the eleven NPL thought types: `observation`, `tangent`, `question`, `relation`, `concern`, `affirmation`, `reflection`, `opportunity`, `aversion`, `interest`, `eval`. Gotchas: an unknown type degrades to plain text with a warning class - unknown markup is never rendered as structure; a child with no `type` is a plain sub-container.",
       "attributes": [
+        {
+          "name": "type",
+          "required": false,
+          "type": "string",
+          "allowedValues": [
+            "observation",
+            "tangent",
+            "question",
+            "relation",
+            "concern",
+            "affirmation",
+            "reflection",
+            "opportunity",
+            "aversion",
+            "interest",
+            "eval",
+            "data-type",
+            "type",
+            "npl-thought-unknown"
+          ],
+          "default": "",
+          "description": "optional; One of the eleven NPL thought-block types: `observation`, `tangent`, `question`, `relation`, `concern`, `affirmation`, `reflection`, `opportunity`, `aversion`, `interest`, `eval` (case-insensitive). Each known type applies its own class `npl-thought-<type>` to the child and mirrors `data-type` (deferred past parse via afterParse, like sem-note — a parse-time write would leak into a sem-source snapshot). An unknown `type` applies the warning class `npl-thought-unknown` and the child's content degrades to plain text — unknown markup is never rendered as structure. A child with no `type` is a sub-container: nothing applied, children survive."
+        },
         {
           "name": "id",
           "required": null,
@@ -1031,17 +1157,61 @@
       "children": [
         {
           "name": "npl-thought",
-          "note": "type: optional; One of the eleven NPL thought-block types: `observation`, `tangent`, `question`, `relation`, `concern`, `affirmation`, `reflection`, `opportunity`, `aversion`, `interest`, `eval` (case-insensitive). Each known type applies its own class `npl-thought-<type>` to the child and mirrors `data-type` (deferred past parse via afterParse, like sem-note — a parse-time write would leak into a sem-source snapshot). An unknown `type` applies the warning class `npl-thought-unknown` and the child's content degrades to plain text — unknown markup is never rendered as structure. A child with no `type` is a sub-container: nothing applied, children survive."
+          "note": ""
+        },
+        {
+          "name": "observation",
+          "note": ""
+        },
+        {
+          "name": "tangent",
+          "note": ""
+        },
+        {
+          "name": "question",
+          "note": ""
+        },
+        {
+          "name": "relation",
+          "note": ""
+        },
+        {
+          "name": "concern",
+          "note": ""
+        },
+        {
+          "name": "affirmation",
+          "note": ""
+        },
+        {
+          "name": "reflection",
+          "note": ""
+        },
+        {
+          "name": "opportunity",
+          "note": ""
+        },
+        {
+          "name": "aversion",
+          "note": ""
+        },
+        {
+          "name": "interest",
+          "note": ""
+        },
+        {
+          "name": "eval",
+          "note": ""
         }
       ],
-      "example": "<npl-thought id=\"t1\">\n  <npl-thought type=\"observation\">The cache misses cluster on Mondays.</npl-thought>\n  <npl-thought type=\"tangent\">Mondays are also the fleet redeploy window…</npl-thought>\n  <npl-thought type=\"balloon\">unknown — degrades to plain text</npl-thought>\n</npl-thought>"
+      "example": "<npl-thought id=\"t1\">\n  <npl-thought type=\"observation\">The cache misses cluster on Mondays.</npl-thought>\n  <npl-thought type=\"tangent\">Mondays are also the fleet redeploy window…</npl-thought>\n  <npl-thought type=\"balloon\">unknown — degrades to plain text</npl-thought>\n</npl-thought>\n\n<!-- variants -->\n<npl-thought>\n  <npl-thought type=\"question\">could the fallback lie?</npl-thought>\n  <div>an untyped child - plain sub-container, children survive</div>\n</npl-thought>\n<npl-thought>\n  <npl-thought type=\"eval\">fallback honest</npl-thought>\n  <npl-thought type=\"interest\">try the same for csv</npl-thought>\n</npl-thought>"
     },
     {
       "name": "npl-vos",
       "family": "npl",
       "source": "spec/schema/npl/npl-vos.md",
-      "summary": "Display-only bracket for an NPL vector-of-self block (`src/lit/npl/npl-vos.ts`): the psychodynamic state an NPL persona brackets each substantive response with — id, ego, mood, super-ego, optional col",
-      "description": "Display-only bracket for an NPL vector-of-self block (`src/lit/npl/npl-vos.ts`): the psychodynamic state an NPL persona brackets each substantive response with — id, ego, mood, super-ego, optional collective (source: NPL `vos` blocks, npl-full.md \"Psychodynamic State\"). One component renders one bracket; `phase` marks which half of the bracket it is. When vector-of-self is active it subsumes standalone `<npl-mood>` — do not author both.",
+      "summary": "A vector-of-self bracket: the persona's inner state - impulse, reality-tested approach, mood, standards, and an optional system-level observation - around each substantive response.",
+      "description": "A vector-of-self bracket: the persona's inner state - impulse, reality-tested approach, mood, standards, and an optional system-level observation - around each substantive response. Each child element carries its part name as `data-vos=\"<part>\"` (the bare `vos=\"<part>\"` spelling also reads): `id`, `ego`, `mood`, `super-ego`, `collective`. `phase` (`entry` or `exit`) marks which half of the bracket this is. Gotchas: rows render in canonical order whatever the authored order; vector-of-self subsumes the standalone mood chip - do not author both.",
       "attributes": [
         {
           "name": "phase",
@@ -1078,10 +1248,6 @@
       ],
       "children": [
         {
-          "name": "id",
-          "note": ""
-        },
-        {
           "name": "ego",
           "note": ""
         },
@@ -1096,27 +1262,39 @@
         {
           "name": "collective",
           "note": ""
+        },
+        {
+          "name": "entry",
+          "note": ""
+        },
+        {
+          "name": "exit",
+          "note": ""
+        },
+        {
+          "name": "id",
+          "note": ""
         }
       ],
-      "example": "<npl-vos phase=\"entry\">\n  <p data-vos=\"id\">raw impulse — what the first instinct wants to do</p>\n  <p data-vos=\"ego\">reality-tested approach — what is actually done and why</p>\n  <p data-vos=\"mood\">🔥 — energized by the profiling work</p>\n  <p data-vos=\"super-ego\">internalized standards — what should be upheld here</p>\n  <p data-vos=\"collective\">system-level observation from outside the persona</p>\n</npl-vos>"
+      "example": "<npl-vos phase=\"entry\">\n  <p data-vos=\"id\">raw impulse — what the first instinct wants to do</p>\n  <p data-vos=\"ego\">reality-tested approach — what is actually done and why</p>\n  <p data-vos=\"mood\">🔥 — energized by the profiling work</p>\n  <p data-vos=\"super-ego\">internalized standards — what should be upheld here</p>\n  <p data-vos=\"collective\">system-level observation from outside the persona</p>\n</npl-vos>\n\n<!-- variants -->\n<npl-vos phase=\"exit\">\n  <p data-vos=\"mood\">🙂 - tension resolved</p>\n  <p vos=\"collective\">fleet-wide the same pattern holds</p>\n</npl-vos>\n<npl-vos phase=\"entry\">\n  <p data-vos=\"id\">ship it now</p>\n  <p data-vos=\"ego\">ship behind a flag instead</p>\n</npl-vos>"
     },
     {
       "name": "highlight",
       "family": "sem",
       "source": "spec/schema/sem-details.md",
-      "summary": "Prose with occludable content.",
-      "description": "Prose with occludable content. Recall-oriented prose, distinct from `sem-reveal` (block disclosure) and `sem-views` (perspective switching): same prose, a different interaction model per view. Each `sem-detail` is one prose passage; a `<highlight>` child marks a recall target (`[[cloze]]` sugar maps to `<highlight>`) — `<em>` in plain view, occluded and revealed per item in the `quiz` view (self-check model). `view-as` is display-only sugar (`plain` default, `quiz`): the prose is identical under both.",
+      "summary": "Prose passages with self-check answers: words you mark are covered up in quiz mode and revealed on click, like a cloze test.",
+      "description": "Prose passages with self-check answers: words you mark are covered up in quiz mode and revealed on click, like a cloze test. Each `sem-detail` is one prose passage; a `<highlight>` child (or the `[[cloze]]` sugar) marks a recall target. `view-as=\"quiz\"` occludes the highlights; the default `plain` view shows everything. Gotchas: the two views show identical prose - `view-as` changes only the interaction, never extraction. For question-then-answer disclosure use `sem-reveal`; for perspective switching use `sem-views`.",
       "attributes": [],
       "children": [],
-      "example": "<sem-details id=\"oidc-details\" view-as=\"quiz\">\n  <sem-detail>\n    The OIDC token travels in the\n    <highlight>Authorization</highlight> header.\n  </sem-detail>\n</sem-details>",
+      "example": "<sem-details id=\"oidc-details\" view-as=\"quiz\">\n  <sem-detail>\n    The OIDC token travels in the\n    <highlight>Authorization</highlight> header.\n  </sem-detail>\n</sem-details>\n\n<!-- variants -->\n<sem-details id=\"oidc-plain\">\n  <sem-detail>\n    Tokens travel in the <highlight>Authorization</highlight> header and never in the URL.\n  </sem-detail>\n</sem-details>\n\n<sem-details id=\"oidc-sugar\" view-as=\"quiz\">\n  <sem-detail>\n    The [[refresh grant]] issues a new token pair per use.\n  </sem-detail>\n</sem-details>",
       "optionsIn": "sem-details"
     },
     {
       "name": "sem-audiences",
       "family": "sem",
       "source": "spec/schema/sem-audiences.md",
-      "summary": "Closes the forward declaration in `spec/extraction.md` §7.",
-      "description": "Closes the forward declaration in `spec/extraction.md` §7. Two halves, one contract: a **declaration block** names the profiles a document knows about, and an **`audience` qualifier** on any content element says which of those profiles the element is for. The reader picks a profile; the script hides what is not for them. Nothing is ever removed from the document, and extraction never looks at the result.",
+      "summary": "Declares the reader profiles a document knows about, so any element can be marked for one profile and hidden from the others.",
+      "description": "Declares the reader profiles a document knows about, so any element can be marked for one profile and hidden from the others. A `sem-audiences` block lists `sem-profile` children (each with an `id`, optional `label`, optional `implies`); an `audience` qualifier on any element then says who it is for - positive terms (`audience=\"operator\"`), negations (`\"!operator\"`), or comma lists. The active profile comes from the `sem-audience` hash parameter, else the root default. Gotchas: unknown profile tokens and mixed positive/negative specs are authoring errors that warn; unknown-token content stays visible (fail-open); with no profile chosen, positively-audience-marked content is hidden. Closes the forward declaration in `spec/extraction.md` §7. Two halves, one contract: a **declaration block** names the profiles a document knows about, and an **`audience` qualifier** on any content element says which of those profiles the element is for. The reader picks a profile; the script hides what is not for them. Nothing is ever removed from the document, and extraction never looks at the result.",
       "attributes": [
         {
           "name": "id",
@@ -1144,14 +1322,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-audiences>\n  <sem-profile id=\"reader\" label=\"Reader\"></sem-profile>\n  <sem-profile id=\"operator\" label=\"Operator\" implies=\"reader\"></sem-profile>\n</sem-audiences>"
+      "example": "<sem-audiences>\n  <sem-profile id=\"reader\" label=\"Reader\"></sem-profile>\n  <sem-profile id=\"operator\" label=\"Operator\" implies=\"reader\"></sem-profile>\n</sem-audiences>\n\n<!-- variants -->\n<sem-audiences>\n  <sem-profile id=\"reader\" label=\"Reader\"></sem-profile>\n  <sem-profile id=\"operator\" label=\"Operator\" implies=\"reader\"></sem-profile>\n  <sem-profile id=\"admin\" implies=\"operator\"></sem-profile>\n</sem-audiences>\n\n<sem-audiences>\n  <sem-profile id=\"public\" label=\"Public\"></sem-profile>\n</sem-audiences>"
     },
     {
       "name": "sem-chronology",
       "family": "sem",
       "source": "spec/schema/sem-chronology.md",
-      "summary": "An ordered sequence of dated events — a timeline.",
-      "description": "An ordered sequence of dated events — a timeline. Each `sem-event` is one dated assertion: *at `when` (until `until`), this happened*, optionally carrying a lifecycle `status`. DOM order is chronological order; the vocabulary does not sort. `view-as` selects the timeline rail or a plain list and never changes what an event means.",
+      "summary": "A timeline: dated events listed in order, drawn as a rail with status-coloured markers or as a plain list.",
+      "description": "A timeline: dated events listed in order, drawn as a rail with status-coloured markers or as a plain list. Each `sem-event` carries `when` (ISO-8601 preferred), optional `until`, and optional `status` (`done`, `current`, `todo`, `blocked`); a `<time datetime>` child gives the human-readable date, else `when` renders verbatim as the label. DOM order is the chronology - nothing sorts. `view-as=\"list\"` swaps the rail for a plain stacked list. Gotcha: an event without `status` is unannotated, not `todo` - an event records what happened, it is not a task.",
       "attributes": [
         {
           "name": "when",
@@ -1222,14 +1400,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-chronology kind=\"release-history\" view-as=\"timeline\" role=\"list\">\n  <sem-event role=\"listitem\" when=\"2026-03-02\" status=\"done\">\n    <time datetime=\"2026-03-02\">2 Mar 2026</time> v0.1 tagged — Lit bundle ships.\n  </sem-event>\n  <sem-event role=\"listitem\" when=\"2026-06\" until=\"2026-08\" status=\"current\">\n    <time datetime=\"2026-06\">Jun–Aug 2026</time> Reading-experience waves.\n  </sem-event>\n  <sem-event role=\"listitem\" when=\"2026-Q4\">Theme pipeline.</sem-event>\n</sem-chronology>"
+      "example": "<sem-chronology kind=\"release-history\" view-as=\"timeline\" role=\"list\">\n  <sem-event role=\"listitem\" when=\"2026-03-02\" status=\"done\">\n    <time datetime=\"2026-03-02\">2 Mar 2026</time> v0.1 tagged — Lit bundle ships.\n  </sem-event>\n  <sem-event role=\"listitem\" when=\"2026-06\" until=\"2026-08\" status=\"current\">\n    <time datetime=\"2026-06\">Jun–Aug 2026</time> Reading-experience waves.\n  </sem-event>\n  <sem-event role=\"listitem\" when=\"2026-Q4\">Theme pipeline.</sem-event>\n</sem-chronology>\n\n<!-- variants -->\n<sem-chronology kind=\"incident\" view-as=\"list\" role=\"list\">\n  <sem-event role=\"listitem\" when=\"2026-09-01\" until=\"2026-09-02\" status=\"blocked\">\n    <time datetime=\"2026-09-01\">1 Sep 2026</time> Registry outage.\n  </sem-event>\n</sem-chronology>\n\n<sem-chronology kind=\"roadmap\" role=\"list\">\n  <sem-event role=\"listitem\" when=\"2026-Q1\">No time child - CSS renders the when label verbatim.</sem-event>\n</sem-chronology>"
     },
     {
       "name": "sem-code",
       "family": "sem",
       "source": "spec/schema/sem-code.md",
-      "summary": "A source listing with provenance.",
-      "description": "A source listing with provenance. The element exists because plain `<pre><code>` cannot carry a filename, a language, or a set of emphasised lines that a machine can read back, and because copy / wrap are reading affordances that need JS. The listing itself is **verbatim**: whitespace inside `<code>` is content, never normalised.",
+      "summary": "A source-code listing with a filename badge, a language tag, highlighted lines, and copy and wrap buttons.",
+      "description": "A source-code listing with a filename badge, a language tag, highlighted lines, and copy and wrap buttons. The listing is the one `<pre><code>` child and stays verbatim - whitespace is content. `lang` and `filename` label it, `mark=\"2,4-5\"` emphasizes lines (1-based, ranges allowed), `wrap` starts soft-wrapped, and `controls` picks the buttons (`copy`, `wrap`; default `copy`). Gotchas: out-of-range marks and unknown control flags are silently ignored; an overflowing listing is keyboard-scrollable; without JavaScript the listing reads as plain preformatted text.",
       "attributes": [
         {
           "name": "lang",
@@ -1312,16 +1490,20 @@
         {
           "name": "code",
           "note": "Child: **exactly one `<pre>`**, conventionally wrapping one `<code>`. The listing is the `<code>`'s text (the `<pre>`'s when no `<code>` is authored)."
+        },
+        {
+          "name": "copy",
+          "note": ""
         }
       ],
-      "example": "<sem-code id=\"c-rotate\" lang=\"ts\" filename=\"src/rotate.ts\" mark=\"2,4-5\" controls=\"copy,wrap\">\n<pre><code>export function rotate(pair: Pair): Pair {\n  const next = mint();\n  retire(pair.refresh);\n  return next;\n}</code></pre>\n</sem-code>"
+      "example": "<sem-code id=\"c-rotate\" lang=\"ts\" filename=\"src/rotate.ts\" mark=\"2,4-5\" controls=\"copy,wrap\">\n<pre><code>export function rotate(pair: Pair): Pair {\n  const next = mint();\n  retire(pair.refresh);\n  return next;\n}</code></pre>\n</sem-code>\n\n<!-- variants -->\n<sem-code lang=\"python\" filename=\"server.py\"><pre><code>serve(\"0.0.0.0:8080\")</code></pre></sem-code>\n<sem-code lang=\"sql\" mark=\"1\" wrap><pre><code>SELECT id, port FROM services;</code></pre></sem-code>\n<sem-code controls=\"copy\"><pre><code>echo bare-minimum</code></pre></sem-code>"
     },
     {
       "name": "sem-data-join",
       "family": "sem",
       "source": "spec/schema/sem-data-join.md",
-      "summary": "A declaration, not a rendered dataset: it materializes one extra bucket — the **inner join** of two named buckets on a single named key column — that queries can address by `name`.",
-      "description": "A declaration, not a rendered dataset: it materializes one extra bucket — the **inner join** of two named buckets on a single named key column — that queries can address by `name`. Placed directly inside a `sem-data-visualizer`; zero-JS it is invisible (there is nothing to read). Outer joins, multiple keys and non-equality joins are out of scope.",
+      "summary": "Declares a merged dataset: the inner join of two named sources on one shared key column.",
+      "description": "Declares a merged dataset: the inner join of two named sources on one shared key column. Set `name` for the result bucket plus `left`, `right` and `on` (the key column). Queries then read the joined bucket like any source: `SELECT ... FROM <name>`. Gotchas: inner join only - unmatched left rows drop; a right column whose name already exists on the left is exposed as `<bucket>.<column>`; bucket references resolve exact, then case-insensitive; a join whose buckets or key do not resolve renders an error and registers no bucket.",
       "attributes": [
         {
           "name": "data-name",
@@ -1381,14 +1563,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-data-join name=\"user-orders\" left=\"Users\" right=\"Orders\" on=\"user-id\">\n</sem-data-join>"
+      "example": "<sem-data-join name=\"user-orders\" left=\"Users\" right=\"Orders\" on=\"user-id\">\n</sem-data-join>\n\n<!-- variants -->\n<sem-data-join name=\"user-tickets\" left=\"Users\" right=\"Tickets\" on=\"user-id\"></sem-data-join>\n<sem-data-join name=\"ports\" left=\"services\" right=\"releases\" on=\"name\"></sem-data-join>"
     },
     {
       "name": "sem-data-query",
       "family": "sem",
       "source": "spec/schema/sem-data-query.md",
-      "summary": "The editable default query: a direct declaration whose text body is one query in the read-only SQL subset (`SELECT … FROM <bucket> [WHERE] [ORDER BY] [LIMIT]`).",
-      "description": "The editable default query: a direct declaration whose text body is one query in the read-only SQL subset (`SELECT … FROM <bucket> [WHERE] [ORDER BY] [LIMIT]`). Placed directly inside a `sem-data-visualizer`; no JOIN in the grammar (joins are declarative via `sem-data-join`), no aggregates, no write path. Zero-JS the query text shows as ordinary text (it *is* the document's record of the default query).",
+      "summary": "The page's editable default query: one SQL-subset SELECT whose results render as a table under the query box.",
+      "description": "The page's editable default query: one SQL-subset SELECT whose results render as a table under the query box. The element text is the query: `SELECT ... FROM <bucket> [WHERE ...] [ORDER BY ...] [LIMIT ...]`. Readers edit it in place, re-run it (debounced, or with Ctrl/Cmd+Enter), and share the edit through the `#dv=<id>&q=...` deep link. Gotchas: no JOIN in the grammar - reference a `sem-data-join` bucket by name; the authored text is never rewritten, edits are session-only presentation.",
       "attributes": [
         {
           "name": "id",
@@ -1416,14 +1598,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-data-query>SELECT name, port FROM services WHERE ready = true ORDER BY port LIMIT 5</sem-data-query>"
+      "example": "<sem-data-query>SELECT name, port FROM services WHERE ready = true ORDER BY port LIMIT 5</sem-data-query>\n\n<!-- variants -->\n<sem-data-query>SELECT name, port FROM services WHERE ready = true</sem-data-query>\n<sem-data-query>SELECT name, port FROM user-orders ORDER BY port LIMIT 10</sem-data-query>"
     },
     {
       "name": "sem-data-source",
       "family": "sem",
       "source": "spec/schema/sem-data-source.md",
-      "summary": "One named data bucket inside a `sem-data-visualizer`.",
-      "description": "One named data bucket inside a `sem-data-visualizer`. Its payload is either the element's inline text body or the resource named by `source` (an empty body plus `source` is the file/API form; a non-empty inline body together with `source` is an authoring error, rendered as a clear error, never silently resolved). Formats: inline Markdown table, CSV (RFC 4180), a YAML subset, JSON, a SQL result-shape declaration, or a file/API load; zero-JS the authored text reads as pre-wrapped text.",
+      "summary": "One named dataset - an inline table, CSV, YAML, JSON or SQL declaration, or data loaded from a file or API endpoint.",
+      "description": "One named dataset - an inline table, CSV, YAML, JSON or SQL declaration, or data loaded from a file or API endpoint. `data-name` labels the bucket (queries and joins refer to it); `data-format` picks the parser (`table` default, `csv`, `yaml`, `json`, `sql`). `data-views`/`data-view` define named column subsets; `source` loads an external file/API instead of an inline body - never both. Useful extras: `data-columns` types columns explicitly, `data-header=\"false\"` for headerless CSV, `data-path` digs into nested JSON, `data-cache=\"no\"` bypasses the fetch cache. Gotchas: inline body plus `source` is an authoring error; a bad format or failed fetch renders a clear error, never a blank pane.",
       "attributes": [
         {
           "name": "data-name",
@@ -1545,14 +1727,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-data-source data-name=\"Token lifetimes\" data-format=\"table\"\n                 data-views=\"core=token,max-uses; all=*\" data-view=\"all\">\n  | Token | Max uses | Lifetime | Rotates | Since      |\n  | :---- | -------: | :------- | :------ | :--------- |\n  | access | 200     | 15 min   | true    | 2026-01-05 |\n  | id     | 1000    | 1 hour   | false   | 2026-02-14 |\n</sem-data-source>"
+      "example": "<sem-data-source data-name=\"Token lifetimes\" data-format=\"table\"\n                 data-views=\"core=token,max-uses; all=*\" data-view=\"all\">\n  | Token | Max uses | Lifetime | Rotates | Since      |\n  | :---- | -------: | :------- | :------ | :--------- |\n  | access | 200     | 15 min   | true    | 2026-01-05 |\n  | id     | 1000    | 1 hour   | false   | 2026-02-14 |\n</sem-data-source>\n\n<!-- variants -->\n<sem-data-source data-name=\"Builds\" data-format=\"csv\" data-header=\"false\">\n  api,green\n  site,red\n</sem-data-source>\n\n<sem-data-source data-name=\"Releases\" data-format=\"json\" data-path=\"data.items\"\n                 source=\"/data/releases.json\"></sem-data-source>\n\n<sem-data-source data-name=\"Ports\" data-format=\"table\" data-type=\"rows\" data-columns=\"port:integer,name\">\n  | name  | port |\n  | :---- | ---: |\n  | https | 443  |\n</sem-data-source>"
     },
     {
       "name": "sem-data-visualizer",
       "family": "sem",
       "source": "spec/schema/sem-data-visualizer.md",
-      "summary": "The container for data-visualizer state: it wraps one or more `sem-data-source` children (plus optional `sem-data-join` and `sem-data-query` declaration children).",
-      "description": "The container for data-visualizer state: it wraps one or more `sem-data-source` children (plus optional `sem-data-join` and `sem-data-query` declaration children). It mints no records of its own — it is the unit of tier scanning, of the modal viewer, and of shared view/query state. Zero-JS it shows its source children unenhanced (the authored text reads as pre-wrapped text).",
+      "summary": "A container that turns one or more data sources into sortable tables with named views, an editable query and a full-page viewer.",
+      "description": "A container that turns one or more data sources into sortable tables with named views, an editable query and a full-page viewer. Wrap `sem-data-source` children, plus optional `sem-data-join` and `sem-data-query` declaration children. The container is the unit of enhancement, of deep links (`#dv=<id>&view=...`, `&q=...`, `modal=1`) and of the modal viewer; give it an `id` so copy-link and the modal work. Gotchas: it mints no records itself - the sources mint; without JavaScript the authored text reads as pre-wrapped text.",
       "attributes": [
         {
           "name": "id",
@@ -1593,25 +1775,42 @@
           "note": "Children: one or more `<sem-data-source>` (each a named data bucket); optional `<sem-data-join>` and `<sem-data-query>` declaration children (phase 5)."
         }
       ],
-      "example": "<sem-data-visualizer id=\"dv-tokens\">\n  <sem-data-source data-name=\"Token lifetimes\" data-format=\"table\"\n                   data-views=\"core=token,max-uses; all=*\" data-view=\"all\">\n    | Token | Max uses | Lifetime | Rotates | Since      |\n    | :---- | -------: | :------- | :------ | :--------- |\n    | access | 200     | 15 min   | true    | 2026-01-05 |\n    | id     | 1000    | 1 hour   | false   | 2026-02-14 |\n  </sem-data-source>\n</sem-data-visualizer>"
+      "example": "<sem-data-visualizer id=\"dv-tokens\">\n  <sem-data-source data-name=\"Token lifetimes\" data-format=\"table\"\n                   data-views=\"core=token,max-uses; all=*\" data-view=\"all\">\n    | Token | Max uses | Lifetime | Rotates | Since      |\n    | :---- | -------: | :------- | :------ | :--------- |\n    | access | 200     | 15 min   | true    | 2026-01-05 |\n    | id     | 1000    | 1 hour   | false   | 2026-02-14 |\n  </sem-data-source>\n</sem-data-visualizer>\n\n<!-- variants: join + query declarations; a file-loaded source -->\n<sem-data-visualizer id=\"dv-joins\">\n  <sem-data-source data-name=\"Users\" data-format=\"table\">\n    | user-id | name |\n    | :------ | :--- |\n    | u1      | kim  |\n  </sem-data-source>\n  <sem-data-source data-name=\"Orders\" data-format=\"table\">\n    | order | user-id |\n    | :---- | :------ |\n    | o-9   | u1      |\n  </sem-data-source>\n  <sem-data-join name=\"user-orders\" left=\"Users\" right=\"Orders\" on=\"user-id\"></sem-data-join>\n  <sem-data-query>SELECT name, order FROM user-orders</sem-data-query>\n</sem-data-visualizer>\n\n<sem-data-visualizer id=\"dv-remote\">\n  <sem-data-source data-name=\"Releases\" data-format=\"json\" data-path=\"data.items\"\n                   source=\"/data/releases.json\"></sem-data-source>\n</sem-data-visualizer>"
     },
     {
       "name": "sem-detail",
       "family": "sem",
       "source": "spec/schema/sem-details.md",
-      "summary": "Prose with occludable content.",
-      "description": "Prose with occludable content. Recall-oriented prose, distinct from `sem-reveal` (block disclosure) and `sem-views` (perspective switching): same prose, a different interaction model per view. Each `sem-detail` is one prose passage; a `<highlight>` child marks a recall target (`[[cloze]]` sugar maps to `<highlight>`) — `<em>` in plain view, occluded and revealed per item in the `quiz` view (self-check model). `view-as` is display-only sugar (`plain` default, `quiz`): the prose is identical under both.",
+      "summary": "Prose passages with self-check answers: words you mark are covered up in quiz mode and revealed on click, like a cloze test.",
+      "description": "Prose passages with self-check answers: words you mark are covered up in quiz mode and revealed on click, like a cloze test. Each `sem-detail` is one prose passage; a `<highlight>` child (or the `[[cloze]]` sugar) marks a recall target. `view-as=\"quiz\"` occludes the highlights; the default `plain` view shows everything. Gotchas: the two views show identical prose - `view-as` changes only the interaction, never extraction. For question-then-answer disclosure use `sem-reveal`; for perspective switching use `sem-views`.",
       "attributes": [],
-      "children": [],
-      "example": "<sem-details id=\"oidc-details\" view-as=\"quiz\">\n  <sem-detail>\n    The OIDC token travels in the\n    <highlight>Authorization</highlight> header.\n  </sem-detail>\n</sem-details>",
+      "children": [
+        {
+          "name": "sem-detail",
+          "note": ""
+        },
+        {
+          "name": "plain",
+          "note": ""
+        },
+        {
+          "name": "sem-reveal",
+          "note": ""
+        },
+        {
+          "name": "sem-views",
+          "note": ""
+        }
+      ],
+      "example": "<sem-details id=\"oidc-details\" view-as=\"quiz\">\n  <sem-detail>\n    The OIDC token travels in the\n    <highlight>Authorization</highlight> header.\n  </sem-detail>\n</sem-details>\n\n<!-- variants -->\n<sem-details id=\"oidc-plain\">\n  <sem-detail>\n    Tokens travel in the <highlight>Authorization</highlight> header and never in the URL.\n  </sem-detail>\n</sem-details>\n\n<sem-details id=\"oidc-sugar\" view-as=\"quiz\">\n  <sem-detail>\n    The [[refresh grant]] issues a new token pair per use.\n  </sem-detail>\n</sem-details>",
       "optionsIn": "sem-details"
     },
     {
       "name": "sem-details",
       "family": "sem",
       "source": "spec/schema/sem-details.md",
-      "summary": "Prose with occludable content.",
-      "description": "Prose with occludable content. Recall-oriented prose, distinct from `sem-reveal` (block disclosure) and `sem-views` (perspective switching): same prose, a different interaction model per view. Each `sem-detail` is one prose passage; a `<highlight>` child marks a recall target (`[[cloze]]` sugar maps to `<highlight>`) — `<em>` in plain view, occluded and revealed per item in the `quiz` view (self-check model). `view-as` is display-only sugar (`plain` default, `quiz`): the prose is identical under both.",
+      "summary": "Prose passages with self-check answers: words you mark are covered up in quiz mode and revealed on click, like a cloze test.",
+      "description": "Prose passages with self-check answers: words you mark are covered up in quiz mode and revealed on click, like a cloze test. Each `sem-detail` is one prose passage; a `<highlight>` child (or the `[[cloze]]` sugar) marks a recall target. `view-as=\"quiz\"` occludes the highlights; the default `plain` view shows everything. Gotchas: the two views show identical prose - `view-as` changes only the interaction, never extraction. For question-then-answer disclosure use `sem-reveal`; for perspective switching use `sem-views`.",
       "attributes": [
         {
           "name": "view-as",
@@ -1634,30 +1833,50 @@
         }
       ],
       "children": [],
-      "example": "<sem-details id=\"oidc-details\" view-as=\"quiz\">\n  <sem-detail>\n    The OIDC token travels in the\n    <highlight>Authorization</highlight> header.\n  </sem-detail>\n</sem-details>"
+      "example": "<sem-details id=\"oidc-details\" view-as=\"quiz\">\n  <sem-detail>\n    The OIDC token travels in the\n    <highlight>Authorization</highlight> header.\n  </sem-detail>\n</sem-details>\n\n<!-- variants -->\n<sem-details id=\"oidc-plain\">\n  <sem-detail>\n    Tokens travel in the <highlight>Authorization</highlight> header and never in the URL.\n  </sem-detail>\n</sem-details>\n\n<sem-details id=\"oidc-sugar\" view-as=\"quiz\">\n  <sem-detail>\n    The [[refresh grant]] issues a new token pair per use.\n  </sem-detail>\n</sem-details>"
     },
     {
       "name": "sem-event",
       "family": "sem",
       "source": "spec/schema/sem-chronology.md",
-      "summary": "An ordered sequence of dated events — a timeline.",
-      "description": "An ordered sequence of dated events — a timeline. Each `sem-event` is one dated assertion: *at `when` (until `until`), this happened*, optionally carrying a lifecycle `status`. DOM order is chronological order; the vocabulary does not sort. `view-as` selects the timeline rail or a plain list and never changes what an event means.",
+      "summary": "A timeline: dated events listed in order, drawn as a rail with status-coloured markers or as a plain list.",
+      "description": "A timeline: dated events listed in order, drawn as a rail with status-coloured markers or as a plain list. Each `sem-event` carries `when` (ISO-8601 preferred), optional `until`, and optional `status` (`done`, `current`, `todo`, `blocked`); a `<time datetime>` child gives the human-readable date, else `when` renders verbatim as the label. DOM order is the chronology - nothing sorts. `view-as=\"list\"` swaps the rail for a plain stacked list. Gotcha: an event without `status` is unannotated, not `todo` - an event records what happened, it is not a task.",
       "attributes": [],
       "children": [
         {
           "name": "time",
           "note": "**Recommended first child `<time datetime>`**: the human-readable date. When present it is the date the reader sees; when absent the CSS renders `when` verbatim as the date label (`:not(:has(time))`)."
+        },
+        {
+          "name": "sem-event",
+          "note": ""
+        },
+        {
+          "name": "done",
+          "note": ""
+        },
+        {
+          "name": "current",
+          "note": ""
+        },
+        {
+          "name": "todo",
+          "note": ""
+        },
+        {
+          "name": "blocked",
+          "note": ""
         }
       ],
-      "example": "<sem-chronology kind=\"release-history\" view-as=\"timeline\" role=\"list\">\n  <sem-event role=\"listitem\" when=\"2026-03-02\" status=\"done\">\n    <time datetime=\"2026-03-02\">2 Mar 2026</time> v0.1 tagged — Lit bundle ships.\n  </sem-event>\n  <sem-event role=\"listitem\" when=\"2026-06\" until=\"2026-08\" status=\"current\">\n    <time datetime=\"2026-06\">Jun–Aug 2026</time> Reading-experience waves.\n  </sem-event>\n  <sem-event role=\"listitem\" when=\"2026-Q4\">Theme pipeline.</sem-event>\n</sem-chronology>",
+      "example": "<sem-chronology kind=\"release-history\" view-as=\"timeline\" role=\"list\">\n  <sem-event role=\"listitem\" when=\"2026-03-02\" status=\"done\">\n    <time datetime=\"2026-03-02\">2 Mar 2026</time> v0.1 tagged — Lit bundle ships.\n  </sem-event>\n  <sem-event role=\"listitem\" when=\"2026-06\" until=\"2026-08\" status=\"current\">\n    <time datetime=\"2026-06\">Jun–Aug 2026</time> Reading-experience waves.\n  </sem-event>\n  <sem-event role=\"listitem\" when=\"2026-Q4\">Theme pipeline.</sem-event>\n</sem-chronology>\n\n<!-- variants -->\n<sem-chronology kind=\"incident\" view-as=\"list\" role=\"list\">\n  <sem-event role=\"listitem\" when=\"2026-09-01\" until=\"2026-09-02\" status=\"blocked\">\n    <time datetime=\"2026-09-01\">1 Sep 2026</time> Registry outage.\n  </sem-event>\n</sem-chronology>\n\n<sem-chronology kind=\"roadmap\" role=\"list\">\n  <sem-event role=\"listitem\" when=\"2026-Q1\">No time child - CSS renders the when label verbatim.</sem-event>\n</sem-chronology>",
       "optionsIn": "sem-chronology"
     },
     {
       "name": "sem-fact",
       "family": "sem",
       "source": "spec/schema/sem-facts.md",
-      "summary": "A collection of fact/claim pairs.",
-      "description": "A collection of fact/claim pairs. Each `sem-fact` is an assertable statement/conclusion pair — the atomic citable unit (`id` is the citation token; `kind`, `tags` global). `view-as` is a **presentation parameterization, not a semantic change**: the fact *is* a fact under every view; the view selects the recall interaction (list = read, flashcards = self-test, quiz = scored recall).",
+      "summary": "A deck of study facts: each fact pairs a statement with its conclusion, for plain reading, flashcard self-test or a scored quiz.",
+      "description": "A deck of study facts: each fact pairs a statement with its conclusion, for plain reading, flashcard self-test or a scored quiz. Each `sem-fact` holds a `<statement>` and a `<conclusion>` (both required); optional `<sem-distractor>` children add wrong answers for the quiz. `view-as` picks the interaction - `list` to read, `flashcards` to flip, `quiz` to score - and is presentation only: machines extract the same statement/conclusion pairs under every view. Gotcha: `id` on the container and on each fact is what makes a pair citable by deep link.",
       "attributes": [],
       "children": [
         {
@@ -1671,17 +1890,33 @@
         {
           "name": "sem-distractor",
           "note": "`<sem-distractor>`: optional, quiz view only — explicit wrong candidate. Without one, sibling conclusions serve as distractors."
+        },
+        {
+          "name": "sem-fact",
+          "note": ""
+        },
+        {
+          "name": "list",
+          "note": ""
+        },
+        {
+          "name": "flashcards",
+          "note": ""
+        },
+        {
+          "name": "quiz",
+          "note": ""
         }
       ],
-      "example": "<sem-facts id=\"auth-facts\" view-as=\"flashcards\">\n  <sem-fact id=\"f-jwt\">\n    <statement>JWTs rotate per session</statement>\n    <conclusion>Short-lived access tokens; the refresh\n      grant issues a new pair.</conclusion>\n    <sem-distractor>Store tokens in localStorage.</sem-distractor>\n  </sem-fact>\n</sem-facts>",
+      "example": "<sem-facts id=\"auth-facts\" view-as=\"flashcards\">\n  <sem-fact id=\"f-jwt\">\n    <statement>JWTs rotate per session</statement>\n    <conclusion>Short-lived access tokens; the refresh\n      grant issues a new pair.</conclusion>\n    <sem-distractor>Store tokens in localStorage.</sem-distractor>\n  </sem-fact>\n</sem-facts>\n\n<!-- variants -->\n<sem-facts id=\"auth-facts-list\">\n  <sem-fact id=\"f-rotate\">\n    <statement>Refresh tokens rotate per use</statement>\n    <conclusion>Each grant retires the old refresh token.</conclusion>\n  </sem-fact>\n</sem-facts>\n\n<sem-facts id=\"auth-facts-quiz\" view-as=\"quiz\">\n  <sem-fact id=\"f-storage\">\n    <statement>Where must tokens never live?</statement>\n    <conclusion>In-memory or httpOnly cookie storage.</conclusion>\n    <sem-distractor>localStorage, for easy debugging.</sem-distractor>\n  </sem-fact>\n</sem-facts>",
       "optionsIn": "sem-facts"
     },
     {
       "name": "sem-facts",
       "family": "sem",
       "source": "spec/schema/sem-facts.md",
-      "summary": "A collection of fact/claim pairs.",
-      "description": "A collection of fact/claim pairs. Each `sem-fact` is an assertable statement/conclusion pair — the atomic citable unit (`id` is the citation token; `kind`, `tags` global). `view-as` is a **presentation parameterization, not a semantic change**: the fact *is* a fact under every view; the view selects the recall interaction (list = read, flashcards = self-test, quiz = scored recall).",
+      "summary": "A deck of study facts: each fact pairs a statement with its conclusion, for plain reading, flashcard self-test or a scored quiz.",
+      "description": "A deck of study facts: each fact pairs a statement with its conclusion, for plain reading, flashcard self-test or a scored quiz. Each `sem-fact` holds a `<statement>` and a `<conclusion>` (both required); optional `<sem-distractor>` children add wrong answers for the quiz. `view-as` picks the interaction - `list` to read, `flashcards` to flip, `quiz` to score - and is presentation only: machines extract the same statement/conclusion pairs under every view. Gotcha: `id` on the container and on each fact is what makes a pair citable by deep link.",
       "attributes": [
         {
           "name": "view-as",
@@ -1705,14 +1940,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-facts id=\"auth-facts\" view-as=\"flashcards\">\n  <sem-fact id=\"f-jwt\">\n    <statement>JWTs rotate per session</statement>\n    <conclusion>Short-lived access tokens; the refresh\n      grant issues a new pair.</conclusion>\n    <sem-distractor>Store tokens in localStorage.</sem-distractor>\n  </sem-fact>\n</sem-facts>"
+      "example": "<sem-facts id=\"auth-facts\" view-as=\"flashcards\">\n  <sem-fact id=\"f-jwt\">\n    <statement>JWTs rotate per session</statement>\n    <conclusion>Short-lived access tokens; the refresh\n      grant issues a new pair.</conclusion>\n    <sem-distractor>Store tokens in localStorage.</sem-distractor>\n  </sem-fact>\n</sem-facts>\n\n<!-- variants -->\n<sem-facts id=\"auth-facts-list\">\n  <sem-fact id=\"f-rotate\">\n    <statement>Refresh tokens rotate per use</statement>\n    <conclusion>Each grant retires the old refresh token.</conclusion>\n  </sem-fact>\n</sem-facts>\n\n<sem-facts id=\"auth-facts-quiz\" view-as=\"quiz\">\n  <sem-fact id=\"f-storage\">\n    <statement>Where must tokens never live?</statement>\n    <conclusion>In-memory or httpOnly cookie storage.</conclusion>\n    <sem-distractor>localStorage, for easy debugging.</sem-distractor>\n  </sem-fact>\n</sem-facts>"
     },
     {
       "name": "sem-md",
       "family": "sem",
       "source": "spec/schema/sem-md.md",
-      "summary": "A block whose content is authored as **Markdown** and rendered to HTML in the browser.",
-      "description": "A block whose content is authored as **Markdown** and rendered to HTML in the browser. The element exists for the one kind of content that is cheaper to write as Markdown than as HTML and that a machine wants back as Markdown: tables above all, then headings, lists, emphasis, links, code and quotes. It is not a second authoring format for the vocabulary — a `sem-fact` is still written as a `sem-fact` — and it never fetches, never evaluates and never injects markup: the renderer builds DOM nodes from the parsed text, so anything that looks like HTML inside the Markdown is rendered as the characters that were typed.",
+      "summary": "A block written in Markdown that the browser renders to HTML - tables, headings, lists, code - with a toggle back to the raw text.",
+      "description": "A block written in Markdown that the browser renders to HTML - tables, headings, lists, code - with a toggle back to the raw text. The element text is the Markdown. `view-as` starts it `rendered` (default) or `raw`; `label` captions the chrome; `controls` picks the buttons (`toggle`, `copy`; default both). The renderer accepts a fixed Markdown subset and never passes raw HTML through or allows script-capable link schemes, so the block cannot inject markup. Gotcha: headings inside the block are its content, not document structure - the reader outline skips them.",
       "attributes": [
         {
           "name": "view-as",
@@ -1772,14 +2007,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-md id=\"m-lifetimes\" label=\"Token lifetimes\" controls=\"toggle,copy\">\n  | Token   | Lifetime | Rotates |\n  | :------ | -------: | :-----: |\n  | access  | 15 min   | no      |\n  | refresh | 30 days  | yes     |\n</sem-md>"
+      "example": "<sem-md id=\"m-lifetimes\" label=\"Token lifetimes\" controls=\"toggle,copy\">\n  | Token   | Lifetime | Rotates |\n  | :------ | -------: | :-----: |\n  | access  | 15 min   | no      |\n  | refresh | 30 days  | yes     |\n</sem-md>\n\n<!-- variants -->\n<sem-md label=\"Raw start\" view-as=\"raw\">\n  **starts showing the Markdown source**, toggle to rendered\n</sem-md>\n<sem-md controls=\"copy\">\n  | copy-only | no toggle |\n  | :-------- | :-------- |\n  | yes       | yes       |\n</sem-md>\n<sem-md>plain markdown, every default</sem-md>"
     },
     {
       "name": "sem-note",
       "family": "sem",
       "source": "spec/schema/sem-note.md",
-      "summary": "A callout — prose set beside the main flow (`role=\"note\"`, light DOM, content searchable).",
-      "description": "A callout — prose set beside the main flow (`role=\"note\"`, light DOM, content searchable). The body is the element's content; `variant` (`info` default | `warning` | `tip` | `danger`) selects the accent and label, `collapsed` hides the body behind a ten-word teaser that expands on click, and `view-as=\"margin\"` floats the note as a right-gutter aside on wide viewports (inline otherwise, and in print) — CSS-only. `view-as` is never extracted: a margin note and an inline note yield the same record.",
+      "summary": "A callout: a short note set beside the main prose - info, warning, tip or danger - that can also start collapsed or float in the margin.",
+      "description": "A callout: a short note set beside the main prose - info, warning, tip or danger - that can also start collapsed or float in the margin. Authors use it for asides that help a reader but are not part of the argument. `variant` picks the accent and label, `collapsed` hides the body behind a short teaser that expands on click, and `view-as=\"margin\"` floats the note beside the prose on wide viewports (inline on narrow viewports and in print). Gotcha: `view-as` is presentation only - a margin note and an inline note yield the same record.",
       "attributes": [
         {
           "name": "variant",
@@ -1838,14 +2073,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-note variant=\"warning\">body HTML</sem-note>\n<sem-note variant=\"tip\" collapsed>body HTML</sem-note>"
+      "example": "<sem-note variant=\"warning\">body HTML</sem-note>\n<sem-note variant=\"tip\" collapsed>body HTML</sem-note>\n\n<!-- variants -->\n<sem-note>an ordinary info note - every parameter at its default</sem-note>\n<sem-note variant=\"danger\">deleting the volume also drops its snapshots</sem-note>\n<sem-note variant=\"tip\" view-as=\"margin\">floats beside the prose on wide viewports</sem-note>"
     },
     {
       "name": "sem-procedure",
       "family": "sem",
       "source": "spec/schema/sem-procedure.md",
-      "summary": "An ordered, status-annotated procedure.",
-      "description": "An ordered, status-annotated procedure. Each `sem-step` is one instruction and `status` is its lifecycle annotation (`done` | `current` | `todo` default | `blocked`); DOM order is execution order — no step-number attribute, ordinals are positional and rendered with CSS counters. Status sugar (`✅/→/❌`) is display-only: `status` is canonical. Zero-JS element — pure CSS rendering. `kind` is a free token (`runbook`, `recipe`, `migration` …).",
+      "summary": "A step-by-step procedure with a lifecycle status on each step - done, current, todo or blocked.",
+      "description": "A step-by-step procedure with a lifecycle status on each step - done, current, todo or blocked. Each `sem-step` is one instruction; DOM order is execution order and ordinals are positional (CSS counters draw them - there is no step-number attribute). `kind` is a free token (`runbook`, `recipe`, `migration`...). Gotchas: the check/arrow/cross status sugar inside step text is display-only - set `status` for machines and pick one spelling; a procedure with any `blocked` step is itself blocked.",
       "attributes": [
         {
           "name": "status",
@@ -1886,25 +2121,38 @@
         }
       ],
       "children": [],
-      "example": "<sem-procedure kind=\"runbook\" role=\"list\">\n  <sem-step role=\"listitem\" status=\"done\">provision Infisical path</sem-step>\n  <sem-step role=\"listitem\" status=\"current\">port-forward MinIO</sem-step>\n  <sem-step role=\"listitem\">run migrations</sem-step>\n  <sem-step role=\"listitem\" status=\"blocked\">cut release — waiting on CI</sem-step>\n</sem-procedure>"
+      "example": "<sem-procedure kind=\"runbook\" role=\"list\">\n  <sem-step role=\"listitem\" status=\"done\">provision Infisical path</sem-step>\n  <sem-step role=\"listitem\" status=\"current\">port-forward MinIO</sem-step>\n  <sem-step role=\"listitem\">run migrations</sem-step>\n  <sem-step role=\"listitem\" status=\"blocked\">cut release — waiting on CI</sem-step>\n</sem-procedure>\n\n<!-- variants -->\n<sem-procedure kind=\"recipe\" role=\"list\">\n  <sem-step role=\"listitem\" status=\"done\">preheat the oven</sem-step>\n  <sem-step role=\"listitem\" status=\"current\">fold in the flour</sem-step>\n  <sem-step role=\"listitem\">rest the batter 30 minutes</sem-step>\n</sem-procedure>\n\n<sem-procedure kind=\"migration\" role=\"list\">\n  <sem-step role=\"listitem\" status=\"blocked\">cut release - waiting on CI</sem-step>\n</sem-procedure>"
     },
     {
       "name": "sem-profile",
       "family": "sem",
       "source": "spec/schema/sem-audiences.md",
-      "summary": "Closes the forward declaration in `spec/extraction.md` §7.",
-      "description": "Closes the forward declaration in `spec/extraction.md` §7. Two halves, one contract: a **declaration block** names the profiles a document knows about, and an **`audience` qualifier** on any content element says which of those profiles the element is for. The reader picks a profile; the script hides what is not for them. Nothing is ever removed from the document, and extraction never looks at the result.",
+      "summary": "Declares the reader profiles a document knows about, so any element can be marked for one profile and hidden from the others.",
+      "description": "Declares the reader profiles a document knows about, so any element can be marked for one profile and hidden from the others. A `sem-audiences` block lists `sem-profile` children (each with an `id`, optional `label`, optional `implies`); an `audience` qualifier on any element then says who it is for - positive terms (`audience=\"operator\"`), negations (`\"!operator\"`), or comma lists. The active profile comes from the `sem-audience` hash parameter, else the root default. Gotchas: unknown profile tokens and mixed positive/negative specs are authoring errors that warn; unknown-token content stays visible (fail-open); with no profile chosen, positively-audience-marked content is hidden. Closes the forward declaration in `spec/extraction.md` §7. Two halves, one contract: a **declaration block** names the profiles a document knows about, and an **`audience` qualifier** on any content element says which of those profiles the element is for. The reader picks a profile; the script hides what is not for them. Nothing is ever removed from the document, and extraction never looks at the result.",
       "attributes": [],
-      "children": [],
-      "example": "<sem-audiences>\n  <sem-profile id=\"reader\" label=\"Reader\"></sem-profile>\n  <sem-profile id=\"operator\" label=\"Operator\" implies=\"reader\"></sem-profile>\n</sem-audiences>",
+      "children": [
+        {
+          "name": "sem-profile",
+          "note": ""
+        },
+        {
+          "name": "audience",
+          "note": ""
+        },
+        {
+          "name": "sem-audience",
+          "note": ""
+        }
+      ],
+      "example": "<sem-audiences>\n  <sem-profile id=\"reader\" label=\"Reader\"></sem-profile>\n  <sem-profile id=\"operator\" label=\"Operator\" implies=\"reader\"></sem-profile>\n</sem-audiences>\n\n<!-- variants -->\n<sem-audiences>\n  <sem-profile id=\"reader\" label=\"Reader\"></sem-profile>\n  <sem-profile id=\"operator\" label=\"Operator\" implies=\"reader\"></sem-profile>\n  <sem-profile id=\"admin\" implies=\"operator\"></sem-profile>\n</sem-audiences>\n\n<sem-audiences>\n  <sem-profile id=\"public\" label=\"Public\"></sem-profile>\n</sem-audiences>",
       "optionsIn": "sem-audiences"
     },
     {
       "name": "sem-progress",
       "family": "sem",
       "source": "spec/schema/sem-progress.md",
-      "summary": "A completion meter — one scalar completion assertion.",
-      "description": "A completion meter — one scalar completion assertion. `value` is required, canonical unit 0..1: out-of-range values clamp for rendering while the raw attribute stays untouched; `label` is optional (default `progress`). The Lit component builds a meter (track + fill + `label :: N%`); JS-off the value reads as text via CSS `attr()` — no fake bar. `status=\"done\"` ⇔ value 1 by convention.",
+      "summary": "A completion meter: one number between 0 and 1 shown as a labelled bar and a percentage.",
+      "description": "A completion meter: one number between 0 and 1 shown as a labelled bar and a percentage. `value` is required and canonical in 0..1 - out-of-range values render clamped while the attribute keeps what you wrote. `label` names the meter (default `progress`); `status=\"done\"` by convention means value 1. Pre-set `role=\"meter\"` and the `aria-value*` attributes as in the example so assistive tech works without JavaScript. Gotcha: JS-off the value reads as `label :: N%` text - no fake bar is drawn.",
       "attributes": [
         {
           "name": "value",
@@ -1932,14 +2180,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-progress value=\"0.62\" label=\"coverage\"\n     role=\"meter\" aria-valuemin=\"0\" aria-valuemax=\"1\" aria-valuenow=\"0.62\"></sem-progress>"
+      "example": "<sem-progress value=\"0.62\" label=\"coverage\"\n     role=\"meter\" aria-valuemin=\"0\" aria-valuemax=\"1\" aria-valuenow=\"0.62\"></sem-progress>\n\n<!-- variants -->\n<sem-progress value=\"1\" label=\"rollout\" status=\"done\" role=\"meter\" aria-valuemin=\"0\" aria-valuemax=\"1\" aria-valuenow=\"1\"></sem-progress>\n<sem-progress value=\"0.05\" role=\"meter\" aria-valuemin=\"0\" aria-valuemax=\"1\" aria-valuenow=\"0.05\"></sem-progress>"
     },
     {
       "name": "sem-properties",
       "family": "sem",
       "source": "spec/schema/sem-properties.md",
-      "summary": "A definition/properties block: a closed set of key/value assertions.",
-      "description": "A definition/properties block: a closed set of key/value assertions. Each `sem-property` is one pair — `key` is the term (required, free text), the property text is the value. Renders a `<dl>`-equivalent grid, zero-JS: the key column renders via CSS `attr(key)`, and each property authored as `role=\"definition\"` + `aria-label` = the key lets AT announce the pair without JS. Compact `term :: value` sugar is display-only — `key` is canonical. Pure definition list, no copy/search chrome; `view-as=\"glossary\"` turns the block into a glossary (term anchors get hover/focus preview popovers).",
+      "summary": "A definition list: key/value pairs such as config settings or glossary terms, rendered entirely without JavaScript.",
+      "description": "A definition list: key/value pairs such as config settings or glossary terms, rendered entirely without JavaScript. Each `sem-property` is one pair - `key` is the term, the element text the value. The `term :: value` sugar is display-only; `key` is canonical and the fallback needs it to render. `kind` labels the block; `view-as=\"glossary\"` turns the block into a glossary whose terms gain hover/focus preview popovers on linking anchors. Gotchas: duplicate keys in one block warn; author `role=\"definition\"` plus `aria-label=\"the key\"` on each property so screen readers can announce the pair without JS.",
       "attributes": [
         {
           "name": "key",
@@ -1969,25 +2217,25 @@
         }
       ],
       "children": [],
-      "example": "<sem-properties kind=\"config\">\n  <sem-property key=\"token ttl\" role=\"definition\" aria-label=\"token ttl\">15m</sem-property>\n  <sem-property key=\"refresh rotation\" role=\"definition\" aria-label=\"refresh rotation\">per use</sem-property>\n  <sem-property key=\"storage\" role=\"definition\" aria-label=\"storage\">httpOnly cookie</sem-property>\n</sem-properties>"
+      "example": "<sem-properties kind=\"config\">\n  <sem-property key=\"token ttl\" role=\"definition\" aria-label=\"token ttl\">15m</sem-property>\n  <sem-property key=\"refresh rotation\" role=\"definition\" aria-label=\"refresh rotation\">per use</sem-property>\n  <sem-property key=\"storage\" role=\"definition\" aria-label=\"storage\">httpOnly cookie</sem-property>\n</sem-properties>\n\n<!-- variants -->\n<sem-properties kind=\"env\" view-as=\"glossary\">\n  <sem-property key=\"jwt\" id=\"g-jwt\" role=\"definition\" aria-label=\"jwt\">JSON Web Token - the signed access credential</sem-property>\n  <sem-property key=\"rt\" id=\"g-rt\" role=\"definition\" aria-label=\"rt\">refresh token - rotated per use</sem-property>\n</sem-properties>\n\n<sem-properties kind=\"spec\">\n  <sem-property key=\"timeout\">30s</sem-property>\n  <sem-property>retries :: 3</sem-property>\n</sem-properties>"
     },
     {
       "name": "sem-property",
       "family": "sem",
       "source": "spec/schema/sem-properties.md",
-      "summary": "A definition/properties block: a closed set of key/value assertions.",
-      "description": "A definition/properties block: a closed set of key/value assertions. Each `sem-property` is one pair — `key` is the term (required, free text), the property text is the value. Renders a `<dl>`-equivalent grid, zero-JS: the key column renders via CSS `attr(key)`, and each property authored as `role=\"definition\"` + `aria-label` = the key lets AT announce the pair without JS. Compact `term :: value` sugar is display-only — `key` is canonical. Pure definition list, no copy/search chrome; `view-as=\"glossary\"` turns the block into a glossary (term anchors get hover/focus preview popovers).",
+      "summary": "A definition list: key/value pairs such as config settings or glossary terms, rendered entirely without JavaScript.",
+      "description": "A definition list: key/value pairs such as config settings or glossary terms, rendered entirely without JavaScript. Each `sem-property` is one pair - `key` is the term, the element text the value. The `term :: value` sugar is display-only; `key` is canonical and the fallback needs it to render. `kind` labels the block; `view-as=\"glossary\"` turns the block into a glossary whose terms gain hover/focus preview popovers on linking anchors. Gotchas: duplicate keys in one block warn; author `role=\"definition\"` plus `aria-label=\"the key\"` on each property so screen readers can announce the pair without JS.",
       "attributes": [],
       "children": [],
-      "example": "<sem-properties kind=\"config\">\n  <sem-property key=\"token ttl\" role=\"definition\" aria-label=\"token ttl\">15m</sem-property>\n  <sem-property key=\"refresh rotation\" role=\"definition\" aria-label=\"refresh rotation\">per use</sem-property>\n  <sem-property key=\"storage\" role=\"definition\" aria-label=\"storage\">httpOnly cookie</sem-property>\n</sem-properties>",
+      "example": "<sem-properties kind=\"config\">\n  <sem-property key=\"token ttl\" role=\"definition\" aria-label=\"token ttl\">15m</sem-property>\n  <sem-property key=\"refresh rotation\" role=\"definition\" aria-label=\"refresh rotation\">per use</sem-property>\n  <sem-property key=\"storage\" role=\"definition\" aria-label=\"storage\">httpOnly cookie</sem-property>\n</sem-properties>\n\n<!-- variants -->\n<sem-properties kind=\"env\" view-as=\"glossary\">\n  <sem-property key=\"jwt\" id=\"g-jwt\" role=\"definition\" aria-label=\"jwt\">JSON Web Token - the signed access credential</sem-property>\n  <sem-property key=\"rt\" id=\"g-rt\" role=\"definition\" aria-label=\"rt\">refresh token - rotated per use</sem-property>\n</sem-properties>\n\n<sem-properties kind=\"spec\">\n  <sem-property key=\"timeout\">30s</sem-property>\n  <sem-property>retries :: 3</sem-property>\n</sem-properties>",
       "optionsIn": "sem-properties"
     },
     {
       "name": "sem-reader",
       "family": "sem",
       "source": "spec/schema/sem-reader.md",
-      "summary": "The reading chrome of a long document: an outline, a reading-progress bar, and the reader-side controls a browser can offer that a printed page cannot — focus mode, type size and face, colour scheme, ",
-      "description": "The reading chrome of a long document: an outline, a reading-progress bar, and the reader-side controls a browser can offer that a printed page cannot — focus mode, type size and face, colour scheme, print, audience. It is **chrome, not content**: it mints no record, its outline is derived from the document's headings, and a document without it loses nothing a machine could read. It exists as one element (rather than one per control) because every control shares a host, a persistence policy and an a11y contract, and because the planned `sem-themes` picker collapses into its `theme` control (R/W3 — not in this wave).",
+      "summary": "The reading toolbar for a long document: outline, progress bar, focus mode, text size and face, colour scheme, print, audience picker.",
+      "description": "The reading toolbar for a long document: outline, progress bar, focus mode, text size and face, colour scheme, print, audience picker. One per document, as chrome only - it renders no content and extraction ignores it. `controls` picks the features (`outline`, `progress` by default; plus `focus`, `type`, `color`, `print`, `audience`); `outline-depth` caps the generated outline (default 3, starts at h2). Preferences persist in localStorage; the audience choice lives in the URL hash so links carry it. An authored `<nav aria-label=\"Contents\">` child is used verbatim as the JS-off outline. Gotcha: without JavaScript the toolbar is absent - the browser's own zoom, print and colour-scheme controls cover the same needs.",
       "attributes": [
         {
           "name": "controls",
@@ -2042,27 +2290,51 @@
         {
           "name": "nav",
           "note": "Child (optional): an authored `<nav aria-label=\"Contents\">`. When present it is the outline, **used verbatim** — no ids are assigned, no list is generated, nothing inside it is rewritten. This is the JS-off table of contents."
+        },
+        {
+          "name": "outline",
+          "note": ""
+        },
+        {
+          "name": "progress",
+          "note": ""
+        },
+        {
+          "name": "focus",
+          "note": ""
+        },
+        {
+          "name": "type",
+          "note": ""
+        },
+        {
+          "name": "color",
+          "note": ""
+        },
+        {
+          "name": "print",
+          "note": ""
         }
       ],
-      "example": "<sem-reader controls=\"outline,progress,focus,type,color,print,audience\" outline-depth=\"3\"></sem-reader>"
+      "example": "<sem-reader controls=\"outline,progress,focus,type,color,print,audience\" outline-depth=\"3\"></sem-reader>\n\n<!-- variants -->\n<sem-reader></sem-reader>\n<sem-reader controls=\"outline\" outline-depth=\"2\"></sem-reader>\n<sem-reader controls=\"outline,progress,type,color\">\n  <nav aria-label=\"Contents\">\n    <ul><li><a href=\"#intro\">Intro</a></li></ul>\n  </nav>\n</sem-reader>"
     },
     {
       "name": "sem-reference",
       "family": "sem",
       "source": "spec/schema/sem-references.md",
-      "summary": "A numbered list of works or notes the prose cites.",
-      "description": "A numbered list of works or notes the prose cites. Each `sem-reference` is one citable entry with an `id`; **inline citations are plain anchors** (`<a href=\"#r1\">`) and mint nothing. The element exists because a reference needs fields a `<li>` cannot carry (`href`, `cite`) and because backlinks and hover previews are reading affordances that need JS.",
+      "summary": "A numbered list of cited works or footnotes; citations in the prose are ordinary anchor links to the entries.",
+      "description": "A numbered list of cited works or footnotes; citations in the prose are ordinary anchor links to the entries. Each `sem-reference` has an `id` (the citation target), optional `href` and `cite`, and its description as text. `kind` is `bibliography` or `footnotes` (distinct styling; free token). Cite from prose with a plain anchor - `<a href=\"#r1\">[1]</a>` - the vocabulary never renumbers authored markers. With JavaScript, citing anchors get hover previews and cited entries get backlinks; without it you still get the numbered list and the `:target` highlight.",
       "attributes": [],
       "children": [],
-      "example": "<p>Rotate refresh tokens per use<a href=\"#r-rfc\">[1]</a>.</p>\n\n<sem-references id=\"refs\" kind=\"bibliography\" role=\"list\">\n  <sem-reference id=\"r-rfc\" role=\"listitem\"\n       href=\"https://www.rfc-editor.org/rfc/rfc6749\" cite=\"RFC 6749\">\n    The OAuth 2.0 Authorization Framework, §10.4.\n  </sem-reference>\n  <sem-reference id=\"r-note\" role=\"listitem\">\n    A footnote with no external target.\n  </sem-reference>\n</sem-references>",
+      "example": "<p>Rotate refresh tokens per use<a href=\"#r-rfc\">[1]</a>.</p>\n\n<sem-references id=\"refs\" kind=\"bibliography\" role=\"list\">\n  <sem-reference id=\"r-rfc\" role=\"listitem\"\n       href=\"https://www.rfc-editor.org/rfc/rfc6749\" cite=\"RFC 6749\">\n    The OAuth 2.0 Authorization Framework, §10.4.\n  </sem-reference>\n  <sem-reference id=\"r-note\" role=\"listitem\">\n    A footnote with no external target.\n  </sem-reference>\n</sem-references>\n\n<!-- variants -->\n<p>Disclosed in RFC 6749<a href=\"#r-oauth\">[2]</a>.</p>\n\n<sem-references id=\"footnotes\" kind=\"footnotes\" role=\"list\">\n  <sem-reference id=\"r-oauth\" role=\"listitem\" href=\"https://www.rfc-editor.org/rfc/rfc6749\">\n    OAuth 2.0 framework - href without a cite label.\n  </sem-reference>\n  <sem-reference id=\"r-private\" role=\"listitem\">\n    A private note - no href at all.\n  </sem-reference>\n</sem-references>",
       "optionsIn": "sem-references"
     },
     {
       "name": "sem-references",
       "family": "sem",
       "source": "spec/schema/sem-references.md",
-      "summary": "A numbered list of works or notes the prose cites.",
-      "description": "A numbered list of works or notes the prose cites. Each `sem-reference` is one citable entry with an `id`; **inline citations are plain anchors** (`<a href=\"#r1\">`) and mint nothing. The element exists because a reference needs fields a `<li>` cannot carry (`href`, `cite`) and because backlinks and hover previews are reading affordances that need JS.",
+      "summary": "A numbered list of cited works or footnotes; citations in the prose are ordinary anchor links to the entries.",
+      "description": "A numbered list of cited works or footnotes; citations in the prose are ordinary anchor links to the entries. Each `sem-reference` has an `id` (the citation target), optional `href` and `cite`, and its description as text. `kind` is `bibliography` or `footnotes` (distinct styling; free token). Cite from prose with a plain anchor - `<a href=\"#r1\">[1]</a>` - the vocabulary never renumbers authored markers. With JavaScript, citing anchors get hover previews and cited entries get backlinks; without it you still get the numbered list and the `:target` highlight.",
       "attributes": [
         {
           "name": "kind",
@@ -2074,14 +2346,14 @@
         }
       ],
       "children": [],
-      "example": "<p>Rotate refresh tokens per use<a href=\"#r-rfc\">[1]</a>.</p>\n\n<sem-references id=\"refs\" kind=\"bibliography\" role=\"list\">\n  <sem-reference id=\"r-rfc\" role=\"listitem\"\n       href=\"https://www.rfc-editor.org/rfc/rfc6749\" cite=\"RFC 6749\">\n    The OAuth 2.0 Authorization Framework, §10.4.\n  </sem-reference>\n  <sem-reference id=\"r-note\" role=\"listitem\">\n    A footnote with no external target.\n  </sem-reference>\n</sem-references>"
+      "example": "<p>Rotate refresh tokens per use<a href=\"#r-rfc\">[1]</a>.</p>\n\n<sem-references id=\"refs\" kind=\"bibliography\" role=\"list\">\n  <sem-reference id=\"r-rfc\" role=\"listitem\"\n       href=\"https://www.rfc-editor.org/rfc/rfc6749\" cite=\"RFC 6749\">\n    The OAuth 2.0 Authorization Framework, §10.4.\n  </sem-reference>\n  <sem-reference id=\"r-note\" role=\"listitem\">\n    A footnote with no external target.\n  </sem-reference>\n</sem-references>\n\n<!-- variants -->\n<p>Disclosed in RFC 6749<a href=\"#r-oauth\">[2]</a>.</p>\n\n<sem-references id=\"footnotes\" kind=\"footnotes\" role=\"list\">\n  <sem-reference id=\"r-oauth\" role=\"listitem\" href=\"https://www.rfc-editor.org/rfc/rfc6749\">\n    OAuth 2.0 framework - href without a cite label.\n  </sem-reference>\n  <sem-reference id=\"r-private\" role=\"listitem\">\n    A private note - no href at all.\n  </sem-reference>\n</sem-references>"
     },
     {
       "name": "sem-reveal",
       "family": "sem",
       "source": "spec/schema/sem-reveal.md",
-      "summary": "A Q→A disclosure, `<details>`-backed — the non-assertive counterpart to the `sem-fact` Q/A shape (a reveal is exposition, not an assertion).",
-      "description": "A Q→A disclosure, `<details>`-backed — the non-assertive counterpart to the `sem-fact` Q/A shape (a reveal is exposition, not an assertion). `summary` labels the closed state; when absent the first body line (max 60 chars) derives it, by the one rule in `src/shared/summary.ts` that render and extraction share. `collapsed` starts hidden; without it the reveal starts open. The Lit component wraps the element in native `<details>/<summary>` — click/keyboard toggling is native; JS-off the content is fully visible (summary as a small-caps heading).",
+      "summary": "A question-and-answer disclosure: the answer is folded under a summary the reader clicks open.",
+      "description": "A question-and-answer disclosure: the answer is folded under a summary the reader clicks open. `summary` labels the closed state - omit it and the first body line (max 60 characters) becomes the label. `collapsed` starts the reveal hidden; without it the answer shows immediately. The component wraps the element in native `<details>`, so click and keyboard toggling work and, without JavaScript, the content is simply fully visible. Gotcha: a reveal is exposition, not an assertion - for citable claim pairs use `sem-fact`.",
       "attributes": [
         {
           "name": "summary",
@@ -2109,14 +2381,14 @@
         }
       ],
       "children": [],
-      "example": "<sem-reveal summary=\"Why not localStorage?\" collapsed>\n  Tokens in localStorage are readable by any script on the page…\n</sem-reveal>"
+      "example": "<sem-reveal summary=\"Why not localStorage?\" collapsed>\n  Tokens in localStorage are readable by any script on the page…\n</sem-reveal>\n\n<!-- variants -->\n<sem-reveal collapsed>\n  No summary authored - the first body line (max 60 chars) becomes the label.\n</sem-reveal>\n<sem-reveal summary=\"Open by default\">\n  No collapsed attribute - the answer shows immediately.\n</sem-reveal>"
     },
     {
       "name": "sem-source",
       "family": "sem",
       "source": "spec/schema/sem-source.md",
-      "summary": "A transparent wrapper around ordinary SemText content that lets a reader flip between the **rendered** section and its **markup as parsed, before any enhancement** (the pre-enhancement serialisation o",
-      "description": "A transparent wrapper around ordinary SemText content that lets a reader flip between the **rendered** section and its **markup as parsed, before any enhancement** (the pre-enhancement serialisation of the section) of the same section. It exists for documents that teach or demonstrate the vocabulary: the reader sees what a fact deck renders as, then sees exactly what was written to get it, without a second copy of the markup that could drift. It is a wrapper, not content: it mints no record, its children extract exactly as they would without it, and a document without it loses nothing a machine could read. The verbatim source is the one thing it adds, and that is a *derived* view of the children, never a second authoring.",
+      "summary": "A wrapper that lets the reader flip between a section as rendered and the exact markup that produced it.",
+      "description": "A wrapper that lets the reader flip between a section as rendered and the exact markup that produced it. Wrap any content; `label` captions the toggle and `view-as=\"source\"` starts in markup view. The snapshot is taken before any enhancement runs, so the fence shows the authored markup, and copy/wrap work inside it. Gotchas: wrappers do not nest; the fence is a derived view - it mints no record and the children extract exactly as if the wrapper were absent.",
       "attributes": [
         {
           "name": "view-as",
@@ -2152,25 +2424,25 @@
         }
       ],
       "children": [],
-      "example": "<sem-source id=\"s-facts\" label=\"Facts — flashcards\">\n  <h2>Facts — flashcards</h2>\n  <sem-facts view-as=\"flashcards\">…</sem-facts>\n</sem-source>"
+      "example": "<sem-source id=\"s-facts\" label=\"Facts — flashcards\">\n  <h2>Facts — flashcards</h2>\n  <sem-facts view-as=\"flashcards\">…</sem-facts>\n</sem-source>\n\n<!-- variants -->\n<sem-source id=\"s-note\" label=\"Note - source view\" view-as=\"source\">\n  <sem-note variant=\"tip\">starts in markup view</sem-note>\n</sem-source>\n\n<sem-source id=\"s-bare\">\n  <p>no label, rendered view - the plainest wrapper</p>\n</sem-source>"
     },
     {
       "name": "sem-step",
       "family": "sem",
       "source": "spec/schema/sem-procedure.md",
-      "summary": "An ordered, status-annotated procedure.",
-      "description": "An ordered, status-annotated procedure. Each `sem-step` is one instruction and `status` is its lifecycle annotation (`done` | `current` | `todo` default | `blocked`); DOM order is execution order — no step-number attribute, ordinals are positional and rendered with CSS counters. Status sugar (`✅/→/❌`) is display-only: `status` is canonical. Zero-JS element — pure CSS rendering. `kind` is a free token (`runbook`, `recipe`, `migration` …).",
+      "summary": "A step-by-step procedure with a lifecycle status on each step - done, current, todo or blocked.",
+      "description": "A step-by-step procedure with a lifecycle status on each step - done, current, todo or blocked. Each `sem-step` is one instruction; DOM order is execution order and ordinals are positional (CSS counters draw them - there is no step-number attribute). `kind` is a free token (`runbook`, `recipe`, `migration`...). Gotchas: the check/arrow/cross status sugar inside step text is display-only - set `status` for machines and pick one spelling; a procedure with any `blocked` step is itself blocked.",
       "attributes": [],
       "children": [],
-      "example": "<sem-procedure kind=\"runbook\" role=\"list\">\n  <sem-step role=\"listitem\" status=\"done\">provision Infisical path</sem-step>\n  <sem-step role=\"listitem\" status=\"current\">port-forward MinIO</sem-step>\n  <sem-step role=\"listitem\">run migrations</sem-step>\n  <sem-step role=\"listitem\" status=\"blocked\">cut release — waiting on CI</sem-step>\n</sem-procedure>",
+      "example": "<sem-procedure kind=\"runbook\" role=\"list\">\n  <sem-step role=\"listitem\" status=\"done\">provision Infisical path</sem-step>\n  <sem-step role=\"listitem\" status=\"current\">port-forward MinIO</sem-step>\n  <sem-step role=\"listitem\">run migrations</sem-step>\n  <sem-step role=\"listitem\" status=\"blocked\">cut release — waiting on CI</sem-step>\n</sem-procedure>\n\n<!-- variants -->\n<sem-procedure kind=\"recipe\" role=\"list\">\n  <sem-step role=\"listitem\" status=\"done\">preheat the oven</sem-step>\n  <sem-step role=\"listitem\" status=\"current\">fold in the flour</sem-step>\n  <sem-step role=\"listitem\">rest the batter 30 minutes</sem-step>\n</sem-procedure>\n\n<sem-procedure kind=\"migration\" role=\"list\">\n  <sem-step role=\"listitem\" status=\"blocked\">cut release - waiting on CI</sem-step>\n</sem-procedure>",
       "optionsIn": "sem-procedure"
     },
     {
       "name": "sem-table",
       "family": "sem",
       "source": "spec/schema/sem-table.md",
-      "summary": "A data table a reader can sort and filter, whose **authored `<table>` is the contract**.",
-      "description": "A data table a reader can sort and filter, whose **authored `<table>` is the contract**. There is no JSON payload (PRD §5 planned one; it is dropped): the markup a person reads is the data a machine reads, which is the only way the extraction invariant can hold over a surface the reader reorders. The element exists because sort and filter are interactions, and because a machine reader needs the authored row order back after the DOM has been reordered — plain `<table kind=\"…\">` covers a table nobody sorts.",
+      "summary": "A data table a reader can sort and filter, built from an ordinary authored `<table>` - the markup is the data.",
+      "description": "A data table a reader can sort and filter, built from an ordinary authored `<table>` - the markup is the data. There is no separate payload: what a person reads is what a machine extracts. `controls` picks `sort` (default) and `filter`; `sticky` pins the header while scrolling; `td data-value=\"900\"` supplies a sort key where the visible text is not the key (`15 min`); `kind=\"comparison\"` also sticks the first column. Gotchas: a table without a `<thead>` gets no sort control; sorting never rewrites the authored order - rows keep their original index for extraction.",
       "attributes": [
         {
           "name": "data-value",
@@ -2255,25 +2527,25 @@
           "note": "Child: **exactly one `<table>`** with a `<thead>` whose header row uses `<th scope=\"col\">`, one `<tbody>`, and optionally a `<caption>`. A table without a `<thead>` gets no sort control. Anything else inside the table (`<tfoot>`, `colgroup`) is left alone."
         }
       ],
-      "example": "<sem-table id=\"t-tokens\" kind=\"comparison\" controls=\"sort,filter\" sticky>\n  <table>\n    <caption>Token lifetimes</caption>\n    <thead><tr><th scope=\"col\">Token</th><th scope=\"col\">Lifetime</th><th scope=\"col\">Rotates</th></tr></thead>\n    <tbody>\n      <tr><td>access</td><td data-value=\"900\">15 min</td><td>no</td></tr>\n      <tr><td>refresh</td><td data-value=\"2592000\">30 days</td><td>yes</td></tr>\n    </tbody>\n  </table>\n</sem-table>"
+      "example": "<sem-table id=\"t-tokens\" kind=\"comparison\" controls=\"sort,filter\" sticky>\n  <table>\n    <caption>Token lifetimes</caption>\n    <thead><tr><th scope=\"col\">Token</th><th scope=\"col\">Lifetime</th><th scope=\"col\">Rotates</th></tr></thead>\n    <tbody>\n      <tr><td>access</td><td data-value=\"900\">15 min</td><td>no</td></tr>\n      <tr><td>refresh</td><td data-value=\"2592000\">30 days</td><td>yes</td></tr>\n    </tbody>\n  </table>\n</sem-table>\n\n<!-- variants -->\n<sem-table id=\"t-ports\" controls=\"sort\">\n  <table>\n    <thead><tr><th scope=\"col\">Port</th></tr></thead>\n    <tbody>\n      <tr><td>443</td></tr>\n      <tr><td>80</td></tr>\n    </tbody>\n  </table>\n</sem-table>\n\n<sem-table id=\"t-compare\" kind=\"comparison\">\n  <table>\n    <thead><tr><th scope=\"col\">Option</th><th scope=\"col\">Cost</th></tr></thead>\n    <tbody>\n      <tr><td>helm</td><td data-value=\"1\">low</td></tr>\n    </tbody>\n  </table>\n</sem-table>"
     },
     {
       "name": "sem-view",
       "family": "sem",
       "source": "spec/schema/sem-views.md",
-      "summary": "❓ Q3 resolved for v1: **`sem-views`** (not `sem-perspectives`) — shorter, `name` reads naturally, tab-family semantics are the intent.",
-      "description": "❓ Q3 resolved for v1: **`sem-views`** (not `sem-perspectives`) — shorter, `name` reads naturally, tab-family semantics are the intent.",
+      "summary": "Tabs: the same subject presented under named perspectives, one visible at a time.",
+      "description": "Tabs: the same subject presented under named perspectives, one visible at a time. Each `sem-view` needs a unique `name`; mark the initially visible one `active` (if none is marked, the first view wins; two marked views warn and keep the first). Give the container an `id` for deep links (`#<id>/<name>`). Any content is legal inside a view, including other `sem-*` elements. Gotcha: without JavaScript all views render stacked, each headed by its name - nothing is lost. ❓ Q3 resolved for v1: **`sem-views`** (not `sem-perspectives`) — shorter, `name` reads naturally, tab-family semantics are the intent.",
       "attributes": [],
       "children": [],
-      "example": "<sem-views id=\"deploy\">\n  <sem-view name=\"Helm\" active role=\"tabpanel\">content…</sem-view>\n  <sem-view name=\"ArgoCD\" role=\"tabpanel\">content…</sem-view>\n</sem-views>",
+      "example": "<sem-views id=\"deploy\">\n  <sem-view name=\"Helm\" active role=\"tabpanel\">content…</sem-view>\n  <sem-view name=\"ArgoCD\" role=\"tabpanel\">content…</sem-view>\n</sem-views>\n\n<!-- variants -->\n<sem-views id=\"storage\">\n  <sem-view name=\"Postgres\" role=\"tabpanel\">first view - active when none is marked</sem-view>\n  <sem-view name=\"SQLite\" role=\"tabpanel\">...</sem-view>\n  <sem-view name=\"In-memory\" role=\"tabpanel\">...</sem-view>\n</sem-views>\n\n<sem-views id=\"readers\">\n  <sem-view name=\"Beginner\" role=\"tabpanel\">\n    <sem-note variant=\"tip\">a view may hold any sem-* content</sem-note>\n  </sem-view>\n  <sem-view name=\"Operator\" active role=\"tabpanel\">operator detail...</sem-view>\n</sem-views>",
       "optionsIn": "sem-views"
     },
     {
       "name": "sem-views",
       "family": "sem",
       "source": "spec/schema/sem-views.md",
-      "summary": "❓ Q3 resolved for v1: **`sem-views`** (not `sem-perspectives`) — shorter, `name` reads naturally, tab-family semantics are the intent.",
-      "description": "❓ Q3 resolved for v1: **`sem-views`** (not `sem-perspectives`) — shorter, `name` reads naturally, tab-family semantics are the intent.",
+      "summary": "Tabs: the same subject presented under named perspectives, one visible at a time.",
+      "description": "Tabs: the same subject presented under named perspectives, one visible at a time. Each `sem-view` needs a unique `name`; mark the initially visible one `active` (if none is marked, the first view wins; two marked views warn and keep the first). Give the container an `id` for deep links (`#<id>/<name>`). Any content is legal inside a view, including other `sem-*` elements. Gotcha: without JavaScript all views render stacked, each headed by its name - nothing is lost. ❓ Q3 resolved for v1: **`sem-views`** (not `sem-perspectives`) — shorter, `name` reads naturally, tab-family semantics are the intent.",
       "attributes": [
         {
           "name": "name",
@@ -2301,16 +2573,8 @@
         }
       ],
       "children": [],
-      "example": "<sem-views id=\"deploy\">\n  <sem-view name=\"Helm\" active role=\"tabpanel\">content…</sem-view>\n  <sem-view name=\"ArgoCD\" role=\"tabpanel\">content…</sem-view>\n</sem-views>"
+      "example": "<sem-views id=\"deploy\">\n  <sem-view name=\"Helm\" active role=\"tabpanel\">content…</sem-view>\n  <sem-view name=\"ArgoCD\" role=\"tabpanel\">content…</sem-view>\n</sem-views>\n\n<!-- variants -->\n<sem-views id=\"storage\">\n  <sem-view name=\"Postgres\" role=\"tabpanel\">first view - active when none is marked</sem-view>\n  <sem-view name=\"SQLite\" role=\"tabpanel\">...</sem-view>\n  <sem-view name=\"In-memory\" role=\"tabpanel\">...</sem-view>\n</sem-views>\n\n<sem-views id=\"readers\">\n  <sem-view name=\"Beginner\" role=\"tabpanel\">\n    <sem-note variant=\"tip\">a view may hold any sem-* content</sem-note>\n  </sem-view>\n  <sem-view name=\"Operator\" active role=\"tabpanel\">operator detail...</sem-view>\n</sem-views>"
     }
   ],
-  "gaps": [
-    {
-      "tag": "npl-agent",
-      "missing": [
-        "summary",
-        "description"
-      ]
-    }
-  ]
+  "gaps": []
 }

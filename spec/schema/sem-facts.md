@@ -1,5 +1,9 @@
 # Schema — `sem-facts` / `sem-fact`
 
+A deck of study facts: each fact pairs a statement with its conclusion, for plain reading, flashcard self-test or a scored quiz.
+
+Each `sem-fact` holds a `<statement>` and a `<conclusion>` (both required); optional `<sem-distractor>` children add wrong answers for the quiz. `view-as` picks the interaction - `list` to read, `flashcards` to flip, `quiz` to score - and is presentation only: machines extract the same statement/conclusion pairs under every view. Gotcha: `id` on the container and on each fact is what makes a pair citable by deep link.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-facts.cy.js`. Changes here precede spec changes
 precede code.
@@ -22,6 +26,22 @@ self-test, quiz = scored recall).
     <conclusion>Short-lived access tokens; the refresh
       grant issues a new pair.</conclusion>
     <sem-distractor>Store tokens in localStorage.</sem-distractor>
+  </sem-fact>
+</sem-facts>
+
+<!-- variants -->
+<sem-facts id="auth-facts-list">
+  <sem-fact id="f-rotate">
+    <statement>Refresh tokens rotate per use</statement>
+    <conclusion>Each grant retires the old refresh token.</conclusion>
+  </sem-fact>
+</sem-facts>
+
+<sem-facts id="auth-facts-quiz" view-as="quiz">
+  <sem-fact id="f-storage">
+    <statement>Where must tokens never live?</statement>
+    <conclusion>In-memory or httpOnly cookie storage.</conclusion>
+    <sem-distractor>localStorage, for easy debugging.</sem-distractor>
   </sem-fact>
 </sem-facts>
 ```

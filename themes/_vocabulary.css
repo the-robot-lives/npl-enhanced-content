@@ -64,6 +64,21 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
 .sem-target { outline: 2px solid var(--sem-accent); outline-offset: 4px; border-radius: 8px;
   transition: outline-color .6s; }
 
+/* ── Visual treatment contract (radius / type / focus) ──────────────
+   One scale, used everywhere: 4px inline marks · 6px controls (buttons,
+   inputs, tabs) · 8px callouts and popovers · 12px cards and containers ·
+   999px pills and meter tracks. Small text never drops below .75rem —
+   .75rem is reserved for uppercase micro-labels, prose-adjacent small
+   text is .8125rem. Every interactive chrome element below gets this one
+   :focus-visible ring; some chrome resets native focus, so the ring is
+   declared once here rather than per component. */
+:is(.sem-facts-chrome button, .sem-quiz-options button, .sem-views-tabs button,
+    .sem-reader-chrome button, .sem-reader-chrome select, .sem-source-chrome button,
+    .sem-artifact-actions button, .sem-review-draft-input, .sem-review-draft-add,
+    .sem-table-filter, .sem-note-summary, .sem-occluded):focus-visible {
+  outline: 2px solid var(--sem-accent); outline-offset: 2px;
+}
+
 /* metadata */
 :is(sem-agent, .sem-agent) { border: 1px solid var(--sem-border); border-radius: 12px;
   padding: 1rem; margin: 1.5rem 0; background: var(--sem-surface); }
@@ -73,8 +88,8 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
 
 /* audiences — profile declarations render as a muted metadata strip */
 :is(sem-audiences, .sem-audiences) { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center;
-  margin: 1rem 0; font-size: .8rem; color: var(--sem-muted); }
-:is(sem-audiences, .sem-audiences)::before { content: "audiences ·"; letter-spacing: .05em; text-transform: uppercase; font-size: .7rem; }
+  margin: 1rem 0; font-size: .8125rem; color: var(--sem-muted); }
+:is(sem-audiences, .sem-audiences)::before { content: "audiences ·"; letter-spacing: .05em; text-transform: uppercase; font-size: .75rem; }
 :is(sem-profile, .sem-profile) { display: inline-block; border: 1px solid var(--sem-border); border-radius: 999px;
   padding: .1rem .6rem; background: var(--sem-surface); }
 :is(sem-profile, .sem-profile)::before { content: attr(id); }
@@ -108,7 +123,7 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
 :is(sem-facts, .sem-facts) { margin: 1.5rem 0; }
 .sem-facts-chrome { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; }
 .sem-facts-chrome button { font: inherit; border: 1px solid var(--sem-border); background: var(--sem-surface);
-  color: var(--sem-fg); border-radius: 8px; padding: .25rem .75rem; cursor: pointer; }
+  color: var(--sem-fg); border-radius: 6px; padding: .25rem .75rem; cursor: pointer; }
 .sem-facts-meter { color: var(--sem-muted); font-size: .875rem; }
 :is(sem-fact, .sem-fact) { border: 1px solid var(--sem-border); border-radius: 12px;
   padding: 1rem; margin: .75rem 0; background: var(--sem-surface); }
@@ -130,7 +145,7 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
 :is(sem-facts, .sem-facts)[data-sem-upgraded][data-view-as="flashcards"] :is(sem-fact, .sem-fact).sem-flipped :is(conclusion, .sem-conclusion) { visibility: visible; }
 .sem-quiz-options { display: grid; gap: .5rem; margin-top: .75rem; }
 .sem-quiz-options button { font: inherit; text-align: left; border: 1px solid var(--sem-border);
-  background: var(--sem-surface); color: var(--sem-fg); border-radius: 8px;
+  background: var(--sem-surface); color: var(--sem-fg); border-radius: 6px;
   padding: .5rem .75rem; cursor: pointer; }
 .sem-quiz-options button[data-correct="true"].sem-answered { border-color: var(--sem-correct); }
 .sem-quiz-options button.sem-wrong-pick { border-color: var(--sem-wrong); }
@@ -193,7 +208,7 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
 :is(sem-chronology, .sem-chronology):is([data-view-as="list"], [view-as="list"]) { border-left: 0; padding-left: 0; }
 :is(sem-event, .sem-event) { position: relative; margin: 0 0 .75rem; padding: .5rem .9rem;
   background: var(--sem-surface); border: 1px solid var(--sem-border);
-  border-left: 3px solid var(--sem-border); border-radius: 0 10px 10px 0; }
+  border-left: 3px solid var(--sem-border); border-radius: 0 12px 12px 0; }
 :is(sem-event, .sem-event) > time { display: block; font-size: .75rem; color: var(--sem-muted);
   font-variant-caps: all-small-caps; letter-spacing: .05em; }
 :is(sem-event, .sem-event):not(:has(time))::before { content: attr(data-when); display: block;
@@ -224,12 +239,12 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
   border-bottom: 1px solid var(--sem-border); font-size: .75rem; color: var(--sem-muted); }
 .sem-code-filename { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sem-code-lang { border: 1px solid var(--sem-border); border-radius: 999px; padding: 0 .5rem;
-  text-transform: uppercase; letter-spacing: .05em; font-size: .7rem; }
+  text-transform: uppercase; letter-spacing: .05em; font-size: .75rem; }
 .sem-code-chrome button { border: 1px solid var(--sem-border); background: var(--sem-bg); color: var(--sem-fg);
   border-radius: 6px; padding: .15rem .6rem; cursor: pointer; font: inherit; }
 .sem-code-chrome button:first-of-type { margin-left: auto; }
 .sem-code-chrome button[aria-pressed="true"] { border-color: var(--sem-accent); color: var(--sem-accent); }
-.sem-code-status { min-width: 3.5rem; font-size: .7rem; }
+.sem-code-status { min-width: 3.5rem; font-size: .75rem; }
 mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
   background: color-mix(in srgb, var(--sem-accent) 14%, transparent);
   box-shadow: -1rem 0 0 color-mix(in srgb, var(--sem-accent) 14%, transparent); }
@@ -253,7 +268,7 @@ mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
   border-radius: 6px; padding: .15rem .6rem; cursor: pointer; font: inherit; }
 .sem-md-chrome button:first-of-type { margin-left: auto; }
 .sem-md-chrome button[aria-pressed="true"] { border-color: var(--sem-accent); color: var(--sem-accent); }
-.sem-md-status { min-width: 3.5rem; font-size: .7rem; }
+.sem-md-status { min-width: 3.5rem; font-size: .75rem; }
 .sem-md-body { padding: .75rem 1rem; }
 .sem-md-body > :first-child { margin-top: 0; }
 .sem-md-body > :last-child { margin-bottom: 0; }
@@ -292,7 +307,7 @@ mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
    override the UA `inset: 0; margin: auto` of an open popover. */
 .sem-popover { position: fixed; inset: auto; margin: 0; max-width: min(24rem, calc(100vw - 2rem));
   font-family: system-ui, sans-serif;
-  padding: .6rem .8rem; border: 1px solid var(--sem-border); border-radius: 10px;
+  padding: .6rem .8rem; border: 1px solid var(--sem-border); border-radius: 8px;
   background: var(--sem-surface); color: var(--sem-fg); box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
   font-size: .875rem; line-height: 1.45; z-index: 50; }
 .sem-popover[hidden] { display: none; }
@@ -304,7 +319,7 @@ mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
 :is(sem-review-canvas, .sem-review-canvas) { display: block; margin: 1.5rem 0; }
 .sem-review-stage { position: relative; margin: 0; }
 .sem-review-stage .sem-review-shot-img { display: block; width: 100%; height: auto;
-  border: 1px solid var(--sem-border); border-radius: 10px; }
+  border: 1px solid var(--sem-border); border-radius: 12px; }
 .sem-review-pin { position: absolute; left: var(--sem-review-x); top: var(--sem-review-y);
   transform: translate(-50%, -50%); width: 1.5rem; height: 1.5rem; border-radius: 50%;
   border: 2px solid var(--sem-surface, #fff); background: var(--sem-accent); color: #fff;
@@ -351,7 +366,7 @@ mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
 :is(sem-views, .sem-views) { margin: 1.5rem 0; }
 .sem-views-tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--sem-border); }
 .sem-views-tabs button { font: inherit; border: 1px solid transparent; border-bottom: none;
-  background: none; color: var(--sem-muted); border-radius: 8px 8px 0 0;
+  background: none; color: var(--sem-muted); border-radius: 6px 6px 0 0;
   padding: .4rem .9rem; cursor: pointer; }
 .sem-views-tabs button[aria-selected="true"] { color: var(--sem-accent);
   border-color: var(--sem-border); background: var(--sem-surface); }
@@ -436,7 +451,7 @@ mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
 :is(sem-reader, .sem-reader)[data-sem-upgraded] { position: sticky; top: 0; z-index: 40; }
 .sem-reader-chrome { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
   padding: .45rem .75rem .55rem; background: var(--sem-surface); border-bottom: 1px solid var(--sem-border);
-  font-family: system-ui, sans-serif; font-size: .8rem; color: var(--sem-muted); }
+  font-family: system-ui, sans-serif; font-size: .8125rem; color: var(--sem-muted); }
 .sem-reader-chrome button, .sem-reader-chrome select { font: inherit; color: var(--sem-fg);
   background: var(--sem-bg); border: 1px solid var(--sem-border); border-radius: 6px;
   padding: .2rem .55rem; cursor: pointer; }
@@ -520,7 +535,7 @@ mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
   position: sticky; left: 0; background: var(--sem-surface); z-index: 1; }
 :is(sem-table, .sem-table):is([data-sticky], [sticky]) table:is([data-kind="comparison"], [kind="comparison"]) thead th:first-child { z-index: 2; }
 .sem-table-chrome { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem .9rem;
-  border-bottom: 1px solid var(--sem-border); font-size: .8rem; color: var(--sem-muted); }
+  border-bottom: 1px solid var(--sem-border); font-size: .8125rem; color: var(--sem-muted); }
 .sem-table-chrome:not(:has(input)):not(:has(.sem-table-status:not(:empty))) { display: none; }
 .sem-table-filter { font: inherit; color: var(--sem-fg); background: var(--sem-bg); border: 1px solid var(--sem-border);
   border-radius: 6px; padding: .25rem .5rem; min-width: 12rem; }
@@ -536,7 +551,7 @@ th[aria-sort="descending"] .sem-table-sort::after { content: "↓"; opacity: 1; 
    timeline; the authored fallback shows the active version only. */
 :is(sem-artifact-card, .sem-artifact-card) { display: block; margin: 1.5rem 0; }
 :is(.sem-artifact-ui, .sem-artifact-fallback) { border: 1px solid var(--sem-border);
-  border-radius: 10px; padding: .9rem 1rem; }
+  border-radius: 12px; padding: .9rem 1rem; }
 .sem-artifact-head { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; margin: 0 0 .6rem; }
 .sem-artifact-type { font-variant-caps: all-small-caps; letter-spacing: .05em;
   color: var(--sem-accent); font-weight: 600; }
@@ -591,7 +606,7 @@ th[aria-sort="descending"] .sem-data-sort::after { content: "↓"; opacity: 1; c
 /* data visualizer — async loads + query/view chrome (phases 4–5) */
 .sem-data-pending { margin: 0; padding: .6rem .9rem; font-size: .85rem; color: var(--sem-muted); }
 .sem-data-views { display: flex; gap: .4rem; padding: .5rem .9rem 0; flex-wrap: wrap; }
-.sem-data-view { all: unset; font: inherit; font-size: .8rem; cursor: pointer; padding: .15rem .7rem;
+.sem-data-view { all: unset; font: inherit; font-size: .8125rem; cursor: pointer; padding: .15rem .7rem;
   border: 1px solid var(--sem-border); border-radius: 999px; color: var(--sem-muted); }
 .sem-data-view[aria-pressed="true"] { background: var(--sem-accent); border-color: var(--sem-accent); color: var(--sem-surface); }
 .sem-data-view:focus-visible { outline: 2px solid var(--sem-accent); outline-offset: 2px; }
@@ -599,16 +614,16 @@ th[aria-sort="descending"] .sem-data-sort::after { content: "↓"; opacity: 1; c
 /* phase 6 — tools row + full-page modal viewer (spec/data-visualizer.md §10) */
 .sem-data-tools { display: flex; align-items: center; justify-content: flex-end; gap: .4rem;
   padding: .3rem .9rem 0; flex-wrap: wrap; }
-.sem-data-expand, .sem-data-copy { all: unset; font: inherit; font-size: .8rem; cursor: pointer;
+.sem-data-expand, .sem-data-copy { all: unset; font: inherit; font-size: .8125rem; cursor: pointer;
   padding: .15rem .7rem; border: 1px solid var(--sem-border); border-radius: 999px; color: var(--sem-muted); }
 .sem-data-expand:focus-visible, .sem-data-copy:focus-visible { outline: 2px solid var(--sem-accent); outline-offset: 2px; }
-.sem-data-copy-status { font-size: .8rem; color: var(--sem-muted); }
+.sem-data-copy-status { font-size: .8125rem; color: var(--sem-muted); }
 .sem-data-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center;
   justify-content: center; padding: 1.5rem; background: rgb(0 0 0 / .45); }
 .sem-data-modal-panel { background: var(--sem-surface); color: inherit; box-sizing: border-box;
   border: 1px solid var(--sem-border); border-radius: 16px; width: min(64rem, 100%); max-height: 100%;
   overflow: auto; padding: 1rem; }
-.sem-data-modal-close { all: unset; font: inherit; font-size: .8rem; cursor: pointer; margin-bottom: .5rem;
+.sem-data-modal-close { all: unset; font: inherit; font-size: .8125rem; cursor: pointer; margin-bottom: .5rem;
   padding: .15rem .9rem; border: 1px solid var(--sem-border); border-radius: 999px; }
 .sem-data-modal-close:focus-visible { outline: 2px solid var(--sem-accent); outline-offset: 2px; }
 :is(sem-data-join, .sem-data-join) { margin: .25rem 0; }
@@ -617,14 +632,14 @@ th[aria-sort="descending"] .sem-data-sort::after { content: "↓"; opacity: 1; c
 .sem-data-query-label { display: block; font-variant-caps: all-small-caps; letter-spacing: .05em;
   font-size: .85rem; color: var(--sem-muted); margin-bottom: .3rem; }
 .sem-data-query-input { display: block; width: 100%; box-sizing: border-box; font: .85rem/1.5 ui-monospace, monospace;
-  padding: .55rem .8rem; border: 1px solid var(--sem-border); border-radius: 10px;
+  padding: .55rem .8rem; border: 1px solid var(--sem-border); border-radius: 6px;
   background: var(--sem-surface); color: inherit; resize: vertical; }
 .sem-data-query-input:focus-visible { outline: 2px solid var(--sem-accent); outline-offset: 1px; }
 .sem-data-query-controls { display: flex; align-items: center; gap: .75rem; margin: .4rem 0 .6rem; }
 .sem-data-query-run { all: unset; font: inherit; font-size: .85rem; cursor: pointer; padding: .25rem 1rem;
   border: 1px solid var(--sem-border); border-radius: 999px; }
 .sem-data-query-run:focus-visible { outline: 2px solid var(--sem-accent); outline-offset: 2px; }
-.sem-data-query-status { font-size: .8rem; color: var(--sem-muted); }
+.sem-data-query-status { font-size: .8125rem; color: var(--sem-muted); }
 .sem-data-query-error { margin: 0; padding: .6rem .9rem; font-size: .85rem; color: var(--sem-note-danger, currentColor); }
 .sem-data-query-results table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .9rem;
   border: 1px solid var(--sem-border); border-radius: 12px; overflow: hidden; }
@@ -699,8 +714,6 @@ npl-poa, .npl-poa { display: block; }
 npl-ref, .npl-ref { display: block; }
 npl-rubric, .npl-rubric { display: block; }
 npl-section, .npl-section { display: block; }
-npl-mode, .npl-mode { display: block; }
-npl-mood, .npl-mood { display: block; }
 npl-thought, .npl-thought { display: block; }
 npl-vos, .npl-vos { display: block; }
 

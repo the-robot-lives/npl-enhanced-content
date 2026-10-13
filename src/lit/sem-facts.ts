@@ -40,9 +40,9 @@ export class SemFacts extends SemElement {
     const chrome = document.createElement('div');
     chrome.className = 'sem-facts-chrome';
     chrome.innerHTML =
-      '<button type="button" data-act="prev" aria-label="previous">←</button>' +
+      '<button type="button" data-act="prev" aria-label="Previous card">←</button>' +
       '<span class="sem-facts-meter"></span>' +
-      '<button type="button" data-act="next" aria-label="next">→</button>';
+      '<button type="button" data-act="next" aria-label="Next card">→</button>';
     this.insertBefore(chrome, this.firstChild);
 
     let i = 0;
@@ -106,7 +106,18 @@ export class SemFacts extends SemElement {
 
     if (view === 'flashcards') {
       items.forEach((f) => {
+        // Keyboard path to the flip: the card is focusable and Enter/Space
+        // flips it, same as the click. No role="button" — the card's
+        // statement/conclusion structure must stay exposed to readers.
+        f.setAttribute('tabindex', '0');
         f.addEventListener('click', () => f.classList.toggle('sem-flipped'));
+        f.addEventListener('keydown', (e: Event) => {
+          const ke = e as KeyboardEvent;
+          if (ke.key === 'Enter' || ke.key === ' ') {
+            ke.preventDefault();
+            f.classList.toggle('sem-flipped');
+          }
+        });
       });
     }
     // Deep link into a card (fallback/target): make it the current one.

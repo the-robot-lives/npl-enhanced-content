@@ -1,8 +1,8 @@
 # Schema — `npl-rubric`
 
-Display-only weighted scoring rubric (`src/lit/npl/npl-rubric.ts`). Source:
-NPL rubric blocks. Contract per conventions.md v0.6 and the namespace
-recipe in `src/lit/npl/index.ts`.
+A scoring rubric table: weighted criteria, their scores, and an overall figure - stated or computed.
+
+Author `npl-criterion` children (`name`, `weight`, `score`) and one optional `npl-overall-score`; `title` becomes the table caption. Gotchas: a criterion with a missing or non-numeric weight or score is flagged and excluded from the average; omit `value` on the overall score and the weighted average is computed for you (all-zero weights mean no figure).
 
 ## Authoring form
 
@@ -11,6 +11,16 @@ recipe in `src/lit/npl/index.ts`.
   <npl-criterion name="Correctness" weight="3" score="4"></npl-criterion>
   <npl-criterion name="Style" weight="1" score="5"></npl-criterion>
   <npl-overall-score value="4.2"></npl-overall-score>
+</npl-rubric>
+
+<!-- variants -->
+<npl-rubric>
+  <npl-criterion name="Tests" weight="2" score="5"></npl-criterion>
+  <npl-criterion name="Docs"></npl-criterion>
+</npl-rubric>
+<npl-rubric title="Hotfix review">
+  <npl-criterion name="Risk" weight="3" score="2"></npl-criterion>
+  <npl-overall-score value="2"></npl-overall-score>
 </npl-rubric>
 ```
 

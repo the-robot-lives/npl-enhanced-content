@@ -1,5 +1,9 @@
 # Schema — `sem-data-source`
 
+One named dataset - an inline table, CSV, YAML, JSON or SQL declaration, or data loaded from a file or API endpoint.
+
+`data-name` labels the bucket (queries and joins refer to it); `data-format` picks the parser (`table` default, `csv`, `yaml`, `json`, `sql`). `data-views`/`data-view` define named column subsets; `source` loads an external file/API instead of an inline body - never both. Useful extras: `data-columns` types columns explicitly, `data-header="false"` for headerless CSV, `data-path` digs into nested JSON, `data-cache="no"` bypasses the fetch cache. Gotchas: inline body plus `source` is an authoring error; a bad format or failed fetch renders a clear error, never a blank pane.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-data-visualizer.cy.js`. Changes here precede spec changes
 precede code.
@@ -23,6 +27,21 @@ file/API load; zero-JS the authored text reads as pre-wrapped text.
   | :---- | -------: | :------- | :------ | :--------- |
   | access | 200     | 15 min   | true    | 2026-01-05 |
   | id     | 1000    | 1 hour   | false   | 2026-02-14 |
+</sem-data-source>
+
+<!-- variants -->
+<sem-data-source data-name="Builds" data-format="csv" data-header="false">
+  api,green
+  site,red
+</sem-data-source>
+
+<sem-data-source data-name="Releases" data-format="json" data-path="data.items"
+                 source="/data/releases.json"></sem-data-source>
+
+<sem-data-source data-name="Ports" data-format="table" data-type="rows" data-columns="port:integer,name">
+  | name  | port |
+  | :---- | ---: |
+  | https | 443  |
 </sem-data-source>
 ```
 

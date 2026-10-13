@@ -1,10 +1,8 @@
 # Schema — `npl-thought`
 
-Typed associative thought bubble (source: NPL thought blocks) — a
-display-only container whose typed children are `npl-thought` tags
-carrying a `type` attribute, one per NPL thought-block type
-(`src/lit/npl/npl-thought.ts`). Contract per conventions.md v0.6 and
-the namespace recipe in `src/lit/npl/index.ts`.
+A thought bubble: associative asides the thinking agent emits alongside its answer, each labelled by its type.
+
+Children are `npl-thought` elements whose `type` names one of the eleven NPL thought types: `observation`, `tangent`, `question`, `relation`, `concern`, `affirmation`, `reflection`, `opportunity`, `aversion`, `interest`, `eval`. Gotchas: an unknown type degrades to plain text with a warning class - unknown markup is never rendered as structure; a child with no `type` is a plain sub-container.
 
 ## Authoring form
 
@@ -13,6 +11,16 @@ the namespace recipe in `src/lit/npl/index.ts`.
   <npl-thought type="observation">The cache misses cluster on Mondays.</npl-thought>
   <npl-thought type="tangent">Mondays are also the fleet redeploy window…</npl-thought>
   <npl-thought type="balloon">unknown — degrades to plain text</npl-thought>
+</npl-thought>
+
+<!-- variants -->
+<npl-thought>
+  <npl-thought type="question">could the fallback lie?</npl-thought>
+  <div>an untyped child - plain sub-container, children survive</div>
+</npl-thought>
+<npl-thought>
+  <npl-thought type="eval">fallback honest</npl-thought>
+  <npl-thought type="interest">try the same for csv</npl-thought>
 </npl-thought>
 ```
 

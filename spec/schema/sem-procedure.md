@@ -1,5 +1,9 @@
 # Schema — `sem-procedure` / `sem-step`
 
+A step-by-step procedure with a lifecycle status on each step - done, current, todo or blocked.
+
+Each `sem-step` is one instruction; DOM order is execution order and ordinals are positional (CSS counters draw them - there is no step-number attribute). `kind` is a free token (`runbook`, `recipe`, `migration`...). Gotchas: the check/arrow/cross status sugar inside step text is display-only - set `status` for machines and pick one spelling; a procedure with any `blocked` step is itself blocked.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-procedure.cy.js`. Changes here precede spec changes
 precede code.
@@ -22,6 +26,17 @@ canonical. Zero-JS element — pure CSS rendering. `kind` is a free token
   <sem-step role="listitem" status="current">port-forward MinIO</sem-step>
   <sem-step role="listitem">run migrations</sem-step>
   <sem-step role="listitem" status="blocked">cut release — waiting on CI</sem-step>
+</sem-procedure>
+
+<!-- variants -->
+<sem-procedure kind="recipe" role="list">
+  <sem-step role="listitem" status="done">preheat the oven</sem-step>
+  <sem-step role="listitem" status="current">fold in the flour</sem-step>
+  <sem-step role="listitem">rest the batter 30 minutes</sem-step>
+</sem-procedure>
+
+<sem-procedure kind="migration" role="list">
+  <sem-step role="listitem" status="blocked">cut release - waiting on CI</sem-step>
 </sem-procedure>
 ```
 

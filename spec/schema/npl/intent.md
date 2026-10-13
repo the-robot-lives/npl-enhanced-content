@@ -1,8 +1,8 @@
 # Schema — `npl-intent`
 
-Display-only render of an NPL intent block: goal, scope, outcomes and an
-assumptions grid. Lit `NplIntent` (`src/lit/npl/npl-intent.ts`); this file
-is the normative source of the BDD spec `test/unit/npl-intent.test.ts`.
+An intent card: states a goal, its scope, the expected outcomes, and a table of assumptions with confidence levels.
+
+Author the four section children - `npl-intent-overview` (the goal), `npl-intent-scope`, `npl-intent-outcomes`, `npl-intent-assumptions` - and the component labels each and renders the assumptions as a grid. Gotchas: sections are optional and a block with none of them gets no chrome; each assumption's `confidence` defaults to an em dash when not authored.
 
 ## Authoring form
 
@@ -16,6 +16,17 @@ is the normative source of the BDD spec `test/unit/npl-intent.test.ts`.
   <npl-intent-assumptions>
     <npl-intent-assumption confidence="high">SigNoz keeps serving uptime queries.</npl-intent-assumption>
     <npl-intent-assumption data-confidence="medium">The chart repo stays ArgoCD-watched.</npl-intent-assumption>
+  </npl-intent-assumptions>
+</npl-intent>
+
+<!-- variants -->
+<npl-intent>
+  <npl-intent-overview>Goal only - every other section omitted.</npl-intent-overview>
+</npl-intent>
+
+<npl-intent kind="spike">
+  <npl-intent-assumptions>
+    <npl-intent-assumption>confidence defaults to an em dash</npl-intent-assumption>
   </npl-intent-assumptions>
 </npl-intent>
 ```

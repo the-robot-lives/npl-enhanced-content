@@ -1,9 +1,8 @@
 # Schema — `npl-ref`
 
-Display-only rendering of an NPL ref block: post-hoc reflection over a
-finished turn (assessment, improvements, validation, eval, fine-tune).
-Contract per conventions.md v0.6 and the namespace recipe in
-`src/lit/npl/index.ts`; component at `src/lit/npl/npl-ref.ts`.
+A post-turn reflection card: what worked, what to improve, how it was validated, the eval numbers, and any fine-tuning decision.
+
+Author any subset of the five section children - `assessment`, `improvements`, `validation`, `eval`, `fine-tune` - in either tag or class spelling; sections render in authored order. `variant="compact"` collapses each section to one emoji line. Gotcha: the variant is read at upgrade and never switched afterwards.
 
 ## Authoring form
 
@@ -14,6 +13,15 @@ Contract per conventions.md v0.6 and the namespace recipe in
   <validation>checked against three traces</validation>
   <eval>quality 0.82 vs 0.71 baseline</eval>
   <fine-tune>retrain on the two rejected traces</fine-tune>
+</npl-ref>
+
+<!-- variants -->
+<npl-ref variant="compact">
+  <assessment>held</assessment>
+  <eval>0.82 vs 0.71 baseline</eval>
+</npl-ref>
+<npl-ref>
+  <validation>three traces checked</validation>
 </npl-ref>
 ```
 

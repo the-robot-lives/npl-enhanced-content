@@ -1,5 +1,9 @@
 # Schema — `sem-properties` / `sem-property`
 
+A definition list: key/value pairs such as config settings or glossary terms, rendered entirely without JavaScript.
+
+Each `sem-property` is one pair - `key` is the term, the element text the value. The `term :: value` sugar is display-only; `key` is canonical and the fallback needs it to render. `kind` labels the block; `view-as="glossary"` turns the block into a glossary whose terms gain hover/focus preview popovers on linking anchors. Gotchas: duplicate keys in one block warn; author `role="definition"` plus `aria-label="the key"` on each property so screen readers can announce the pair without JS.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-properties.cy.js`. Changes here precede spec changes
 precede code.
@@ -23,6 +27,17 @@ glossary (term anchors get hover/focus preview popovers).
   <sem-property key="token ttl" role="definition" aria-label="token ttl">15m</sem-property>
   <sem-property key="refresh rotation" role="definition" aria-label="refresh rotation">per use</sem-property>
   <sem-property key="storage" role="definition" aria-label="storage">httpOnly cookie</sem-property>
+</sem-properties>
+
+<!-- variants -->
+<sem-properties kind="env" view-as="glossary">
+  <sem-property key="jwt" id="g-jwt" role="definition" aria-label="jwt">JSON Web Token - the signed access credential</sem-property>
+  <sem-property key="rt" id="g-rt" role="definition" aria-label="rt">refresh token - rotated per use</sem-property>
+</sem-properties>
+
+<sem-properties kind="spec">
+  <sem-property key="timeout">30s</sem-property>
+  <sem-property>retries :: 3</sem-property>
 </sem-properties>
 ```
 

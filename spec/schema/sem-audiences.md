@@ -1,5 +1,9 @@
 # Schema — `sem-audiences` / `sem-profile` and the `audience` qualifier
 
+Declares the reader profiles a document knows about, so any element can be marked for one profile and hidden from the others.
+
+A `sem-audiences` block lists `sem-profile` children (each with an `id`, optional `label`, optional `implies`); an `audience` qualifier on any element then says who it is for - positive terms (`audience="operator"`), negations (`"!operator"`), or comma lists. The active profile comes from the `sem-audience` hash parameter, else the root default. Gotchas: unknown profile tokens and mixed positive/negative specs are authoring errors that warn; unknown-token content stays visible (fail-open); with no profile chosen, positively-audience-marked content is hidden.
+
 Contract per conventions.md v0.6 §2 (global attribute catalog). BDD source
 of truth for `test/e2e/sem-audiences.cy.js`. Changes here precede spec
 changes precede code. Closes the forward declaration in
@@ -20,6 +24,17 @@ root wrapper (conventionally next to `sem-agent`):
 <sem-audiences>
   <sem-profile id="reader" label="Reader"></sem-profile>
   <sem-profile id="operator" label="Operator" implies="reader"></sem-profile>
+</sem-audiences>
+
+<!-- variants -->
+<sem-audiences>
+  <sem-profile id="reader" label="Reader"></sem-profile>
+  <sem-profile id="operator" label="Operator" implies="reader"></sem-profile>
+  <sem-profile id="admin" implies="operator"></sem-profile>
+</sem-audiences>
+
+<sem-audiences>
+  <sem-profile id="public" label="Public"></sem-profile>
 </sem-audiences>
 ```
 

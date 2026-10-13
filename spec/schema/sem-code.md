@@ -1,5 +1,9 @@
 # Schema — `sem-code`
 
+A source-code listing with a filename badge, a language tag, highlighted lines, and copy and wrap buttons.
+
+The listing is the one `<pre><code>` child and stays verbatim - whitespace is content. `lang` and `filename` label it, `mark="2,4-5"` emphasizes lines (1-based, ranges allowed), `wrap` starts soft-wrapped, and `controls` picks the buttons (`copy`, `wrap`; default `copy`). Gotchas: out-of-range marks and unknown control flags are silently ignored; an overflowing listing is keyboard-scrollable; without JavaScript the listing reads as plain preformatted text.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-code.cy.js`. Changes here precede spec changes precede code.
 
@@ -21,6 +25,11 @@ inside `<code>` is content, never normalised.
   return next;
 }</code></pre>
 </sem-code>
+
+<!-- variants -->
+<sem-code lang="python" filename="server.py"><pre><code>serve("0.0.0.0:8080")</code></pre></sem-code>
+<sem-code lang="sql" mark="1" wrap><pre><code>SELECT id, port FROM services;</code></pre></sem-code>
+<sem-code controls="copy"><pre><code>echo bare-minimum</code></pre></sem-code>
 ```
 
 Class-form alias (conventions Appendix A): `div.sem-code[data-lang][data-filename][data-mark][data-wrap][data-controls]`

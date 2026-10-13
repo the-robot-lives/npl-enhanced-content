@@ -56,11 +56,18 @@ export class NplFlag extends SemElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    // The whole flag row is the toggle: a keyboard-operable button, not a
+    // click-only host. aria-pressed tracks data-applied so the applied
+    // state is announced (the data attribute stays the CSS/extract form).
+    if (!this.hasAttribute('role')) this.setAttribute('role', 'button');
+    if (!this.hasAttribute('tabindex')) this.setAttribute('tabindex', '0');
     this.addEventListener('click', this.#onClick);
+    this.addEventListener('keydown', this.#onKey);
   }
 
   disconnectedCallback(): void {
     this.removeEventListener('click', this.#onClick);
+    this.removeEventListener('keydown', this.#onKey);
     super.disconnectedCallback();
   }
 
@@ -75,9 +82,19 @@ export class NplFlag extends SemElement {
     });
   };
 
+  #onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      this.#onClick();
+    }
+  };
+
   updated(): void {
     const name = nplParam(this, 'name', this.name);
     if (!name) this.warn('npl-flag: no name authored — rendering an unnamed flag');
+    // pressed state mirrors data-applied however it got there (authored or
+    // toggled), so the announcement never drifts from the visual state.
+    this.setAttribute('aria-pressed', String(this.hasAttribute('data-applied')));
     // dual-form contract: the data-* spelling mirrors the bare attribute,
     // so CSS/extraction read one form (deferred past parse, like sem-note).
     this.afterParse('name', () => this.setAttribute('data-name', name));

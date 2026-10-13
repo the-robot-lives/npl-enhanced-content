@@ -1,9 +1,8 @@
 # Schema — `npl-critique`
 
-Structured critique of one subject from one perspective, with strengths,
-weaknesses, and a verdict. Source: NPL critique blocks. Display-only —
-the component structures authored children; it hides nothing, fires
-nothing, and owns no state (Lit `NplCritique`, `src/lit/npl/npl-critique.ts`).
+A structured critique: one subject viewed from one perspective, with strengths, weaknesses and a closing verdict.
+
+Author any subset of the five children - `subject`, `perspective`, `strengths`, `weaknesses`, `verdict` - and the component labels them, renders the two lists, and highlights the verdict. Gotcha: a list part authored as plain prose (no `item` children) is left as authored, never rewritten.
 
 Contract per conventions.md v0.6 and the namespace recipe in
 `src/lit/npl/index.ts`.
@@ -17,6 +16,18 @@ Contract per conventions.md v0.6 and the namespace recipe in
   <strengths><item>explicit failure modes</item><item>bounded output</item></strengths>
   <weaknesses><item>no examples</item></weaknesses>
   <verdict>ship after one revision</verdict>
+</npl-critique>
+
+<!-- variants -->
+<npl-critique id="c2">
+  <subject>the deploy script</subject>
+  <verdict>hold - no rollback path</verdict>
+</npl-critique>
+<npl-critique id="c3">
+  <subject>the spec</subject>
+  <strengths>plain prose strength list - left as authored</strengths>
+  <weaknesses><item>none noted</item></weaknesses>
+  <verdict>ship</verdict>
 </npl-critique>
 ```
 

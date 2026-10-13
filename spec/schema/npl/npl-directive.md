@@ -1,8 +1,8 @@
 # Schema — `npl-directive`
 
-Inline directive chip: the element form of an NPL inline directive
-`⟪glyph: instruction | elaboration⟫` or prefix chip `emoji➤ instruction`.
-Display-only (Lit `NplDirective`, `src/lit/npl/npl-directive.ts`).
+A directive chip: a short instruction with a leading glyph, the way an NPL prompt carries inline commands.
+
+`glyph` is the required emoji or symbol; `kind="prefix"` renders the arrow-prefix form instead of the bracketed one; `qualifier` adds a trailing label; a `|` in the body separates the elaboration, shown as the hover tooltip. Gotchas: an authored `title` attribute wins over the pipe-derived tooltip; the authored text is never rewritten.
 
 ## Authoring form
 
@@ -10,6 +10,10 @@ Display-only (Lit `NplDirective`, `src/lit/npl/npl-directive.ts`).
 <npl-directive glyph="🔮" kind="directive" qualifier="style">
   be terse | because the reader is skimming
 </npl-directive>
+
+<!-- variants -->
+<npl-directive glyph="🎯" kind="prefix">cite sources for every claim</npl-directive>
+<npl-directive glyph="🧪">test the fallback path first</npl-directive>
 ```
 
 Class-form alias (conventions Appendix A, npl namespace):

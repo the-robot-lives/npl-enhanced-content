@@ -1,5 +1,9 @@
 # Schema — `sem-references` / `sem-reference`
 
+A numbered list of cited works or footnotes; citations in the prose are ordinary anchor links to the entries.
+
+Each `sem-reference` has an `id` (the citation target), optional `href` and `cite`, and its description as text. `kind` is `bibliography` or `footnotes` (distinct styling; free token). Cite from prose with a plain anchor - `<a href="#r1">[1]</a>` - the vocabulary never renumbers authored markers. With JavaScript, citing anchors get hover previews and cited entries get backlinks; without it you still get the numbered list and the `:target` highlight.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-references.cy.js`. Changes here precede spec changes
 precede code.
@@ -24,6 +28,18 @@ backlinks and hover previews are reading affordances that need JS.
   </sem-reference>
   <sem-reference id="r-note" role="listitem">
     A footnote with no external target.
+  </sem-reference>
+</sem-references>
+
+<!-- variants -->
+<p>Disclosed in RFC 6749<a href="#r-oauth">[2]</a>.</p>
+
+<sem-references id="footnotes" kind="footnotes" role="list">
+  <sem-reference id="r-oauth" role="listitem" href="https://www.rfc-editor.org/rfc/rfc6749">
+    OAuth 2.0 framework - href without a cite label.
+  </sem-reference>
+  <sem-reference id="r-private" role="listitem">
+    A private note - no href at all.
   </sem-reference>
 </sem-references>
 ```

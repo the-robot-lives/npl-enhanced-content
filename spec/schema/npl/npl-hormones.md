@@ -1,5 +1,9 @@
 # Schema — `npl-hormones`
 
+A hormone-panel readout: seven motivational drives drawn as bars with delta arrows, a compound-state line, and threshold alerts.
+
+Author `<h>` rows (`name`, `symbol`, `value` in -10..10 - clamped and marked when out of range - `delta`, `trigger`) inside `<panel>`, plus optional `<state>`, `<triggered>` and `<alert>` children. `variant` picks the display: `panel` (default, everything), `bars` (rows only), `alert` (alerts only). Gotcha: `<triggered>` decides which rows highlight - by symbol, name or trigger text; `none` highlights nothing.
+
 Contract per conventions.md v0.6 and the namespace recipe in
 `src/lit/npl/index.ts`. Source block: the NPL synthetic-hormones pump
 (NoizuPromptLingo `conventions/pumps.yaml`, `synthetic-hormones`) — seven
@@ -21,6 +25,16 @@ no network, no timers.
   <alert hormone="RST" value="8.5" threshold="7" behavior="strategy-switch">
     Restlessness threshold crossed. Initiating plan-of-action.
   </alert>
+</npl-hormones>
+
+<!-- variants -->
+<npl-hormones variant="bars">
+  <panel>
+    <h name="Momentum" symbol="MTM" value="6" delta="+2"></h>
+  </panel>
+</npl-hormones>
+<npl-hormones variant="alert">
+  <alert hormone="RST" value="8.5" threshold="7" behavior="strategy-switch">Restlessness crossed.</alert>
 </npl-hormones>
 ```
 

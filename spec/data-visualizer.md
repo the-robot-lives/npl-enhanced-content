@@ -444,3 +444,63 @@ no copy-link button.
 | DV-Q3 | Schema JSON: script child (current) vs `data-sem-schema` attribute mirror for no-DOM consumers? | Script child; add the attribute mirror only if a consumer asks. |
 | DV-Q4 | YAML: adopt a general parser dependency instead of the §7.3 subset? | No — the subset is a few KB; a general parser would crowd the reading budget for syntax this spec excludes anyway. Revisit only if a corpus needs flow maps or anchors. |
 | DV-Q5 | Should the query chrome persist an edited query into the hash (phase 6 deep links)? | Yes, in phase 6 — `#dv=<id>&q=<encoded>`; not before. **RESOLVED (phase 6):** built exactly so; the copy-link button writes `q=` only when the edited statement diverges from the authored one. |
+
+## 13. Variant gallery — chart and input variants (one example each)
+
+The family's input variants (what a source can be) and render variants
+(what the visualizer shows) at a glance, one minimal example each.
+Every attribute below is one the schemas already define — nothing new.
+
+### Input variants (`sem-data-source`)
+
+| Variant | Attributes that select it |
+| :-- | :-- |
+| inline Markdown table | default (`data-format="table"`) |
+| inline CSV | `data-format="csv"` (`data-header="false"` for headerless) |
+| inline YAML | `data-format="yaml"` |
+| inline JSON | `data-format="json"` (`data-path` digs into nesting) |
+| SQL result-shape declaration | `data-format="sql"` |
+| file / API load | `source="<url>"` with an empty body, any format |
+| typed rows | `data-type="rows"` + `data-columns="name:type?,"` |
+| YAML schema payload | `data-type="yaml-schema"` |
+
+```html
+<sem-data-source data-name="Builds" data-format="csv" data-header="false">
+  api,green
+  site,red
+</sem-data-source>
+
+<sem-data-source data-name="Releases" data-format="json" data-path="data.items"
+                 source="/data/releases.json"></sem-data-source>
+
+<sem-data-source data-name="Ports" data-format="table" data-type="rows"
+                 data-columns="port:integer,name">
+  | name  | port |
+  | :---- | ---: |
+  | https | 443  |
+</sem-data-source>
+```
+
+### Render (chart) variants
+
+| Variant | How it is produced |
+| :-- | :-- |
+| full per-source table | default — typed sort on every column |
+| named column view | `data-views="core=a,b; all=*"` + `data-view="core"` |
+| joined table | a `sem-data-join` bucket read through a query |
+| edited query results | the `sem-data-query` chrome (Run; deep-linkable `q=`) |
+| modal full-page viewer | the container's expand control; `#dv=<id>&modal=1` |
+
+```html
+<sem-data-visualizer id="dv-gallery">
+  <sem-data-source data-name="Services" data-views="names=name; all=*" data-view="names"
+                   data-format="table">
+    | name | port | ready |
+    | :--- | ---: | :--- |
+    | api  | 8443 | true  |
+    | site | 443  | true  |
+  </sem-data-source>
+  <sem-data-join name="deployed" left="Services" right="Releases" on="name"></sem-data-join>
+  <sem-data-query>SELECT name, port FROM deployed WHERE ready = true ORDER BY port LIMIT 10</sem-data-query>
+</sem-data-visualizer>
+```

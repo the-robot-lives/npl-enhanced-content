@@ -1,5 +1,9 @@
 # Schema — `sem-chronology` / `sem-event`
 
+A timeline: dated events listed in order, drawn as a rail with status-coloured markers or as a plain list.
+
+Each `sem-event` carries `when` (ISO-8601 preferred), optional `until`, and optional `status` (`done`, `current`, `todo`, `blocked`); a `<time datetime>` child gives the human-readable date, else `when` renders verbatim as the label. DOM order is the chronology - nothing sorts. `view-as="list"` swaps the rail for a plain stacked list. Gotcha: an event without `status` is unannotated, not `todo` - an event records what happened, it is not a task.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-chronology.cy.js`. Changes here precede spec changes
 precede code.
@@ -23,6 +27,17 @@ list and never changes what an event means.
     <time datetime="2026-06">Jun–Aug 2026</time> Reading-experience waves.
   </sem-event>
   <sem-event role="listitem" when="2026-Q4">Theme pipeline.</sem-event>
+</sem-chronology>
+
+<!-- variants -->
+<sem-chronology kind="incident" view-as="list" role="list">
+  <sem-event role="listitem" when="2026-09-01" until="2026-09-02" status="blocked">
+    <time datetime="2026-09-01">1 Sep 2026</time> Registry outage.
+  </sem-event>
+</sem-chronology>
+
+<sem-chronology kind="roadmap" role="list">
+  <sem-event role="listitem" when="2026-Q1">No time child - CSS renders the when label verbatim.</sem-event>
 </sem-chronology>
 ```
 

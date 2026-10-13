@@ -1,5 +1,9 @@
 # Schema — `sem-details` / `sem-detail` / `highlight`
 
+Prose passages with self-check answers: words you mark are covered up in quiz mode and revealed on click, like a cloze test.
+
+Each `sem-detail` is one prose passage; a `<highlight>` child (or the `[[cloze]]` sugar) marks a recall target. `view-as="quiz"` occludes the highlights; the default `plain` view shows everything. Gotchas: the two views show identical prose - `view-as` changes only the interaction, never extraction. For question-then-answer disclosure use `sem-reveal`; for perspective switching use `sem-views`.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-details.cy.js`. Changes here precede spec changes
 precede code.
@@ -44,6 +48,19 @@ same prose, different interaction model per view.
   <sem-detail>
     The OIDC token travels in the
     <highlight>Authorization</highlight> header.
+  </sem-detail>
+</sem-details>
+
+<!-- variants -->
+<sem-details id="oidc-plain">
+  <sem-detail>
+    Tokens travel in the <highlight>Authorization</highlight> header and never in the URL.
+  </sem-detail>
+</sem-details>
+
+<sem-details id="oidc-sugar" view-as="quiz">
+  <sem-detail>
+    The [[refresh grant]] issues a new token pair per use.
   </sem-detail>
 </sem-details>
 ```

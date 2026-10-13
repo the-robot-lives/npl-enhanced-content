@@ -1,5 +1,9 @@
 # Schema — `sem-table`
 
+A data table a reader can sort and filter, built from an ordinary authored `<table>` - the markup is the data.
+
+There is no separate payload: what a person reads is what a machine extracts. `controls` picks `sort` (default) and `filter`; `sticky` pins the header while scrolling; `td data-value="900"` supplies a sort key where the visible text is not the key (`15 min`); `kind="comparison"` also sticks the first column. Gotchas: a table without a `<thead>` gets no sort control; sorting never rewrites the authored order - rows keep their original index for extraction.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-table.cy.js`. Changes here precede spec changes precede code.
 
@@ -24,6 +28,26 @@ sorts.
     <tbody>
       <tr><td>access</td><td data-value="900">15 min</td><td>no</td></tr>
       <tr><td>refresh</td><td data-value="2592000">30 days</td><td>yes</td></tr>
+    </tbody>
+  </table>
+</sem-table>
+
+<!-- variants -->
+<sem-table id="t-ports" controls="sort">
+  <table>
+    <thead><tr><th scope="col">Port</th></tr></thead>
+    <tbody>
+      <tr><td>443</td></tr>
+      <tr><td>80</td></tr>
+    </tbody>
+  </table>
+</sem-table>
+
+<sem-table id="t-compare" kind="comparison">
+  <table>
+    <thead><tr><th scope="col">Option</th><th scope="col">Cost</th></tr></thead>
+    <tbody>
+      <tr><td>helm</td><td data-value="1">low</td></tr>
     </tbody>
   </table>
 </sem-table>

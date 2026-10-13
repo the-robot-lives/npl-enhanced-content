@@ -1,5 +1,9 @@
 # Schema — `npl-agent`
 
+An agent definition card: names an NPL agent, states its archetype and contract version, and carries its behavioural spec.
+
+The header fields ride attributes - `name`, `type` and `version` required, `extends` optional - and the body prose is left untouched. Gotcha: nothing validates the fields; they render as authored.
+
 Contract per conventions.md v0.6 and the namespace recipe in
 `src/lit/npl/index.ts`.
 
@@ -8,6 +12,11 @@ Contract per conventions.md v0.6 and the namespace recipe in
 ```html
 <npl-agent name="scout" type="scout" version="0.3" extends="base-agent">
 Long-form description and behavioural spec prose.
+</npl-agent>
+
+<!-- variants -->
+<npl-agent name="coder" type="coder" version="0.6">
+Implementation notes and behavioural spec prose.
 </npl-agent>
 ```
 

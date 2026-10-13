@@ -1,5 +1,9 @@
 # Schema — `sem-views` / `sem-view`
 
+Tabs: the same subject presented under named perspectives, one visible at a time.
+
+Each `sem-view` needs a unique `name`; mark the initially visible one `active` (if none is marked, the first view wins; two marked views warn and keep the first). Give the container an `id` for deep links (`#<id>/<name>`). Any content is legal inside a view, including other `sem-*` elements. Gotcha: without JavaScript all views render stacked, each headed by its name - nothing is lost.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-views.cy.js`. Changes here precede spec changes precede
 code.
@@ -13,6 +17,20 @@ code.
 <sem-views id="deploy">
   <sem-view name="Helm" active role="tabpanel">content…</sem-view>
   <sem-view name="ArgoCD" role="tabpanel">content…</sem-view>
+</sem-views>
+
+<!-- variants -->
+<sem-views id="storage">
+  <sem-view name="Postgres" role="tabpanel">first view - active when none is marked</sem-view>
+  <sem-view name="SQLite" role="tabpanel">...</sem-view>
+  <sem-view name="In-memory" role="tabpanel">...</sem-view>
+</sem-views>
+
+<sem-views id="readers">
+  <sem-view name="Beginner" role="tabpanel">
+    <sem-note variant="tip">a view may hold any sem-* content</sem-note>
+  </sem-view>
+  <sem-view name="Operator" active role="tabpanel">operator detail...</sem-view>
 </sem-views>
 ```
 

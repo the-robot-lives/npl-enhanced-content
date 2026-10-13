@@ -1,5 +1,9 @@
 # Schema — `sem-data-join`
 
+Declares a merged dataset: the inner join of two named sources on one shared key column.
+
+Set `name` for the result bucket plus `left`, `right` and `on` (the key column). Queries then read the joined bucket like any source: `SELECT ... FROM <name>`. Gotchas: inner join only - unmatched left rows drop; a right column whose name already exists on the left is exposed as `<bucket>.<column>`; bucket references resolve exact, then case-insensitive; a join whose buckets or key do not resolve renders an error and registers no bucket.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-data-visualizer.cy.js`. Changes here precede spec changes
 precede code.
@@ -18,6 +22,10 @@ scope.
 ```html
 <sem-data-join name="user-orders" left="Users" right="Orders" on="user-id">
 </sem-data-join>
+
+<!-- variants -->
+<sem-data-join name="user-tickets" left="Users" right="Tickets" on="user-id"></sem-data-join>
+<sem-data-join name="ports" left="services" right="releases" on="name"></sem-data-join>
 ```
 
 Class-form alias (conventions Appendix A): `.sem-data-join`. Parameters

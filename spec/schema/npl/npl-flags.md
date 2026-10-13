@@ -1,5 +1,9 @@
 # Schema — `npl-flags`
 
+A group of tunable flags with an optional preset badge - the switchboard of an NPL agent's behaviour.
+
+Children are `npl-flag` rows plus optional note text; `preset` names a known bundle (`minimal`, `full`, `production`, `creative`, `tireless`) shown as a badge. Gotchas: an unknown preset is not an error - it warns and renders with a warning class; omit `preset` entirely for no badge.
+
 Contract per conventions.md v0.6 and the namespace recipe in
 `src/lit/npl/index.ts`. Container for `npl-flag` children
 (`npl-flag.md`) plus optional note text. Mirrors the sem-* prose
@@ -13,6 +17,15 @@ truth for `test/unit/npl-flags.test.ts`.
 <npl-flags preset="production">
   <npl-flag name="calm_factor" value="0.5"></npl-flag>
   tuning notes…
+</npl-flags>
+
+<!-- variants -->
+<npl-flags preset="creative">
+  <npl-flag name="calm_factor" value="0.5"></npl-flag>
+</npl-flags>
+<npl-flags>
+  <npl-flag name="verbosity" value="high"></npl-flag>
+  no preset - no badge
 </npl-flags>
 ```
 

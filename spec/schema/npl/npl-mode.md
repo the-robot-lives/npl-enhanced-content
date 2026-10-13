@@ -1,5 +1,9 @@
 # Schema — `npl-mode`
 
+A cognitive-lens declaration: one chip per lens the agent reasons through, marked when the declaration is primary.
+
+Children are `mode` elements with a required `type` (the lens name - the chip's label); `primary` marks the chips of this declaration as the primary lens. Gotcha: a `mode` without `type` is skipped.
+
 > Cognitive lens declaration (display-only): the authored `mode` children
 > enumerate the cognitive lenses of an NPL agent; the component renders one
 > chip per lens, marked when the declaration is primary.
@@ -13,6 +17,17 @@ Contract per conventions.md v0.6 and the namespace recipe in
 <npl-mode primary>
   <mode type="reasoning"></mode>
   <mode type="critic"></mode>
+</npl-mode>
+
+<!-- variants -->
+<npl-mode>
+  <mode type="reasoning"></mode>
+</npl-mode>
+<npl-mode primary>
+  <mode type="reasoning"></mode>
+  <mode type="critic"></mode>
+  <mode type="planner"></mode>
+  <mode type="historian"></mode>
 </npl-mode>
 ```
 

@@ -1,16 +1,16 @@
 # Schema — `npl-declaration`
 
-Display-only banner for an NPL declaration block: the version/extension
-header of a rules document (`src/lit/npl/npl-declaration.ts`). The source
-forms are the NPL fences `⌜NPL@<version>⌝ … ⌞NPL@⌟` (definition) and
-`⌜extend:NPL@⌝ … ⌞NPL@⌟` (extension); the component renders the banner
-text the source spells, with the rules content as authored children.
+A rules-document banner: states the NPL contract version a document is written against - or which document it extends.
+
+`version` is required and shown in the banner mark; `type="extension"` switches the mark to the extend form and `extend-target` names the extended document. The rules content stays as authored children beneath the banner. Gotcha: any `type` other than `definition`/`extension` falls back to `definition`.
 
 ## Authoring form
 
 ```html
 <npl-declaration version="0.6">rules content…</npl-declaration>
 <npl-declaration version="0.6" type="extension" extend-target="npl-core">extending rules…</npl-declaration>
+
+<npl-declaration version="0.6" type="definition">explicit definition banner</npl-declaration>
 ```
 
 Class-form alias (conventions Appendix A, npl namespace):

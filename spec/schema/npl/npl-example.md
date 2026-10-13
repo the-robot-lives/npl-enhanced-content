@@ -1,14 +1,17 @@
 # Schema — `npl-example`
 
-Placeholder component proving the `npl-*` pattern end to end
-(`src/lit/npl/npl-example.ts`). Delete this file together with the
-component once real components exist; keep the recipe it demonstrates
-(`src/lit/npl/index.ts` header, `spec/schema/npl/TEMPLATE.md`).
+A labelled placeholder box proving the `npl-*` component pattern end to end - scheduled for deletion once real components cover the recipe.
+
+`label` sets the rendered label (default `npl-example`); authored children survive beside it, and the element announces itself to the host app with an `npl-example-seen` event. Gotcha: do not build on this element - copy the recipe (`src/lit/npl/index.ts`, `spec/schema/npl/TEMPLATE.md`) instead.
 
 ## Authoring form
 
 ```html
 <npl-example label="hello">authored children survive beside the label</npl-example>
+
+<!-- variants -->
+<npl-example>no label - falls back to npl-example</npl-example>
+<npl-example label="status">a custom label</npl-example>
 ```
 
 Class-form alias (conventions Appendix A, npl namespace):

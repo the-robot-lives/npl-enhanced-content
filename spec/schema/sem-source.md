@@ -1,5 +1,9 @@
 # Schema — `sem-source`
 
+A wrapper that lets the reader flip between a section as rendered and the exact markup that produced it.
+
+Wrap any content; `label` captions the toggle and `view-as="source"` starts in markup view. The snapshot is taken before any enhancement runs, so the fence shows the authored markup, and copy/wrap work inside it. Gotchas: wrappers do not nest; the fence is a derived view - it mints no record and the children extract exactly as if the wrapper were absent.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-source.cy.js`. Changes here precede spec changes precede code.
 
@@ -26,6 +30,15 @@ only, nothing hidden, JS-off).
 <sem-source id="s-facts" label="Facts — flashcards">
   <h2>Facts — flashcards</h2>
   <sem-facts view-as="flashcards">…</sem-facts>
+</sem-source>
+
+<!-- variants -->
+<sem-source id="s-note" label="Note - source view" view-as="source">
+  <sem-note variant="tip">starts in markup view</sem-note>
+</sem-source>
+
+<sem-source id="s-bare">
+  <p>no label, rendered view - the plainest wrapper</p>
 </sem-source>
 ```
 

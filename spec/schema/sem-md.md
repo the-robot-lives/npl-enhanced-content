@@ -1,5 +1,9 @@
 # Schema — `sem-md`
 
+A block written in Markdown that the browser renders to HTML - tables, headings, lists, code - with a toggle back to the raw text.
+
+The element text is the Markdown. `view-as` starts it `rendered` (default) or `raw`; `label` captions the chrome; `controls` picks the buttons (`toggle`, `copy`; default both). The renderer accepts a fixed Markdown subset and never passes raw HTML through or allows script-capable link schemes, so the block cannot inject markup. Gotcha: headings inside the block are its content, not document structure - the reader outline skips them.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-md.cy.js`. Changes here precede spec changes precede code.
 
@@ -28,6 +32,17 @@ raw Markdown shows as readable preformatted text with JS off).
   | access  | 15 min   | no      |
   | refresh | 30 days  | yes     |
 </sem-md>
+
+<!-- variants -->
+<sem-md label="Raw start" view-as="raw">
+  **starts showing the Markdown source**, toggle to rendered
+</sem-md>
+<sem-md controls="copy">
+  | copy-only | no toggle |
+  | :-------- | :-------- |
+  | yes       | yes       |
+</sem-md>
+<sem-md>plain markdown, every default</sem-md>
 ```
 
 Class-form alias (conventions Appendix A): `div.sem-md[data-label][data-view-as][data-controls]` with the same

@@ -1,8 +1,8 @@
 # Schema — `npl-cot`
 
-Chain-of-thought block: the steps of an NPL `cot` block's `thought_process`
-plus its outcome, folded in a native `<details>`. Lit component:
-`src/lit/npl/npl-cot.ts`; toggle is native, so it works without JavaScript.
+A chain-of-thought block: the model's reasoning steps, folded away under a clickable heading with the final answer left visible.
+
+Each child step element is one reasoning step and the child carrying the `outcome` attribute is the answer; `collapsed` starts the reasoning folded (native `<details>`, so it also works without JavaScript). Gotcha: the outcome stays outside the fold - it is the point of the block.
 
 ## Authoring form
 
@@ -11,6 +11,12 @@ plus its outcome, folded in a native `<details>`. Lit component:
   <sem-step>first thought_process step</sem-step>
   <sem-step>second thought_process step</sem-step>
   <div outcome>the answer the steps arrive at</div>
+</npl-cot>
+
+<!-- variants -->
+<npl-cot>
+  <sem-step>the only step</sem-step>
+  <div outcome>the answer</div>
 </npl-cot>
 ```
 

@@ -60,6 +60,17 @@ export class SemNote extends SemElement {
     }
     const sum = document.createElement('div');
     sum.className = 'sem-note-summary';
+    // Keyboard-operable teaser: a focusable button-role toggle, not a
+    // click-only div — a collapsed note must open from the keyboard too.
+    sum.setAttribute('role', 'button');
+    sum.setAttribute('tabindex', '0');
+    sum.setAttribute('aria-expanded', 'false');
+    sum.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        this.collapsed = false;
+      }
+    });
     sum.textContent = this.#bodyText().split(/\s+/).slice(0, 10).join(' ') + ' …';
     this.insertBefore(sum, body);
   }

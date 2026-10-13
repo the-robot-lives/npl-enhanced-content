@@ -1,9 +1,8 @@
 # Schema — `npl-artifact`
 
-A structured output block with metadata — the display of an NPL artifact
-(Lit `NplArtifact`, `src/lit/npl/npl-artifact.ts`). Display-only: no
-events, no state; the authored children carry the data and the upgrade
-turns them into display chrome in place.
+A labelled output block: a titled artifact - text, code, markdown - whose content renders preformatted, or sandboxed in an iframe when it is SVG.
+
+Author `<title>` and `<content>` children; `type` picks the treatment. Gotcha: `type="svg"` routes the content through a sandboxed iframe with scripts, same-origin, forms and popups all disabled - untrusted SVG is never inlined; every other value (or no type) renders the content preformatted.
 
 ## Authoring form
 
@@ -11,6 +10,16 @@ turns them into display chrome in place.
 <npl-artifact type="code">
   <title>Q3 revenue breakdown</title>
   <content>def q3(): return rows("2026-Q3")</content>
+</npl-artifact>
+
+<!-- variants -->
+<npl-artifact type="markdown">
+  <title>Notes</title>
+  <content>**preformatted** markdown source</content>
+</npl-artifact>
+<npl-artifact type="svg">
+  <title>Icon</title>
+  <content><svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"></svg></content>
 </npl-artifact>
 ```
 

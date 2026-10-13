@@ -1,5 +1,9 @@
 # Schema — `sem-note`
 
+A callout: a short note set beside the main prose - info, warning, tip or danger - that can also start collapsed or float in the margin.
+
+Authors use it for asides that help a reader but are not part of the argument. `variant` picks the accent and label, `collapsed` hides the body behind a short teaser that expands on click, and `view-as="margin"` floats the note beside the prose on wide viewports (inline on narrow viewports and in print). Gotcha: `view-as` is presentation only - a margin note and an inline note yield the same record.
+
 Contract per conventions.md v0.6. BDD source of truth for
 `test/e2e/sem-note.cy.js`. Changes here precede spec changes precede code.
 
@@ -19,6 +23,11 @@ same record.
 ```html
 <sem-note variant="warning">body HTML</sem-note>
 <sem-note variant="tip" collapsed>body HTML</sem-note>
+
+<!-- variants -->
+<sem-note>an ordinary info note - every parameter at its default</sem-note>
+<sem-note variant="danger">deleting the volume also drops its snapshots</sem-note>
+<sem-note variant="tip" view-as="margin">floats beside the prose on wide viewports</sem-note>
 ```
 
 Class-form alias (conventions Appendix A): `div.sem-note[data-variant]` › `div.sem-note-body`, same `collapsed`
