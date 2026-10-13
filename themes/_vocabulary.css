@@ -128,6 +128,32 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
 :is(sem-facts, .sem-facts)[data-sem-upgraded][data-view-as="flashcards"] :is(sem-fact, .sem-fact).sem-current { display: block; }
 :is(sem-facts, .sem-facts)[data-sem-upgraded][data-view-as="flashcards"] :is(sem-fact, .sem-fact) :is(conclusion, .sem-conclusion) { visibility: hidden; }
 :is(sem-facts, .sem-facts)[data-sem-upgraded][data-view-as="flashcards"] :is(sem-fact, .sem-fact).sem-flipped :is(conclusion, .sem-conclusion) { visibility: visible; }
+/* deck views (Lit tier) — live view keys on [data-view], set on upgrade;
+   one card at a time, contents under the CLICK TO VIEW control, and a
+   list view that swaps the cards for a table of every fact's value. */
+:is(sem-facts, .sem-facts)[data-sem-upgraded][data-view="flashcards"] > :is(sem-fact, .sem-fact) { display: none; cursor: pointer; }
+:is(sem-facts, .sem-facts)[data-sem-upgraded][data-view="flashcards"] > :is(sem-fact, .sem-fact).sem-current { display: block; }
+:is(sem-facts, .sem-facts)[data-sem-upgraded][data-view="list"] > :is(sem-fact, .sem-fact) { display: none; }
+:is(sem-facts, .sem-facts)[data-sem-upgraded][data-view="flashcards"] > :is(sem-fact, .sem-fact).sem-current :is(conclusion, .sem-conclusion) { visibility: hidden; }
+:is(sem-facts, .sem-facts)[data-sem-upgraded][data-view="flashcards"] > :is(sem-fact, .sem-fact).sem-current.sem-flipped :is(conclusion, .sem-conclusion) { visibility: visible; }
+/* distractors stay hidden (D12) until the current card is revealed */
+:root[data-sem-upgraded] :is(sem-facts, .sem-facts)[data-sem-upgraded][data-view="flashcards"] > :is(sem-fact, .sem-fact).sem-current.sem-flipped :is(sem-distractor, .sem-distractor) {
+  display: block; margin: .5rem 0 0; color: var(--sem-muted); font-size: .875rem; }
+.sem-facts-contents, .sem-facts-score { border: 1px solid var(--sem-border); border-radius: 12px;
+  background: var(--sem-surface); padding: .75rem 1rem; margin: .5rem 0; }
+.sem-facts-contents p, .sem-facts-score p { margin: 0; }
+.sem-facts-score { font-weight: 600; }
+.sem-facts-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .9rem;
+  border: 1px solid var(--sem-border); border-radius: 12px; overflow: hidden; margin: .5rem 0; }
+.sem-facts-table :is(th, td) { padding: .45rem .9rem; text-align: left; border-bottom: 1px solid var(--sem-border); vertical-align: top; }
+.sem-facts-table th { font-variant-caps: all-small-caps; letter-spacing: .05em; color: var(--sem-muted); }
+.sem-facts-table tbody tr:last-child :is(td, th) { border-bottom: 0; }
+.sem-mark-correct { color: var(--sem-correct, #16a34a); font-weight: 600; }
+.sem-mark-missed { color: var(--sem-wrong, #dc2626); font-weight: 600; }
+:is(sem-fact, .sem-fact).sem-correct { border-color: var(--sem-correct, #16a34a); }
+:is(sem-fact, .sem-fact).sem-missed { border-color: var(--sem-wrong, #dc2626); }
+/* [hidden] must beat the author-level display above (UA [hidden] is weak) */
+.sem-facts-contents[hidden], .sem-facts-table[hidden], .sem-facts-score[hidden] { display: none; }
 .sem-quiz-options { display: grid; gap: .5rem; margin-top: .75rem; }
 .sem-quiz-options button { font: inherit; text-align: left; border: 1px solid var(--sem-border);
   background: var(--sem-surface); color: var(--sem-fg); border-radius: 8px;
@@ -636,6 +662,7 @@ th[aria-sort="descending"] .sem-data-sort::after { content: "↓"; opacity: 1; c
    <details> are opened by fallback/target on `beforeprint`; CSS cannot. */
 @media print {
   .sem-facts-chrome, .sem-quiz-options, .sem-views-tabs, .sem-note-summary,
+  .sem-facts-table, .sem-facts-contents, .sem-facts-score,
   .sem-code-chrome, .sem-popover, .sem-references-backlinks, .sem-references-link,
   sem-reader, .sem-reader, .sem-table-chrome, .sem-source-chrome, .sem-source-fence,
   .sem-md-chrome, .sem-md-raw, .sem-data-tools, .sem-data-modal { display: none !important; }

@@ -73,7 +73,7 @@ guardrail discipline they document.
 
 | Artifact | Budget | Measured (2026-10-13) |
 |---|---|---|
-| `semtext.js` (one bundle) | **126 KB** | 124.1 raw / 39.4 gzipped |
+| `semtext.js` (one bundle) | **132 KB** | 130.1 raw / 41.1 gzipped |
 | `npl.js` | **48 KB** | 46.2 raw / 14.5 gzipped |
 | `semtext-agent.js` | **24 KB** | 20.3 raw / 7.3 gzipped |
 | `semtext-js-shell.js` | **96 KB** | 74.8 raw / 26.2 gzipped |
@@ -120,6 +120,11 @@ Data-visualizer phase 6 (2026-10-13) raised reading 55 → 61 KB (measured 59.5)
 85 → 91 KB (measured 89.7): the full-page modal viewer and the deep links —
 the Expand/Copy-link chrome, dialog teleport/focus trap, hash parse/apply
 (`src/reading/data-modal.ts`, `src/data/deeplink.ts`, spec §10).
+
+sem-facts deck views (2026-10-13) raised the single-bundle budget 126 → 132 KB
+(measured 130.1 raw / 41.1 gzipped): the Lit `SemFacts` flashcard + list views now
+mirror the terminal deck — CLICK TO VIEW contents box, ✓/✗ marking with score,
+`l` list toggle to a fact-value table (`src/lit/sem-facts.ts`).
 
 
 ## History (recorded decisions — preserved)

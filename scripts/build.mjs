@@ -77,7 +77,10 @@ const targets = [
     // bundle with the reading merge: payload parsers, sql/query engine,
     // source loader, modal viewer + deep links — measured 124.1). Recorded
     // in ROADMAP "Size budgets".
-    budgetKb: 126,
+    // 126 → 132 KB (2026-10-13, sem-facts deck views: flashcard marking +
+    // CLICK TO VIEW contents + list-view fact table, mirroring the terminal
+    // deck — measured 130.1 raw / 41.1 gzipped).
+    budgetKb: 132,
     required: true,
   },
   {
