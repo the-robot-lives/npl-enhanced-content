@@ -15,6 +15,8 @@ export interface SemChronologyChangeDetail {
   to: string;
   /** search query ('' when clear) */
   query: string;
+  /** whether `query` is read as a regular expression (false = literal text) */
+  regex: boolean;
 }
 
 /** The three sort states the Sort group offers; document order is default. */
@@ -63,37 +65,67 @@ function sortByDate(events: Element[], dir: 'oldest' | 'newest'): Element[] {
   });
 }
 
+/** Escape `s` so it matches literally inside a RegExp. */
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
- * Wrap every case-insensitive occurrence of `needle` in the element's text
+ * Compile the search box into a global, case-insensitive matcher — literal
+ * text in plain mode, the pattern as authored in regex mode. An empty query
+ * is "nothing to search for" (null, no fuss); a pattern regex mode can't
+ * compile is "nothing searchable" (null too, reported as an invalid pattern).
+ */
+function compileSearch(query: string, regexMode: boolean): RegExp | null {
+  const needle = query.trim();
+  if (needle === '') return null;
+  try {
+    return new RegExp(regexMode ? needle : escapeRegExp(needle), 'gi');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Wrap every match of `re` (global, case-insensitive) in the element's text
  * nodes with `mark.sem-search-hit`. Presentation-only: the authored nodes
  * survive verbatim and `unhighlight` puts the DOM back byte-for-byte.
- * Returns the number of occurrences wrapped.
+ * Returns the number of occurrences wrapped. Zero-length matches advance
+ * without wrapping, so patterns like `x*` can't spin.
  */
-function highlight(ev: Element, needle: string): number {
+function highlight(ev: Element, re: RegExp): number {
   const walker = ev.ownerDocument!.createTreeWalker(ev, NodeFilter.SHOW_TEXT);
   const targets: Text[] = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const t = n as Text;
     const parent = t.parentElement;
     if (parent && parent.closest('mark.' + MARK_CLASS)) continue;
-    if ((t.nodeValue ?? '').toLowerCase().includes(needle)) targets.push(t);
+    re.lastIndex = 0;
+    if (re.test(t.nodeValue ?? '')) targets.push(t);
   }
   let count = 0;
   for (const node of targets) {
     const text = node.nodeValue ?? '';
-    const lower = text.toLowerCase();
+    re.lastIndex = 0;
     const frag = node.ownerDocument!.createDocumentFragment();
     let pos = 0;
-    let at = lower.indexOf(needle);
-    while (at >= 0) {
-      if (at > pos) frag.appendChild(node.ownerDocument!.createTextNode(text.slice(pos, at)));
+    let m = re.exec(text);
+    while (m) {
+      if (m[0].length === 0) {
+        // zero-width match: step over the position instead of looping
+        if (re.lastIndex >= text.length) break;
+        re.lastIndex++;
+        m = re.exec(text);
+        continue;
+      }
+      if (m.index > pos) frag.appendChild(node.ownerDocument!.createTextNode(text.slice(pos, m.index)));
       const mark = node.ownerDocument!.createElement('mark');
       mark.className = MARK_CLASS;
-      mark.textContent = text.slice(at, at + needle.length);
+      mark.textContent = m[0];
       frag.appendChild(mark);
       count++;
-      pos = at + needle.length;
-      at = lower.indexOf(needle, pos);
+      pos = m.index + m[0].length;
+      m = re.exec(text);
     }
     if (pos < text.length) frag.appendChild(node.ownerDocument!.createTextNode(text.slice(pos)));
     node.replaceWith(frag);
@@ -114,8 +146,11 @@ function unhighlight(ev: Element): void {
  * class alias). The schema's zero-JS tier is untouched: pure CSS renders
  * every event in document order, and with no script there is nothing in
  * the DOM but the authored markup. This tier wires a contextual Controls
- * menu — sort, filter (text + date range), search — as chrome
- * (.sem-chronology-chrome, skipped whole by extraction, hidden in print).
+ * toolbar — sort, filter (text + date range), search (literal text or
+ * regular expression) — as chrome (.sem-chronology-chrome, skipped whole
+ * by extraction, hidden in print). The toolbar opens from a gear button
+ * the CSS reveals while the pointer hovers the chronology (or focus moves
+ * inside it, keyboard parity); it is never in the no-JS DOM.
  *
  * View state never rewrites the record. Filtering toggles `hidden` on the
  * authored sem-event elements; search highlights via marks it can unwrap;
@@ -123,7 +158,8 @@ function unhighlight(ev: Element): void {
  * original order is kept, so "Document order" + "Reset all" restores the
  * DOM exactly as authored. The chrome announces result counts through an
  * aria-live region and dispatches `sem-chronology-change` (bubbles,
- * composed) with {sort, filter, from, to, query} whenever the state moves.
+ * composed) with {sort, filter, from, to, query, regex} whenever the state
+ * moves.
  */
 export class SemChronology extends SemElement {
   #wired = false;
@@ -135,6 +171,7 @@ export class SemChronology extends SemElement {
   #from = '';
   #to = '';
   #query = '';
+  #regex = false;
   #hits: Element[] = [];
   #hitIndex = -1;
   #toggle!: HTMLButtonElement;
@@ -178,8 +215,16 @@ export class SemChronology extends SemElement {
     const chrome = doc.createElement('div');
     chrome.className = 'sem-chronology-chrome';
     chrome.innerHTML =
+      // Gear button: revealed on hover / focus-within by the theme CSS, so
+      // it ships with no `hidden` state and stays keyboard-reachable.
       '<button type="button" class="sem-chronology-toggle" aria-haspopup="menu"' +
-      ' aria-expanded="false" aria-controls="' + id + '-menu">Controls</button>' +
+      ' aria-expanded="false" aria-controls="' + id + '-menu" aria-label="Controls"' +
+      ' title="Controls"><svg class="sem-chronology-gear" aria-hidden="true"' +
+      ' focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none"' +
+      ' stroke="currentColor" stroke-width="2" stroke-linecap="round"' +
+      ' stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path' +
+      ' d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">' +
+      '</path></svg></button>' +
       '<div class="sem-chronology-menu" id="' + id + '-menu" role="menu" hidden' +
       ' aria-label="Chronology controls">' +
       ' <div role="group" aria-label="Sort" class="sem-menu-group">' +
@@ -199,6 +244,7 @@ export class SemChronology extends SemElement {
       ' <div role="group" aria-label="Search" class="sem-menu-group">' +
       '  <span class="sem-menu-label" aria-hidden="true">Search</span>' +
       '  <input type="search" data-role="query" aria-label="Search entries" placeholder="Search">' +
+      '  <label class="sem-menu-regex"><input type="checkbox" data-role="regex"> Regex</label>' +
       '  <button type="button" role="menuitem" data-act="prev" aria-label="Previous match">Previous</button>' +
       '  <button type="button" role="menuitem" data-act="next" aria-label="Next match">Next</button>' +
       ' </div>' +
@@ -232,6 +278,7 @@ export class SemChronology extends SemElement {
     const from = this.#menu.querySelector('[data-role="from"]') as HTMLInputElement;
     const to = this.#menu.querySelector('[data-role="to"]') as HTMLInputElement;
     const query = this.#menu.querySelector('[data-role="query"]') as HTMLInputElement;
+    const regexBox = this.#menu.querySelector('[data-role="regex"]') as HTMLInputElement;
     filter.addEventListener('input', () => {
       this.#filter = filter.value;
       this.#apply();
@@ -249,6 +296,11 @@ export class SemChronology extends SemElement {
     });
     query.addEventListener('input', () => {
       this.#query = query.value;
+      this.#search();
+      this.#dispatch();
+    });
+    regexBox.addEventListener('change', () => {
+      this.#regex = regexBox.checked;
       this.#search();
       this.#dispatch();
     });
@@ -365,14 +417,18 @@ export class SemChronology extends SemElement {
     this.#hits = [];
     this.#hitIndex = -1;
     for (const ev of this.#events) ev.removeAttribute('data-sem-current-hit');
-    const needle = this.#query.trim().toLowerCase();
-    if (needle === '') {
-      this.#announce(this.#visibleCount() + ' of ' + this.#events.length + ' entries');
+    const re = compileSearch(this.#query, this.#regex);
+    if (re === null) {
+      this.#announce(
+        this.#query.trim() === ''
+          ? this.#visibleCount() + ' of ' + this.#events.length + ' entries'
+          : 'Invalid pattern',
+      );
       return;
     }
     for (const ev of this.#currentOrder()) {
       if (ev.hasAttribute('hidden')) continue; // search the visible view
-      if (highlight(ev, needle) > 0) this.#hits.push(ev);
+      if (highlight(ev, re) > 0) this.#hits.push(ev);
     }
     if (this.#hits.length > 0) {
       this.#hitIndex = 0;
@@ -404,6 +460,7 @@ export class SemChronology extends SemElement {
     this.#from = '';
     this.#to = '';
     this.#query = '';
+    this.#regex = false;
     this.#menu.querySelectorAll('[data-sort]').forEach((b) =>
       b.setAttribute('aria-checked', String(b.getAttribute('data-sort') === 'document')),
     );
@@ -411,6 +468,7 @@ export class SemChronology extends SemElement {
     (this.#menu.querySelector('[data-role="from"]') as HTMLInputElement).value = '';
     (this.#menu.querySelector('[data-role="to"]') as HTMLInputElement).value = '';
     (this.#menu.querySelector('[data-role="query"]') as HTMLInputElement).value = '';
+    (this.#menu.querySelector('[data-role="regex"]') as HTMLInputElement).checked = false;
     for (const ev of this.#events) {
       ev.removeAttribute('hidden');
       ev.removeAttribute('data-sem-current-hit');
@@ -443,6 +501,7 @@ export class SemChronology extends SemElement {
       from: this.#from,
       to: this.#to,
       query: this.#query,
+      regex: this.#regex,
     });
   }
 }

@@ -103,9 +103,19 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
    the Controls chrome only the Lit tier wires in (spec/schema/
    sem-chronology.md). With no script none of this exists in the DOM. */
 .sem-chronology-chrome { margin: 0 0 .75rem; }
+/* The gear shows itself while the pointer hovers the chronology, and stays
+   discoverable to keyboards: any focus inside (the gear, the open toolbar)
+   reveals it too. Opacity — not display/visibility — keeps it in the tab
+   order; a keyboard user tabs straight to it. */
+.sem-chronology-toggle { opacity: 0; transition: opacity .12s ease; }
+:is(sem-chronology, .sem-chronology):hover .sem-chronology-toggle,
+:is(sem-chronology, .sem-chronology):focus-within .sem-chronology-toggle,
+.sem-chronology-toggle:focus-visible { opacity: 1; }
+.sem-chronology-gear { display: block; }
 .sem-chronology-toggle, .sem-chronology-menu button { font: inherit;
   border: 1px solid var(--sem-border); background: var(--sem-surface);
   color: var(--sem-fg); border-radius: 8px; padding: .25rem .75rem; cursor: pointer; }
+.sem-chronology-toggle { padding: .25rem; line-height: 0; }
 .sem-chronology-toggle:focus-visible, .sem-chronology-menu button:focus-visible {
   outline: 2px solid var(--sem-accent); outline-offset: 2px; }
 .sem-chronology-menu { margin: .25rem 0 0; padding: .5rem;
@@ -117,6 +127,8 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
   color: var(--sem-muted); min-width: 3.5rem; }
 .sem-menu-sep { border-top: 1px solid var(--sem-border); }
 .sem-menu-daterange { display: inline-flex; gap: .25rem; align-items: center;
+  color: var(--sem-muted); }
+.sem-menu-regex { display: inline-flex; gap: .25rem; align-items: center;
   color: var(--sem-muted); }
 .sem-chronology-menu input { font: inherit; border: 1px solid var(--sem-border);
   border-radius: 6px; padding: .15rem .4rem; background: var(--sem-surface);

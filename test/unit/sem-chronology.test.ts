@@ -1,16 +1,19 @@
 // @vitest-environment happy-dom
 // Unit spec — sem-chronology / SemChronology (spec/schema/sem-chronology.md)
 //
-// Feature: the Lit tier wires a contextual Controls menu over the unchanged
-//          zero-JS timeline; controls are view state and never rewrite the
-//          authored events
+// Feature: the Lit tier wires a contextual Controls toolbar over the
+//          unchanged zero-JS timeline; controls are view state and never
+//          rewrite the authored events
+//   Scenario: gear — hover/focus reveals it, click opens the toolbar,
+//             Escape closes and returns focus
 //   Scenario: sort — oldest first, newest first, document order restored
 //   Scenario: text filter — matching entries stay, the rest hide
 //   Scenario: date-range filter — interval intersection on when/until
 //   Scenario: search — highlights, next/previous step with wrapping
-//   Scenario: Escape closes the menu and returns focus to the toggle
+//   Scenario: regex toggle — pattern search highlights; plain stays literal;
+//             invalid patterns highlight nothing; zero-length can't spin
 //   Scenario: roving tabindex — arrows move between items and wrap
-//   Scenario: sem-chronology-change carries {sort, filter, from, to, query}
+//   Scenario: sem-chronology-change carries {sort, filter, from, to, query, regex}
 //   Scenario: no-JS markup — the authored output carries no controls
 //   Scenario: controls never rewrite the source markup
 
@@ -68,6 +71,12 @@ const setQuery = (value: string): void => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 };
 
+const setRegex = (checked: boolean): void => {
+  const box = q<HTMLInputElement>('[data-role="regex"]');
+  box.checked = checked;
+  box.dispatchEvent(new Event('change', { bubbles: true }));
+};
+
 const status = (): string => menu.parentElement!.querySelector<HTMLElement>('.sem-chronology-status')!.textContent ?? '';
 
 describe('sem-chronology controls', () => {
@@ -79,7 +88,7 @@ describe('sem-chronology controls', () => {
     expect(menu).not.toBeNull();
   });
 
-  it('wires the chrome: toggle, live region, document order default', () => {
+  it('wires the chrome: gear toggle, live region, document order default', () => {
     const toggle = el.querySelector<HTMLButtonElement>('.sem-chronology-toggle')!;
     expect(toggle.getAttribute('aria-haspopup')).toBe('menu');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -88,6 +97,35 @@ describe('sem-chronology controls', () => {
     expect(el.querySelector<HTMLElement>('.sem-chronology-status')!.getAttribute('aria-live')).toBe('polite');
     expect(eventIds()).toEqual(['e-mar', 'e-jan', 'e-jun', 'e-q4']);
     expect(status()).toBe('4 of 4 entries');
+  });
+
+  it('the gear is a real button — glyph, accessible name, never `hidden`', () => {
+    const toggle = el.querySelector<HTMLButtonElement>('.sem-chronology-toggle')!;
+    expect(toggle.tagName).toBe('BUTTON');
+    expect(toggle.getAttribute('aria-label')).toBe('Controls');
+    expect(toggle.querySelector('svg.sem-chronology-gear')).not.toBeNull();
+    // the hover reveal is CSS's job; no `hidden` state keeps it tabbable
+    expect(toggle.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('the theme reveals the gear on pointer hover and on focus inside', () => {
+    // happy-dom can't evaluate :hover/:focus-within, so the CSS contract is
+    // asserted at source: hidden by default, revealed on hover, focus-within
+    // (keyboard parity with the mouse), and the gear's own focus state.
+    const css = readFileSync(resolve(process.cwd(), 'themes/_vocabulary.css'), 'utf8');
+    expect(css).toMatch(/\.sem-chronology-toggle\s*\{[^}]*opacity:\s*0/);
+    expect(css).toMatch(/:is\(sem-chronology, \.sem-chronology\):hover \.sem-chronology-toggle/);
+    expect(css).toMatch(/:is\(sem-chronology, \.sem-chronology\):focus-within \.sem-chronology-toggle/);
+    expect(css).toMatch(/\.sem-chronology-toggle:focus-visible\s*\{[^}]*opacity:\s*1/);
+  });
+
+  it('clicking the gear opens the toolbar and moves focus into it', () => {
+    const toggle = el.querySelector<HTMLButtonElement>('.sem-chronology-toggle')!;
+    expect(menu.hidden).toBe(true);
+    toggle.click();
+    expect(menu.hidden).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(menu.querySelector('button, input'));
   });
 
   it('sorts oldest first — unparseable dates sink below the dated ones', () => {
@@ -170,6 +208,57 @@ describe('sem-chronology controls', () => {
     expect(el.querySelector('sem-event[data-sem-current-hit]')).toBeNull();
   });
 
+  it('plain search reads the query literally — metacharacters are just text', () => {
+    setQuery('v0x1'); // would wildcard-match "v0.1" as a pattern
+    expect(status()).toBe('0 matches');
+    expect(el.querySelectorAll('mark.sem-search-hit').length).toBe(0);
+    setQuery('ships');
+    const mark = el.querySelector('mark.sem-search-hit')!;
+    expect(mark.textContent).toBe('ships');
+    expect(mark.parentElement!.closest('sem-event')!.id).toBe('e-mar');
+  });
+
+  it('regex search highlights pattern matches and is case-insensitive', () => {
+    setRegex(true);
+    setQuery('ships|circulates'); // alternation: two events, first is current
+    const marks = el.querySelectorAll('mark.sem-search-hit');
+    expect(marks.length).toBe(2);
+    expect(status()).toBe('1 of 2 matches');
+    expect(el.querySelector('sem-event[data-sem-current-hit]')!.id).toBe('e-mar');
+    setQuery('lit bundle'); // authored casing survives inside the mark
+    const mark = el.querySelector('mark.sem-search-hit')!;
+    expect(mark.textContent).toBe('Lit bundle');
+  });
+
+  it('the regex toggle re-reads the same query in the other mode', () => {
+    setQuery('read|waves'); // alternation is plain text here — no such string
+    expect(status()).toBe('0 matches');
+    setRegex(true); // now a pattern: "Reading" matches, case-insensitively
+    expect(status()).toBe('1 of 1 matches');
+    expect(el.querySelector('mark.sem-search-hit')!.textContent).toBe('Read');
+    setRegex(false); // back to literal — the mark unwraps again
+    expect(el.querySelectorAll('mark.sem-search-hit').length).toBe(0);
+    expect(status()).toBe('0 matches');
+  });
+
+  it('an uncompilable pattern highlights nothing and says so', () => {
+    setRegex(true);
+    setQuery('[');
+    expect(status()).toBe('Invalid pattern');
+    expect(el.querySelectorAll('mark.sem-search-hit').length).toBe(0);
+    setQuery('waves'); // a valid pattern still works afterwards
+    expect(status()).toBe('1 of 1 matches');
+  });
+
+  it('a zero-length pattern cannot spin the search or mangle the DOM', () => {
+    setRegex(true);
+    setQuery('(?=)'); // matches empty at every position, consumes nothing
+    expect(el.querySelectorAll('mark.sem-search-hit').length).toBe(0);
+    expect(status()).toBe('0 matches');
+    expect(el.textContent).toContain('Theme pipeline.');
+    expect(eventIds()).toEqual(['e-mar', 'e-jan', 'e-jun', 'e-q4']);
+  });
+
   it('Escape closes the menu and returns focus to the toggle', () => {
     const toggle = el.querySelector<HTMLButtonElement>('.sem-chronology-toggle')!;
     toggle.click();
@@ -224,11 +313,13 @@ describe('sem-chronology controls', () => {
     setFilter('waves');
     setRange('2026-02-01', undefined);
     setQuery('e');
+    setRegex(true);
     expect(seen).toEqual([
-      { sort: 'oldest', filter: '', from: '', to: '', query: '' },
-      { sort: 'oldest', filter: 'waves', from: '', to: '', query: '' },
-      { sort: 'oldest', filter: 'waves', from: '2026-02-01', to: '', query: '' },
-      { sort: 'oldest', filter: 'waves', from: '2026-02-01', to: '', query: 'e' },
+      { sort: 'oldest', filter: '', from: '', to: '', query: '', regex: false },
+      { sort: 'oldest', filter: 'waves', from: '', to: '', query: '', regex: false },
+      { sort: 'oldest', filter: 'waves', from: '2026-02-01', to: '', query: '', regex: false },
+      { sort: 'oldest', filter: 'waves', from: '2026-02-01', to: '', query: 'e', regex: false },
+      { sort: 'oldest', filter: 'waves', from: '2026-02-01', to: '', query: 'e', regex: true },
     ]);
   });
 
@@ -243,6 +334,7 @@ describe('sem-chronology controls', () => {
     setFilter('waves');
     setRange('2026-02-01', undefined);
     setQuery('e');
+    setRegex(true);
     q('[data-act="prev"]').click();
     q('[data-act="reset"]').click();
     expect(
@@ -254,6 +346,7 @@ describe('sem-chronology controls', () => {
     expect(el.querySelectorAll('mark.sem-search-hit').length).toBe(0);
     expect(q<HTMLInputElement>('[data-role="filter"]').value).toBe('');
     expect(q<HTMLInputElement>('[data-role="query"]').value).toBe('');
+    expect(q<HTMLInputElement>('[data-role="regex"]').checked).toBe(false);
     expect(q('[data-sort="document"]').getAttribute('aria-checked')).toBe('true');
     expect(status()).toBe('4 of 4 entries');
   });
