@@ -16,8 +16,10 @@
  *                                              matching blocks, normalised
  *   format  <file|->  [--text|--json]          normalised document
  *   view    <file|->                           plain text of the whole document
+ *   render  <file|->                           Unicode box layout of the document
  *   expand  <file|-> <id> [--format t|x] [--json]
  *   tui     <file>                             interactive terminal browser
+ *                                              (flashcards: one card at a time)
  *
  * Pipe examples:
  *   semtext filter --type sem-facts doc.html | semtext format --text
@@ -32,8 +34,16 @@ import {
   handleKey,
   visibleRows,
   current,
-  rawSource
+  rawSource,
+  createDeck,
+  handleDeckKey,
+  deckCount,
+  deckCurrent,
+  deckScore,
+  cardsFromRecords,
+  viewAsDefault
 } from '../src/agent/tui-state.js';
+import { box, table, strWidth, fitWidth } from '../src/agent/box.js';
 
 const HELP = `semtext — browse, filter and format SemText documents
 
@@ -45,6 +55,7 @@ Commands:
                                            matching blocks as normalised XHTML
   format  <file|->  [--text|--json]        the document, normalised
   view    <file|->                         plain text of the whole document
+  render  <file|->                         the document in Unicode box layout
   expand  <file|-> <id> [--format F] [--json]
                                            one block, in full
   tui     <file>                           interactive terminal browser
@@ -55,8 +66,29 @@ Filter criteria (AND-combined):
   --text S         case-insensitive substring of the record text
   --id ID --kind K --tag T --audience A --selector CSS
 Output:  --text rendered plain text (format/view) · --json machine-readable
-TUI keys: arrows or j/k move · Enter expand/collapse · / search ·
-          n next match · r raw source · q quit
+
+TUI keys (flashcards — one card at a time):
+  n / p            next · previous card  (also ArrowDown / ArrowUp, j / k)
+  Enter or v       show the card contents (CLICK TO VIEW)
+  y                mark correct ✓  ·  n  mark missed ✗ (then advance)
+  l                toggle flashcards / list view
+  q                quit — the score prints as a count at the end of the deck
+
+TUI keys (outline tree — documents without facts):
+  arrows or j/k move · Enter expand/collapse · / search ·
+  n next match · r raw source · q quit
+
+The flashcard view is the default when a document's sem-facts element
+carries view-as="flashcards"; view-as="list" opens the table view instead.
+Every box renders with continuous Unicode box-drawing; piped output keeps
+the same layout with no ANSI escapes:
+
+${box(
+  ['SemText is XHTML-first', 'One file reads as a page, a record set and plain text.'],
+  { width: 47, title: 'card 1/2 · f-markup' }
+)
+  .map((l) => `  ${l}`)
+  .join('\n')}
 
 Exit codes: 0 ok · 1 usage or parse error · 2 no matches
 Errors go to stderr only; pipe commands write data to stdout only.`;
@@ -268,6 +300,187 @@ function commandExpand(core, opts) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Render — the document in Unicode box layout (pipe command)
+ * ------------------------------------------------------------------ */
+
+/** Continuous rule with the label embedded: `─ Getting started ──────`. */
+function labelRule(text, width) {
+  const lead = '─ ';
+  const t = fitWidth(String(text), Math.max(1, width - 6));
+  const tail = Math.max(2, width - strWidth(lead) - strWidth(t) - 1);
+  return `${lead}${t} ${'─'.repeat(tail)}`;
+}
+
+/** Fact cards for the deck: statement / conclusion / distractors per sem-fact. */
+function factCards(core, root) {
+  return cardsFromRecords(core.extractRecords(root));
+}
+
+function commandRender(core, opts) {
+  const [file] = opts._;
+  const root = documentRoot(readInput(file));
+  const refs = core.collectBlocks(root).filter((r) => r.record || r.type === 'section');
+  if (!refs.length) throw new NoMatches('nothing to render — no records in document');
+  const cols = process.stdout.isTTY ? process.stdout.columns || 72 : 72;
+  const inner = Math.max(20, Math.min(cols - 4, 72));
+  if (opts.json) {
+    emit(
+      refs.map((r) => ({
+        id: r.id,
+        type: r.type,
+        kind: r.record ? r.record.kind : null,
+        text: r.label,
+        fields: r.record ? r.record.fields : null
+      })),
+      true
+    );
+    return;
+  }
+  const color = process.stdout.isTTY === true;
+  const out = [];
+  out.push(...box([`semtext render — ${file || '(stdin)'}`], { width: inner, minWidth: inner }));
+  out.push('');
+  for (const ref of refs) {
+    if (ref.type === 'section') {
+      out.push(color ? `\x1b[1m${labelRule(ref.label, inner + 4)}\x1b[0m` : labelRule(ref.label, inner + 4));
+      continue;
+    }
+    const head = [ref.id, ref.type, ref.record.kind ? `kind=${ref.record.kind}` : null]
+      .filter(Boolean)
+      .join(' · ');
+    const body = [];
+    const f = ref.record.fields || {};
+    if (f.statement) body.push(`statement: ${f.statement}`);
+    if (f.conclusion) body.push(`conclusion: ${f.conclusion}`);
+    if (!f.statement && !f.conclusion && ref.record.text) body.push(ref.record.text);
+    if (Array.isArray(f.distractors) && f.distractors.length) body.push(`distractor: ${f.distractors.join(' | ')}`);
+    for (const [key, value] of Object.entries(f)) {
+      if (['statement', 'conclusion', 'distractors', 'text'].includes(key)) continue;
+      if (value === undefined || value === null || value === '') continue;
+      if (Array.isArray(value) && value.length === 0) continue;
+      body.push(`${key}: ${Array.isArray(value) ? value.join(' | ') : String(value)}`);
+    }
+    if (!body.length) body.push(ref.record.text || '(container)');
+    out.push(...box(body, { width: inner, title: head }));
+  }
+  process.stdout.write(out.join('\n') + '\n');
+}
+
+/* ------------------------------------------------------------------ *
+ * Flashcard view — one card at a time, boxed, scored at the end
+ * ------------------------------------------------------------------ */
+
+/** Colour the ✓/✗ glyphs AFTER layout math (escapes never enter a width). */
+function markColors(color) {
+  return color
+    ? (line) => line.replace(/✓/g, '\x1b[32m✓\x1b[0m').replace(/✗/g, '\x1b[31m✗\x1b[0m')
+    : (line) => line;
+}
+
+function paintDeck(state, file, color) {
+  const cols = process.stdout.columns || 80;
+  const totalRows = process.stdout.rows || 24;
+  const inner = Math.max(16, Math.min(cols - 4, 72));
+  const tint = markColors(color);
+  const out = [];
+  out.push(color ? `\x1b[1msemtext tui — ${file}\x1b[0m` : `semtext tui — ${file}`);
+
+  if (state.finished) {
+    out.push(
+      ...box(
+        [`score: ${deckScore(state)}`, 'q to quit'],
+        { width: inner, title: 'deck complete' }
+      )
+    );
+  } else if (state.view === 'flashcards') {
+    const card = deckCurrent(state);
+    const mark = state.marks[state.index];
+    const title = [deckCount(state), card ? card.id : null, mark].filter(Boolean).join(' · ');
+    out.push(...box([card ? card.statement || '(empty)' : '(no cards)'], { width: inner, title }));
+    if (card && state.revealed) {
+      // CLICK TO VIEW opened: the contents box sits under the card.
+      const details = [];
+      if (card.conclusion) details.push(`conclusion: ${card.conclusion}`);
+      if (card.distractors.length) details.push(`distractor: ${card.distractors.join(' | ')}`);
+      if (card.kind) details.push(`kind=${card.kind}`);
+      out.push(...box(details.length ? details : ['(no conclusion)'], { width: inner, title: 'contents' }));
+    }
+    // The CLICK TO VIEW control, under the card.
+    out.push(
+      state.revealed
+        ? '  y mark correct ✓   n mark missed ✗   p previous   q quit'
+        : '  CLICK TO VIEW: press Enter (or v)   n next   p previous   l list   q quit'
+    );
+  } else {
+    const rows = state.cards.map((card, i) => [
+      String(i + 1),
+      card.id || '',
+      card.statement,
+      card.conclusion || '',
+      card.distractors.join(' | '),
+      state.marks[i] === 'correct' ? '✓' : state.marks[i] === 'missed' ? '✗' : ''
+    ]);
+    out.push(...table(['#', 'id', 'statement', 'conclusion', 'distractor', 'mark'], rows, { maxCol: Math.max(12, Math.floor(inner / 3)) }));
+    out.push(`  ${deckCount(state)} · ${deckScore(state)} · n/p move · Enter view · l flashcards · q quit`);
+  }
+  const status = state.status ? `  ${state.status}` : '';
+  out.push(status);
+  const room = Math.max(1, totalRows - 1);
+  process.stdout.write('\x1b[H\x1b[2J' + out.map(tint).slice(0, room).join('\n') + '\n');
+}
+
+async function runDeck(core, file) {
+  const root = documentRoot(readInput(file));
+  const cards = factCards(core, root);
+  if (!cards.length) return null;
+  const state = createDeck(cards, { view: viewAsDefault(root), title: file });
+
+  let rawOn = false;
+  const restore = () => {
+    if (rawOn) {
+      try {
+        process.stdin.setRawMode(false);
+      } catch {}
+      rawOn = false;
+    }
+    process.stdout.write('\x1b[?1049l\x1b[?25h');
+  };
+  const onFatal = () => {
+    restore();
+    process.exit(1);
+  };
+  process.on('SIGINT', onFatal);
+  process.on('SIGTERM', onFatal);
+  process.on('uncaughtException', onFatal);
+  const color = process.stdout.isTTY === true;
+  try {
+    process.stdout.write('\x1b[?1049h\x1b[?25l');
+    process.stdin.setRawMode(true);
+    rawOn = true;
+    paintDeck(state, file, color);
+    process.stdin.setEncoding('utf8');
+    for await (const chunk of process.stdin) {
+      const [keys] = logicalKeys(String(chunk), '');
+      for (const key of keys) {
+        handleDeckKey(state, key);
+        if (state.shouldQuit) break;
+      }
+      if (state.shouldQuit) break;
+      paintDeck(state, file, color);
+    }
+  } finally {
+    restore();
+    process.removeListener('SIGINT', onFatal);
+    process.removeListener('SIGTERM', onFatal);
+    process.removeListener('uncaughtException', onFatal);
+    process.stdin.pause();
+  }
+  // The score outlives the alt screen: a plain count after leaving the deck.
+  process.stdout.write(`score: ${deckScore(state)}\n`);
+  return 0;
+}
+
+/* ------------------------------------------------------------------ *
  * TUI runner — the only interactive command; everything it DECIDES
  * lives in src/agent/tui-state.ts (unit-tested without a terminal).
  * ------------------------------------------------------------------ */
@@ -442,9 +655,14 @@ export async function main(argv = process.argv.slice(2)) {
       case 'tui': {
         const [file] = opts._;
         if (!file || file === '-') throw new UsageError('tui needs a file (stdin is not browsable)');
+        if (!process.stdin.isTTY || !process.stdout.isTTY) {
+          throw new UsageError('tui needs an interactive terminal (stdin and stdout must be a TTY)');
+        }
         const core = loadCore();
         await ensureHappyDom();
-        return await runTui(core, file);
+        const deckCode = await runDeck(core, file); // documents with facts
+        if (deckCode !== null) return deckCode;
+        return await runTui(core, file); // outline tree otherwise
       }
       default: {
         const core = loadCore();
@@ -462,6 +680,9 @@ export async function main(argv = process.argv.slice(2)) {
           case 'view':
             opts.text = true; // view IS format --text
             commandFormat(core, opts);
+            return 0;
+          case 'render':
+            commandRender(core, opts);
             return 0;
           case 'expand':
             commandExpand(core, opts);

@@ -261,3 +261,191 @@ export function handleKey(state, key) {
       return state;
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * Deck — the flashcard / list view over a document's facts
+ *
+ * One card at a time: the state machine tracks a single cursor over the
+ * fact cards, whether the card's contents (statement, conclusion,
+ * distractor) are shown, and the y/n marking score. `l` toggles between
+ * the flashcard view and a list view (a table of the fact values). The
+ * runner owns painting; everything decided here is pure state.
+ * ------------------------------------------------------------------ */
+
+/**
+ * @param {Array<{id?: string|null, statement: string, conclusion?: string,
+ *   distractors?: string[], kind?: string|null}>} cards fact cards in
+ *   document order.
+ * @param {{view?: 'flashcards'|'list', title?: string}} [opts] `view` is
+ *   the default view — the `view-as` attribute of the facts element.
+ */
+export function createDeck(cards, opts = {}) {
+  return {
+    cards: Array.isArray(cards) ? cards : [],
+    title: opts.title || 'document',
+    /** Default view comes from `view-as`; anything unknown is flashcards. */
+    view: opts.view === 'list' ? 'list' : 'flashcards',
+    index: 0,
+    /** Whether the current card's contents (back of the card) are shown. */
+    revealed: false,
+    /** Per-card marking: 'correct' | 'missed' | null, parallel to cards. */
+    marks: cards.map(() => null),
+    correct: 0,
+    missed: 0,
+    /** Set once navigation runs off the end of the deck: show the score. */
+    finished: false,
+    status: '',
+    shouldQuit: false
+  };
+}
+
+export function deckCurrent(state) {
+  if (!state.cards.length || state.finished) return null;
+  return state.cards[Math.min(state.index, state.cards.length - 1)];
+}
+
+/** Counter for the header: `card 2/6` (1-based). */
+export function deckCount(state) {
+  const n = state.cards.length;
+  if (!n) return 'card 0/0';
+  if (state.finished) return `card ${n}/${n}`;
+  return `card ${Math.min(state.index + 1, n)}/${n}`;
+}
+
+/** Score line shown at the end of the deck: `2 correct, 1 missed`. */
+export function deckScore(state) {
+  return `${state.correct} correct, ${state.missed} missed`;
+}
+
+export function deckNext(state) {
+  if (!state.cards.length) return state;
+  if (state.finished) return state;
+  if (state.index + 1 >= state.cards.length) {
+    state.finished = true;
+  } else {
+    state.index += 1;
+  }
+  state.revealed = false;
+  return state;
+}
+
+export function deckPrev(state) {
+  if (!state.cards.length) return state;
+  if (state.finished) {
+    state.finished = false; // stepping back re-enters the last card
+    state.revealed = false;
+    return state;
+  }
+  if (state.index > 0) state.index -= 1;
+  state.revealed = false;
+  return state;
+}
+
+/** Show / hide the card contents (Enter or v). */
+export function deckReveal(state) {
+  if (state.finished || !deckCurrent(state)) return state;
+  state.revealed = !state.revealed;
+  state.status = state.revealed ? 'y correct · n missed' : 'contents hidden';
+  return state;
+}
+
+/** Mark the current card and advance. outcome: 'correct' | 'missed'. */
+export function deckMark(state, outcome) {
+  const card = deckCurrent(state);
+  if (!card) return state;
+  if (outcome !== 'correct' && outcome !== 'missed') return state;
+  if (state.marks[state.index] === null) {
+    if (outcome === 'correct') state.correct += 1;
+    else state.missed += 1;
+  } else if (state.marks[state.index] !== outcome) {
+    // re-marking a visited card moves the score with it
+    if (state.marks[state.index] === 'correct') state.correct -= 1;
+    else state.missed -= 1;
+    if (outcome === 'correct') state.correct += 1;
+    else state.missed += 1;
+  }
+  state.marks[state.index] = outcome;
+  state.status = outcome === 'correct' ? '✓ correct' : '✗ missed';
+  return deckNext(state);
+}
+
+/** `l`: flip between the flashcard view and the list view. */
+export function deckToggleView(state) {
+  state.view = state.view === 'flashcards' ? 'list' : 'flashcards';
+  state.status = `view: ${state.view}`;
+  return state;
+}
+
+/**
+ * Dispatch table for the deck screens. Keys: n/ArrowDown/j next ·
+ * p/ArrowUp/k previous · Enter or v show contents · once contents are
+ * shown y marks correct and n marks missed (and advances) · l toggles
+ * the view · q / ctrl-c quit.
+ */
+export function handleDeckKey(state, key) {
+  if (key === 'ctrl-c' || key === 'q') {
+    state.shouldQuit = true;
+    return state;
+  }
+  switch (key) {
+    case 'down':
+    case 'j':
+      return deckNext(state);
+    case 'up':
+    case 'k':
+      return deckPrev(state);
+    case 'n':
+      if (state.view === 'flashcards' && state.revealed) return deckMark(state, 'missed');
+      return deckNext(state);
+    case 'p':
+      return deckPrev(state);
+    case 'enter':
+    case 'v':
+      if (state.view === 'flashcards') return deckReveal(state);
+      return state;
+    case 'y':
+      if (state.view === 'flashcards' && state.revealed) return deckMark(state, 'correct');
+      return state;
+    case 'l':
+      return deckToggleView(state);
+    default:
+      if (key.length !== 1) return state;
+      state.status = '';
+      return state;
+  }
+}
+
+/**
+ * Fact cards for the deck, from canonical records (any shape with
+ * `type`/`fields`, e.g. the agent extractor's SemRecord): one card per
+ * `sem-fact`, in document order.
+ */
+export function cardsFromRecords(records) {
+  const out = [];
+  for (const r of records || []) {
+    if (!r || r.type !== 'sem-fact') continue;
+    const f = r.fields || {};
+    out.push({
+      id: r.id || '',
+      kind: r.kind || null,
+      statement: String(f.statement ?? r.text ?? '').trim(),
+      conclusion: String(f.conclusion ?? '').trim(),
+      distractors: Array.isArray(f.distractors) ? f.distractors.map(String) : []
+    });
+  }
+  return out;
+}
+
+/**
+ * The default view for the deck: the `view-as` attribute of the document's
+ * facts element (canonical `view-as`, class-form `data-view-as`). Anything
+ * other than `list` — including no facts element and no attribute — is
+ * flashcards.
+ */
+export function viewAsDefault(root) {
+  if (!root || typeof root.querySelector !== 'function') return 'flashcards';
+  const factsEl = root.querySelector('sem-facts, .sem-facts');
+  if (!factsEl || typeof factsEl.getAttribute !== 'function') return 'flashcards';
+  const v = factsEl.getAttribute('view-as') ?? factsEl.getAttribute('data-view-as');
+  return v === 'list' ? 'list' : 'flashcards';
+}

@@ -17,7 +17,14 @@ import {
   searchCancel,
   searchNext,
   handleKey,
-  quit
+  quit,
+  createDeck,
+  handleDeckKey,
+  deckCount,
+  deckCurrent,
+  deckScore,
+  viewAsDefault,
+  cardsFromRecords
 } from '../../src/agent/tui-state.js';
 
 // A three-level outline: two sections, one holding a nested record.
@@ -265,5 +272,225 @@ describe('tui state — quit and dispatch', () => {
     s = fresh();
     quit(s);
     expect(s.shouldQuit).toBe(true);
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * Deck — the flashcard / list view (one card at a time)
+ * ------------------------------------------------------------------ */
+
+const FACTS = [
+  { id: 'f-one', statement: 'One', conclusion: 'first', distractors: [], kind: null },
+  { id: 'f-two', statement: 'Two', conclusion: 'second', distractors: ['wrong'], kind: 'note' },
+  { id: 'f-three', statement: 'Three', conclusion: 'third', distractors: [], kind: null }
+];
+
+function deck(extra = {}) {
+  return createDeck(FACTS, extra);
+}
+
+describe('deck — one card at a time', () => {
+  it('opens on the first card with a 1-based counter', () => {
+    const d = deck();
+    expect(d.view).toBe('flashcards');
+    expect(d.index).toBe(0);
+    expect(d.revealed).toBe(false);
+    expect(deckCount(d)).toBe('card 1/3');
+    expect(deckCurrent(d).id).toBe('f-one');
+  });
+
+  it('n/p walk exactly one card per press (and arrows do the same)', () => {
+    const d = deck();
+    handleDeckKey(d, 'n');
+    expect(d.index).toBe(1);
+    expect(deckCount(d)).toBe('card 2/3');
+    expect(deckCurrent(d).id).toBe('f-two'); // only this card is current
+    handleDeckKey(d, 'p');
+    expect(d.index).toBe(0);
+    handleDeckKey(d, 'down');
+    expect(d.index).toBe(1);
+    handleDeckKey(d, 'up');
+    expect(d.index).toBe(0);
+  });
+
+  it('running off the end finishes the deck instead of wrapping', () => {
+    const d = deck();
+    handleDeckKey(d, 'n');
+    handleDeckKey(d, 'n');
+    handleDeckKey(d, 'n');
+    expect(d.index).toBe(2);
+    expect(d.finished).toBe(true);
+    expect(deckCurrent(d)).toBeNull();
+    expect(deckCount(d)).toBe('card 3/3');
+    handleDeckKey(d, 'p'); // steps back into the last card
+    expect(d.finished).toBe(false);
+    expect(deckCurrent(d).id).toBe('f-three');
+  });
+
+  it('prev at the first card stays put', () => {
+    const d = deck();
+    handleDeckKey(d, 'p');
+    expect(d.index).toBe(0);
+  });
+});
+
+describe('deck — view contents, mark, score', () => {
+  it('Enter (or v) reveals the current card contents', () => {
+    const d = deck();
+    handleDeckKey(d, 'enter');
+    expect(d.revealed).toBe(true);
+    const card = deckCurrent(d);
+    expect(card.statement).toBe('One');
+    expect(card.conclusion).toBe('first');
+    handleDeckKey(d, 'v');
+    expect(d.revealed).toBe(false);
+    handleDeckKey(d, 'v');
+    expect(d.revealed).toBe(true);
+  });
+
+  it('a distractor is part of the revealed contents when the fact has one', () => {
+    const d = deck();
+    handleDeckKey(d, 'n');
+    handleDeckKey(d, 'enter');
+    const card = deckCurrent(d);
+    expect(card.id).toBe('f-two');
+    expect(card.distractors).toEqual(['wrong']);
+  });
+
+  it('y marks correct ✓ and advances', () => {
+    const d = deck();
+    handleDeckKey(d, 'enter');
+    handleDeckKey(d, 'y');
+    expect(d.marks[0]).toBe('correct');
+    expect(d.correct).toBe(1);
+    expect(d.missed).toBe(0);
+    expect(d.index).toBe(1); // advanced after marking
+    expect(d.revealed).toBe(false);
+  });
+
+  it('n marks missed ✗ once contents are shown, and advances', () => {
+    const d = deck();
+    handleDeckKey(d, 'enter');
+    handleDeckKey(d, 'n');
+    expect(d.marks[0]).toBe('missed');
+    expect(d.missed).toBe(1);
+    expect(d.index).toBe(1);
+  });
+
+  it('n before the contents are shown is "next", not "missed"', () => {
+    const d = deck();
+    handleDeckKey(d, 'n');
+    expect(d.marks[0]).toBeNull();
+    expect(d.index).toBe(1);
+  });
+
+  it('the end of the deck reports the score as a count', () => {
+    const d = deck();
+    handleDeckKey(d, 'enter');
+    handleDeckKey(d, 'y'); // card 1 correct
+    handleDeckKey(d, 'enter');
+    handleDeckKey(d, 'n'); // card 2 missed
+    handleDeckKey(d, 'enter');
+    handleDeckKey(d, 'y'); // card 3 correct
+    expect(d.finished).toBe(true);
+    expect(deckScore(d)).toBe('2 correct, 1 missed');
+  });
+
+  it('marking the same card twice does not double-count', () => {
+    const d = deck();
+    handleDeckKey(d, 'enter');
+    handleDeckKey(d, 'y');
+    handleDeckKey(d, 'p'); // back onto card 1
+    expect(deckCurrent(d).id).toBe('f-one');
+    handleDeckKey(d, 'enter');
+    handleDeckKey(d, 'n'); // re-marked missed
+    expect(d.correct).toBe(0);
+    expect(d.missed).toBe(1);
+    expect(d.marks[0]).toBe('missed');
+  });
+});
+
+describe('deck — view toggle and default view', () => {
+  it('l toggles between flashcards and the list view', () => {
+    const d = deck();
+    expect(d.view).toBe('flashcards');
+    handleDeckKey(d, 'l');
+    expect(d.view).toBe('list');
+    handleDeckKey(d, 'l');
+    expect(d.view).toBe('flashcards');
+  });
+
+  it('view-as sets the default view', () => {
+    expect(deck({ view: 'list' }).view).toBe('list');
+    expect(deck({ view: 'flashcards' }).view).toBe('flashcards');
+    expect(deck({}).view).toBe('flashcards');
+    expect(deck({ view: 'nonsense' }).view).toBe('flashcards');
+  });
+
+  it('the list view keeps one cursor over every fact', () => {
+    const d = deck({ view: 'list' });
+    handleDeckKey(d, 'n');
+    expect(d.index).toBe(1);
+    expect(d.cards.length).toBe(3); // the table shows all three values
+    expect(d.marks.length).toBe(3);
+  });
+
+  it('q quits; a deck with no cards is inert', () => {
+    const d = deck();
+    handleDeckKey(d, 'q');
+    expect(d.shouldQuit).toBe(true);
+    const empty = createDeck([]);
+    handleDeckKey(empty, 'n');
+    handleDeckKey(empty, 'enter');
+    expect(deckCount(empty)).toBe('card 0/0');
+    expect(deckCurrent(empty)).toBeNull();
+  });
+});
+
+describe('deck — view-as on the facts element', () => {
+  const factsRoot = (attrs) => ({
+    querySelector: () => (attrs === null ? null : { getAttribute: (n) => (n in attrs ? attrs[n] : null) })
+  });
+
+  it('view-as="list" selects the list view; data-view-as works too', () => {
+    expect(viewAsDefault(factsRoot({ 'view-as': 'list' }))).toBe('list');
+    expect(viewAsDefault(factsRoot({ 'data-view-as': 'list' }))).toBe('list');
+  });
+
+  it('flashcards, anything unknown, or no facts element default to flashcards', () => {
+    expect(viewAsDefault(factsRoot({ 'view-as': 'flashcards' }))).toBe('flashcards');
+    expect(viewAsDefault(factsRoot({}))).toBe('flashcards');
+    expect(viewAsDefault(factsRoot(null))).toBe('flashcards');
+    expect(viewAsDefault(null)).toBe('flashcards');
+  });
+});
+
+describe('deck — cards from records', () => {
+  it('maps sem-fact records to statement / conclusion / distractor cards', () => {
+    const cards = cardsFromRecords([
+      { type: 'sem-note', id: 'n1', text: 'ignore me', fields: {} },
+      {
+        type: 'sem-fact',
+        id: 'f1',
+        kind: 'note',
+        text: 'Pipelines stay plain :: Commands write only data.',
+        fields: { statement: 'Pipelines stay plain', conclusion: 'Commands write only data.', distractors: ['JSON always'] }
+      }
+    ]);
+    expect(cards.length).toBe(1);
+    expect(cards[0]).toEqual({
+      id: 'f1',
+      kind: 'note',
+      statement: 'Pipelines stay plain',
+      conclusion: 'Commands write only data.',
+      distractors: ['JSON always']
+    });
+  });
+
+  it('a compact fact (no conclusion) still makes a card', () => {
+    const cards = cardsFromRecords([{ type: 'sem-fact', id: 'f2', fields: { statement: 'Just a statement' } }]);
+    expect(cards[0].statement).toBe('Just a statement');
+    expect(cards[0].conclusion).toBe('');
+    expect(cards[0].distractors).toEqual([]);
   });
 });
