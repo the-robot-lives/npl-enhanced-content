@@ -8,6 +8,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 
@@ -186,5 +188,163 @@ describe('semtext pipe commands — usage errors (exit 1)', () => {
     expect(r.code).toBe(1);
     expect(r.stderr).toMatch(/interactive terminal/i);
     expect(r.stdout).toBe('');
+  });
+});
+
+describe('semtext pipe commands — line endings', () => {
+  // Text output ends in a newline so `wc -l`, `while read` and `cat a b`
+  // see whole lines (the last line used to arrive unterminated).
+  for (const args of [
+    ['outline', FIXTURE],
+    ['view', FIXTURE],
+    ['format', FIXTURE],
+    ['expand', FIXTURE, 'f-markup'],
+    ['filter', FIXTURE, '--type', 'sem-fact']
+  ]) {
+    it(`${args[0]} ends its text output with a newline`, () => {
+      const r = ok(args);
+      expect(r.stdout.endsWith('\n')).toBe(true);
+      expect(r.stdout.endsWith('\n\n\n')).toBe(false);
+    });
+  }
+});
+
+describe('semtext filter --field', () => {
+  it('prints one record field per line', () => {
+    const r = ok(['filter', FIXTURE, '--type', 'fact', '--field', 'conclusion']);
+    expect(r.stdout).toBe(
+      'One file reads as a page, a record set and plain text.\n' +
+      'Commands write markup or text to stdout, nothing else.\n'
+    );
+  });
+
+  it('joins several fields with tabs; arrays with "; "; missing = empty', () => {
+    const r = ok(['filter', FIXTURE, '--type', 'fact', '--field', 'id,kind,distractors,nope']);
+    const rows = r.stdout.replace(/\n$/, '').split('\n').map((l) => l.split('\t'));
+    expect(rows).toEqual([
+      ['f-markup', '', '', ''],
+      ['f-pipes', 'note', 'Output must be JSON at all times.', '']
+    ]);
+  });
+
+  it('--field with --json is a usage error', () => {
+    const r = run(['filter', FIXTURE, '--field', 'id', '--json']);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/alternatives/);
+  });
+
+  it('--field with no matches still exits 2', () => {
+    const r = run(['filter', FIXTURE, '--type', 'sem-table', '--field', 'id']);
+    expect(r.code).toBe(2);
+    expect(r.stdout).toBe('');
+  });
+});
+
+describe('semtext search', () => {
+  it('lists every hit with its block id, field and context', () => {
+    const r = ok(['search', FIXTURE, 'stdout']);
+    expect(r.stdout).toContain('[f-pipes] sem-fact conclusion: Commands write markup or text to stdout');
+    expect(r.stdout.endsWith('\n')).toBe(true);
+  });
+
+  it('--json emits the hits array', () => {
+    const hits = JSON.parse(ok(['search', FIXTURE, 'markup', '--json']).stdout);
+    expect(hits.map((h) => h.id)).toContain('f-markup');
+    expect(hits[0]).toHaveProperty('context');
+  });
+
+  it('--regex and --attrs pass through', () => {
+    expect(ok(['search', FIXTURE, '^Pipelines', '--regex']).stdout).toContain('[f-pipes]');
+    expect(ok(['search', FIXTURE, 'variant=warning', '--attrs']).stdout).toContain('[n-warning]');
+  });
+
+  it('no hits exits 2 with a stderr note', () => {
+    const r = run(['search', FIXTURE, 'zzzz-nothing']);
+    expect(r.code).toBe(2);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toMatch(/no matches/);
+  });
+
+  it('an invalid regex and a missing query are usage errors (exit 1)', () => {
+    const bad = run(['search', FIXTURE, 'a(', '--regex']);
+    expect(bad.code).toBe(1);
+    expect(bad.stderr).toMatch(/bad query/);
+    const none = run(['search', FIXTURE]);
+    expect(none.code).toBe(1);
+    expect(none.stderr).toMatch(/needs a query/);
+  });
+
+  it('a bad --context is rejected', () => {
+    const r = run(['search', FIXTURE, 'x', '--context', '-3']);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/--context/);
+  });
+});
+
+describe('semtext cards', () => {
+  it('prints each fact as a question / answer card', () => {
+    const r = ok(['cards', FIXTURE]);
+    expect(r.stdout).toContain('Card 1/2  [f-markup]\n  Q: SemText is XHTML-first\n  A: One file reads');
+    expect(r.stdout).toContain('  not: Output must be JSON at all times.');
+  });
+
+  it('--json emits id/front/back/distractors', () => {
+    const cards = JSON.parse(ok(['cards', FIXTURE, '--json']).stdout);
+    expect(cards).toHaveLength(2);
+    expect(cards[1]).toEqual({
+      id: 'f-pipes',
+      front: 'Pipelines stay plain',
+      back: 'Commands write markup or text to stdout, nothing else.',
+      distractors: ['Output must be JSON at all times.']
+    });
+  });
+
+  it('a document without facts exits 2', () => {
+    const r = run(['cards', '-'], { stdin: '<div class="sem-note">only a note</div>' });
+    expect(r.code).toBe(2);
+    expect(r.stderr).toMatch(/no facts/);
+  });
+});
+
+describe('semtext validate', () => {
+  it('a clean document exits 0 with a summary', () => {
+    const r = ok(['validate', FIXTURE]);
+    expect(r.stdout).toMatch(/1 file checked, 0 errors/);
+  });
+
+  it('--json is the validator\'s JSON report', () => {
+    const j = JSON.parse(ok(['validate', FIXTURE, '--json']).stdout);
+    expect(j.totals.errors).toBe(0);
+  });
+
+  it('no files is a usage error folded to exit 1 (2 means no matches here)', () => {
+    const r = run(['validate']);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/no files given/);
+  });
+
+  it('schema errors exit 1', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'semtext-validate-'));
+    const bad = join(dir, 'bad.html');
+    writeFileSync(bad, '<div class="sem-enhanced-document"><div class="sem-fact" id="x"></div></div>');
+    const r = run(['validate', bad]);
+    rmSync(dir, { recursive: true, force: true });
+    expect(r.code).toBe(1);
+    expect(r.stdout).toMatch(/error/);
+  });
+});
+
+describe('semtext usability guards', () => {
+  it('an unknown command lists the real ones', () => {
+    const r = run(['serch', FIXTURE, 'x']);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/commands: outline, filter, search, cards/);
+  });
+
+  it('--help documents every command and the new flags', () => {
+    const r = ok(['--help']);
+    for (const word of ['outline', 'filter', 'search', 'cards', 'validate', 'tui', '--field', '? shows them all']) {
+      expect(r.stdout).toContain(word);
+    }
   });
 });

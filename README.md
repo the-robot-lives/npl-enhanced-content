@@ -132,10 +132,20 @@ $ semtext outline doc.html | head -20
 $ semtext view doc.html            # plain text (== `semtext format --text`)
 $ semtext format doc.html > normalised.html
 $ semtext expand doc.html f-jwt
+
+$ # one field per line (tab-separated when several) — no jq needed
+$ semtext filter doc.html --type fact --field conclusion
+$ semtext filter doc.html --type fact --field id,statement | cut -f2
+
+$ # where a term occurs, with context; facts as flashcards; schema check
+$ semtext search doc.html "device flow"
+$ semtext cards doc.html
+$ semtext validate "web/**/*.html"
 ```
 
-`--json` on `outline` / `filter` / `expand` / `format` emits machine-readable
-records. Read a document from stdin with `-`
+`--json` on `outline` / `filter` / `search` / `cards` / `expand` / `format` /
+`validate` emits machine-readable records. Text output always ends in a
+newline. Read a document from stdin with `-`
 (`cat doc.html | semtext outline -`).
 
 ### Terminal browser
@@ -144,13 +154,18 @@ records. Read a document from stdin with `-`
 $ semtext tui doc.html
 ```
 
-Keyboard only: **arrows / j / k** move · **Enter** expand or collapse ·
-**/** search — type, Enter jumps to the first hit and closes the prompt
-(**n** cycles matches, Esc cancels) · **r** raw source of the current
-element · **q** quit. The browser runs entirely in the
-terminal (alternate screen, no dependencies beyond Node's stdlib) and
-restores the terminal on quit or error. Without a TTY it refuses to start
-with a stderr note and exit code 1.
+Keyboard only, and the keys for the current mode are always on the bottom
+line (**?** lists them all): **↑ ↓ / j k** move · **→ ←** expand / collapse
+(→ again steps into the children, ← again jumps to the parent) · **Enter**
+expand or collapse, or read a leaf · **v** the current element as text ·
+**r** its raw XHTML · **/** search — type, Enter jumps to the first hit and
+closes the prompt (**n** cycles matches, Esc cancels) · **PgUp PgDn Home
+End** (or g / G) · **Esc** back · **q** quit. Text and raw panels wrap to the
+terminal width and scroll with the same keys. The browser runs entirely in
+the terminal (alternate screen, no dependencies beyond Node's stdlib), fits
+80 columns and narrower, repaints on resize, honours `NO_COLOR`, and
+restores the terminal on quit, error, SIGTERM or SIGHUP. Without a TTY it
+refuses to start with a stderr note and exit code 1.
 
 ## Docs
 

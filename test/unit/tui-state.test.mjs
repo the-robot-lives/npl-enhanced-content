@@ -17,7 +17,16 @@ import {
   searchCancel,
   searchNext,
   handleKey,
-  quit
+  quit,
+  textSource,
+  panel,
+  panelLines,
+  parseKeys,
+  renderScreen,
+  visibleText,
+  wrap,
+  fit,
+  HELP_LINES
 } from '../../src/agent/tui-state.js';
 
 // A three-level outline: two sections, one holding a nested record.
@@ -44,8 +53,14 @@ const SOURCES = new Map([
   ['f-one', '<div class="sem-fact" id="f-one">…</div>']
 ]);
 
+const TEXTS = new Map([
+  ['h-intro', 'Intro'],
+  ['h-details', 'Details'],
+  ['f-one', 'sem-fact (#f-one): ' + 'a long conclusion '.repeat(12).trim()]
+]);
+
 function fresh() {
-  return createState(OUTLINE, SOURCES);
+  return createState(OUTLINE, SOURCES, TEXTS);
 }
 
 describe('tui state — initial view', () => {
@@ -121,10 +136,10 @@ describe('tui state — expand/collapse', () => {
     expect(visibleRows(s).map((r) => r.node.id)).toEqual(['h-intro', 'h-details', 'f-one']);
   });
 
-  it('Enter on a leaf reports and does not throw', () => {
+  it('Enter on a leaf opens it as text (nothing else to expand)', () => {
     const s = fresh();
     handleKey(s, 'enter'); // h-intro has no children
-    expect(s.status).toMatch(/leaf/);
+    expect(s.text).toBe(true);
     expect(visibleRows(s).length).toBe(2);
   });
 });
@@ -265,5 +280,189 @@ describe('tui state — quit and dispatch', () => {
     s = fresh();
     quit(s);
     expect(s.shouldQuit).toBe(true);
+  });
+});
+
+
+describe('tui state — tree keys (←/→, paging)', () => {
+  it('→ expands a branch, then steps into its first child', () => {
+    const s = fresh();
+    handleKey(s, 'down'); // h-details
+    handleKey(s, 'right');
+    expect(visibleRows(s).length).toBe(3);
+    expect(current(s).node.id).toBe('h-details');
+    handleKey(s, 'right');
+    expect(current(s).node.id).toBe('f-one');
+  });
+
+  it('← collapses a branch, and from a child jumps to the parent', () => {
+    const s = fresh();
+    handleKey(s, 'down');
+    handleKey(s, 'right');
+    handleKey(s, 'right'); // on f-one
+    handleKey(s, 'left');
+    expect(current(s).node.id).toBe('h-details');
+    handleKey(s, 'left');
+    expect(visibleRows(s).length).toBe(2);
+  });
+
+  it('Home/End and g/G jump to the first and last rows', () => {
+    const s = fresh();
+    handleKey(s, 'end');
+    expect(current(s).node.id).toBe('h-details');
+    handleKey(s, 'g');
+    expect(s.cursor).toBe(0);
+    handleKey(s, 'G');
+    expect(s.cursor).toBe(1);
+    handleKey(s, 'home');
+    expect(s.cursor).toBe(0);
+  });
+
+  it('a single top-level section opens expanded', () => {
+    const s = createState([OUTLINE[1]]);
+    expect(visibleRows(s).map((r) => r.node.id)).toEqual(['h-details', 'f-one']);
+  });
+
+  it('an unbound printable key points at the help', () => {
+    const s = fresh();
+    handleKey(s, 'z');
+    expect(s.status).toMatch(/\? lists the keys/);
+  });
+});
+
+describe('tui state — text and help panels', () => {
+  it('v opens the current element as rendered text; Esc returns', () => {
+    const s = fresh();
+    handleKey(s, 'v');
+    expect(panel(s)).toBe('text');
+    expect(textSource(s)).toBe('Intro');
+    handleKey(s, 'esc');
+    expect(panel(s)).toBe(null);
+  });
+
+  it('panels are exclusive: r replaces v, ? replaces r', () => {
+    const s = fresh();
+    handleKey(s, 'v');
+    handleKey(s, 'r');
+    expect(panel(s)).toBe('raw');
+    expect(s.text).toBe(false);
+    handleKey(s, '?');
+    expect(panel(s)).toBe('help');
+    expect(panelLines(s)).toEqual(HELP_LINES);
+  });
+
+  it('long text wraps to the screen width and scrolls with j/k', () => {
+    const s = fresh();
+    handleKey(s, 'down');
+    handleKey(s, 'right');
+    handleKey(s, 'right'); // f-one
+    handleKey(s, 'v');
+    renderScreen(s, { cols: 40, rows: 6 });
+    const lines = panelLines(s);
+    expect(lines.length).toBeGreaterThan(3);
+    expect(lines.every((l) => Array.from(l).length <= 40)).toBe(true);
+    handleKey(s, 'j');
+    expect(s.scroll).toBe(1);
+    handleKey(s, 'G');
+    handleKey(s, 'k');
+    handleKey(s, 'g');
+    expect(s.scroll).toBe(0);
+  });
+
+  it('q quits from inside a panel', () => {
+    const s = fresh();
+    handleKey(s, '?');
+    handleKey(s, 'q');
+    expect(s.shouldQuit).toBe(true);
+  });
+});
+
+describe('tui input — parseKeys', () => {
+  it('maps CSI and SS3 arrows, paging and Home/End', () => {
+    expect(parseKeys('\x1b[A\x1b[B\x1b[C\x1b[D')).toEqual(['up', 'down', 'right', 'left']);
+    expect(parseKeys('\x1bOA\x1bOB')).toEqual(['up', 'down']);
+    expect(parseKeys('\x1b[5~\x1b[6~\x1b[H\x1b[F\x1b[1~\x1b[4~')).toEqual([
+      'pageup', 'pagedown', 'home', 'end', 'home', 'end'
+    ]);
+  });
+
+  it('drops unmapped sequences whole instead of leaking their bytes', () => {
+    expect(parseKeys('\x1b[15~q')).toEqual(['q']); // F5 then q
+    expect(parseKeys('\x1b[1;5A')).toEqual(['up']); // Ctrl+Up
+  });
+
+  it('lone Esc, Enter, Backspace, Ctrl-C and printable text', () => {
+    expect(parseKeys('\x1b')).toEqual(['esc']);
+    expect(parseKeys('a\r\x7f\x03')).toEqual(['a', 'enter', 'backspace', 'ctrl-c']);
+  });
+});
+
+describe('tui render — renderScreen', () => {
+  const big = [
+    {
+      id: 'h-root', type: 'section', label: 'Root', summary: 'Root '.repeat(40), level: 1,
+      blocks: 30, idSource: 'authored',
+      children: Array.from({ length: 30 }, (_, i) => ({
+        id: `f-${i}`, type: 'sem-fact', label: `Fact ${i}`, summary: `Fact ${i} `.repeat(20),
+        level: 0, blocks: 1, idSource: 'authored', children: []
+      }))
+    }
+  ];
+
+  for (const [cols, rows] of [[80, 24], [80, 10], [40, 8]]) {
+    it(`fills ${cols}x${rows} exactly, no line wider than the terminal`, () => {
+      const s = createState(big);
+      for (const k of ['down', 'down', '/', 'f', 'a']) handleKey(s, k);
+      for (const view of ['tree', 'help', 'text']) {
+        if (view === 'help') handleKey(s, 'esc'), handleKey(s, '?');
+        if (view === 'text') handleKey(s, 'v');
+        const lines = renderScreen(s, { cols, rows, title: 'semtext · doc.html' });
+        expect(lines.length).toBe(rows);
+        for (const l of lines) expect(Array.from(visibleText(l)).length).toBeLessThanOrEqual(cols);
+      }
+    });
+  }
+
+  it('shows the key hints on the bottom line, ? and q first', () => {
+    const s = fresh();
+    const lines = renderScreen(s, { cols: 80, rows: 10, color: false });
+    const keys = lines[lines.length - 1];
+    expect(keys.startsWith('? keys  q quit')).toBe(true);
+    expect(keys).toContain('Enter open');
+    // Narrow terminal: lower-priority hints drop, ? and q stay.
+    const narrow = renderScreen(s, { cols: 20, rows: 10, color: false });
+    expect(narrow[narrow.length - 1]).toMatch(/^\? keys  q quit/);
+  });
+
+  it('a status message never pushes the key hints off screen', () => {
+    const s = fresh();
+    s.status = 'x'.repeat(200);
+    const lines = renderScreen(s, { cols: 80, rows: 10, color: false });
+    expect(lines[lines.length - 1]).toMatch(/^\? keys/);
+  });
+
+  it('search mode swaps in search hints and shows the prompt', () => {
+    const s = fresh();
+    handleKey(s, '/');
+    handleKey(s, 'f');
+    const lines = renderScreen(s, { cols: 80, rows: 10, color: false });
+    expect(lines[lines.length - 2]).toMatch(/\/f_ {2}1 match\b/);
+    expect(lines[lines.length - 1]).toMatch(/^type to search/);
+  });
+
+  it('NO_COLOR mode emits no colour escapes (reverse video only)', () => {
+    const s = fresh();
+    handleKey(s, '/');
+    handleKey(s, 'i');
+    const out = renderScreen(s, { cols: 80, rows: 10, color: false }).join('\n');
+    expect(out).not.toMatch(/\x1b\[3\dm/);
+    expect(out).not.toMatch(/\x1b\[2m/);
+  });
+
+  it('fit and wrap respect the width', () => {
+    expect(fit('abcdef', 4)).toBe('abc…');
+    expect(fit('abc', 4)).toBe('abc');
+    expect(wrap('one two three four', 9)).toEqual(['one two', '  three', '  four']);
+    expect(wrap('x'.repeat(10), 4).every((l) => l.length <= 4)).toBe(true);
   });
 });
