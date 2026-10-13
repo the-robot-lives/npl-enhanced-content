@@ -1,0 +1,128 @@
+name: Plugin Release
+
+# Package the semtext Claude Code plugin (plugins/semtext/) into an
+# installable zip — plugin files at the archive root — plus a sha256, and
+# publish both as a GitHub release tagged v<version>.
+#
+# The version is read from plugins/semtext/.claude-plugin/plugin.json. The
+# tag is the idempotency gate: when v<version> already exists the push is
+# skipped, so merging to main without a version bump never overwrites or
+# duplicates a published release. Release notes come from the CHANGELOG
+# section for that version when one exists, else the push's commit subject.
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: plugin-release-${{ github.ref }}
+  # Never cancel mid tag-push / release-create — a half-published release is
+  # worse than a slow one.
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # Tag creation + release upload. The default GITHUB_TOKEN with contents
+    # write is all this job needs — no secrets.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read plugin version
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./plugins/semtext/.claude-plugin/plugin.json').version")"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Skip when v<version> already exists
+        id: gate
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "::notice::tag v${VERSION} already exists — push without a version bump, skipping the release"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip + sha256
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Zip from inside the plugin folder so .claude-plugin/, commands/,
+          # skills/ and README.md sit at the archive root — the zip installs
+          # directly, with no nested directory to unwrap.
+          (cd plugins/semtext && zip -qr "$GITHUB_WORKSPACE/semtext-plugin-${VERSION}.zip" .)
+          sha256sum "semtext-plugin-${VERSION}.zip" > "semtext-plugin-${VERSION}.zip.sha256"
+
+      - name: Verify zip layout
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ZIP="semtext-plugin-${VERSION}.zip"
+          # Exact root-level paths: awk $NF takes the name column and -qx pins
+          # it, so a nested plugins/semtext/... layout fails the run.
+          for f in .claude-plugin/plugin.json commands/cli.md commands/understand.md \
+                   commands/write.md skills/semtext-prompt-engineer/SKILL.md README.md; do
+            unzip -l "$ZIP" | awk '{print $NF}' | grep -qx "$f" \
+              || { echo "::error::${ZIP}: missing ${f} at the archive root"; exit 1; }
+          done
+          cat "semtext-plugin-${VERSION}.zip.sha256"
+
+      - name: Release notes
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT_SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          # CHANGELOG section "## <version>" / "## v<version>" when present,
+          # otherwise the subject line of the push. The commit message reaches
+          # node through an env var — never interpolated into the shell — so
+          # a crafted commit message cannot inject commands.
+          node -e '
+            const fs = require("fs");
+            const ver = process.env.VERSION.replace(/\./g, "\\.");
+            const re = new RegExp(`^## v?${ver}$`);
+            let section = [], on = false;
+            for (const line of fs.readFileSync("CHANGELOG.md", "utf8").split("\n")) {
+              if (/^## /.test(line)) {
+                if (on) break;
+                if (re.test(line)) { on = true; continue; }
+              } else if (on) section.push(line);
+            }
+            let notes = section.join("\n").replace(/\s+$/, "\n");
+            if (!notes.trim()) {
+              notes = ((process.env.COMMIT_SUBJECT || "").split("\n")[0].trim()
+                || `semtext plugin v${process.env.VERSION}`) + "\n";
+            }
+            fs.writeFileSync("release-notes.md", notes);
+          '
+          echo "--- release notes ---"
+          cat release-notes.md
+
+      - name: Tag and publish release
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "semtext-ci"
+          git config user.email "ci@noizu.com"
+          git tag -a "v${VERSION}" -m "semtext plugin v${VERSION}"
+          git push origin "refs/tags/v${VERSION}"
+          gh release create "v${VERSION}" \
+            "semtext-plugin-${VERSION}.zip" \
+            "semtext-plugin-${VERSION}.zip.sha256" \
+            --title "semtext plugin v${VERSION}" \
+            --notes-file release-notes.md

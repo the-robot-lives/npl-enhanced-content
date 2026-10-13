@@ -1,0 +1,10 @@
+{
+  "name": "semtext",
+  "displayName": "SemText",
+  "version": "0.1.0",
+  "description": "Understand, author, and query SemText documents: the semtext-prompt-engineer skill plus prompts for the SemText model, sem-*/npl-* authoring, and the semtext command line.",
+  "author": { "name": "Noizu Labs", "email": "keith.brings@noizu.com" },
+  "keywords": ["semtext", "npl", "xhtml", "prompts", "cli"],
+  "skills": ["./skills/semtext-prompt-engineer"],
+  "commands": ["./commands/understand.md", "./commands/write.md", "./commands/cli.md"]
+}
