@@ -158,10 +158,7 @@ OAuth login.
 
 **Terms of use.**
 
-> TODO(terms): placeholder. The terms-of-use text governing x-sem
-> generation, submission, and "use it now" downloads is to be written
-> by the owner. This placeholder must be replaced before any public
-> launch (Q4).
+> Draft terms of use: `spec/x-sem-terms.md` (DRAFT — legal review required before publication; Q4).
 
 ## 6. Open questions
 
@@ -173,7 +170,7 @@ recorded here and in the sections they name. **Q4–Q6 remain open.**
 | Q1 | Which backend hosts the LLM call? | **Decided.** An Elixir backend (§2 Backend): `genai` + `tobor-kit`, Qwen 3.8 Flash on Alibaba for realtime inference and audio. The key stays server-side, the browser holds only a backend-issued JWT, and the profanity filter and G1–G8 run server-side on every turn. |
 | Q2 | Voice mode: browser speech API or a server? | **Decided.** Server speech, not the browser speech API: audio goes to the backend, which uses Qwen realtime audio via Alibaba; transcripts are untrusted text under the same guards as typed input (G5, G6). Ships after v1 (§7). |
 | Q3 | Where is the review store kept? | **Decided.** A database linked to semtext.dev (§5); every x-sem is stored there whether or not it is submitted, with description, generated code, submitter, time, decision, and grade. |
-| Q4 | Terms text (§5 placeholder) | **Open.** Owner drafts before public launch; until then the render page runs in a private/beta posture and the TODO stands. |
+| Q4 | Terms text (§5 placeholder) | **Open.** A draft exists (`spec/x-sem-terms.md`, marked DRAFT); until legal review settles it the render page runs in a private/beta posture. |
 | Q5 | Email verification for submit notifications? | **Open.** No verification in v1 — a notification to a mistyped address is a nuisance, not a security event. Revisit only if submissions are ever published with attribution. |
 | Q6 | Name collisions across the store | **Open.** Generation-time check against the store index (G7); on collision the dialogue offers a rename, else the name is suffixed (`-2`). |
 
