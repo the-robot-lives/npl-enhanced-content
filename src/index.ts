@@ -4,8 +4,8 @@
  * `dist/semtext.js` — one classic IIFE, global `SemText`. This entry:
  *
  *   1. Defines every custom element (src/lit/*): sem-note, sem-facts,
- *      sem-details, sem-code, sem-references, sem-properties, sem-reader,
- *      sem-table, sem-source, sem-md, sem-chat.
+ *      sem-details, sem-code, sem-inline, sem-inline-block, sem-references,
+ *      sem-properties, sem-reader, sem-table, sem-source, sem-md, sem-chat.
  *   2. Re-exports the extraction contract (src/extract/*) and the shared
  *      foundation the npm surface documents — the former
  *      `SemTextExtract` / `SemTextMd` / `SemTextReading` /
@@ -76,6 +76,12 @@ import './lit/sem-source.js';
 /* R/W2.2 Markdown block — thin wrapper over src/md/* */
 export { SemMd } from './lit/sem-md.js';
 import './lit/sem-md.js';
+/* sem-inline / sem-inline-block — code span + fenced code block, each with
+ * the shared snippet menu (spec/schema/sem-inline.md, sem-inline-block.md) */
+export { SemInline } from './lit/sem-inline.js';
+import './lit/sem-inline.js';
+export { SemInlineBlock } from './lit/sem-inline-block.js';
+import './lit/sem-inline-block.js';
 /* Data visualizer — inline data sources (spec/data-visualizer.md) */
 export { SemDataVisualizer } from './lit/sem-data-visualizer.js';
 import './lit/sem-data-visualizer.js';

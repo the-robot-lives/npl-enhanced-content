@@ -45,7 +45,7 @@ sem-enhanced-document, sem-agent, sem-audiences, sem-note, sem-facts, sem-fact,
 sem-details, sem-detail, sem-procedure, sem-step, sem-properties, sem-property,
 sem-views, sem-view, sem-reveal, sem-progress, sem-quota-meter,
 sem-chronology, sem-event, sem-code, sem-references, sem-reference, sem-reader, sem-table, sem-source, sem-md,
-sem-data-visualizer, sem-data-source,
+sem-inline-block, sem-data-visualizer, sem-data-source,
 sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, sem-distractor) { display: block; }
 /* The audience fallback hides with the native attribute; keep it winning
    over the block rule above for element forms. */
@@ -233,6 +233,48 @@ sem-agent > :is(name, bio, instructions), sem-fact > :is(statement, conclusion, 
 mark.sem-code-line { display: inline-block; width: 100%; color: inherit;
   background: color-mix(in srgb, var(--sem-accent) 14%, transparent);
   box-shadow: -1rem 0 0 color-mix(in srgb, var(--sem-accent) 14%, transparent); }
+
+/* sem-inline — inline code, the backtick span. The element itself is the
+   code span in every tier (content never rewritten); the accent colour is
+   the theme token, whatever the theme resolves it to. The menu host
+   posture (relative + context-menu cursor) keys on the upgrade marker. */
+:is(sem-inline, .sem-inline) { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .92em; color: var(--sem-accent); overflow-wrap: anywhere; }
+:is(sem-inline, .sem-inline)[data-sem-upgraded] { position: relative; cursor: context-menu; }
+:is(sem-inline, .sem-inline)[data-sem-upgraded]:focus-visible { outline: 2px solid var(--sem-accent); outline-offset: 2px; border-radius: 4px; }
+
+/* sem-inline-block — a fenced code block: plain pre, copy bar, snippet
+   menu. Slightly indented with a tinted background so prose reads around
+   it; JS-off it is just the block box with the authored text inside. */
+:is(sem-inline-block, .sem-inline-block) { margin: 1.25rem 0 1.25rem .5rem; padding: .5rem .9rem .75rem 1.1rem;
+  border: 1px solid var(--sem-border); border-radius: 8px;
+  background: color-mix(in srgb, var(--sem-accent) 5%, var(--sem-surface)); }
+:is(sem-inline-block, .sem-inline-block)[data-sem-upgraded] { position: relative; }
+:is(sem-inline-block, .sem-inline-block):not([data-sem-upgraded]) { white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; line-height: 1.5; }
+:is(sem-inline-block, .sem-inline-block) pre { margin: 0; overflow-x: auto; font-size: .875rem;
+  line-height: 1.5; tab-size: 2; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.sem-inline-block-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: flex-end;
+  padding: 0 0 .35rem; font-size: .75rem; color: var(--sem-muted); }
+.sem-inline-block-bar button { border: 1px solid var(--sem-border); background: var(--sem-bg); color: var(--sem-fg);
+  border-radius: 6px; padding: .15rem .6rem; cursor: pointer; font: inherit; }
+.sem-inline-block-bar button:hover { border-color: var(--sem-accent); color: var(--sem-accent); }
+.sem-inline-block-status { min-width: 3.5rem; font-size: .7rem; }
+
+/* sem-menu — the shared snippet menu (sem-inline, sem-inline-block).
+   Absolutely positioned inside its host; exists only once script built it,
+   so a no-JS document has no menu anywhere and nothing is hidden. */
+.sem-menu { position: absolute; z-index: 20; min-width: 9rem; margin: 0; padding: .25rem;
+  display: flex; flex-direction: column; gap: 2px;
+  border: 1px solid var(--sem-border); border-radius: 8px; background: var(--sem-surface);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--sem-fg) 18%, transparent); }
+.sem-menu[hidden] { display: none; }
+.sem-menu button { border: 0; background: transparent; color: var(--sem-fg); text-align: left;
+  border-radius: 6px; padding: .3rem .55rem; cursor: pointer; font: inherit; font-size: .8rem; white-space: nowrap; }
+.sem-menu button:hover, .sem-menu button:focus-visible { background: color-mix(in srgb, var(--sem-accent) 14%, transparent);
+  color: var(--sem-accent); outline: none; }
+.sem-menu .sem-menu-status { min-height: 1em; padding: .1rem .55rem .2rem; font-size: .7rem; color: var(--sem-muted); }
+
 
 /* markdown — the element's text is Markdown; the Markdown bundle (or the
    Lit wrapper) renders it into .sem-md-body and keeps the normalised

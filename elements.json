@@ -11,6 +11,8 @@
     "spec/schema/sem-data-visualizer.md",
     "spec/schema/sem-details.md",
     "spec/schema/sem-facts.md",
+    "spec/schema/sem-inline-block.md",
+    "spec/schema/sem-inline.md",
     "spec/schema/sem-md.md",
     "spec/schema/sem-note.md",
     "spec/schema/sem-procedure.md",
@@ -43,7 +45,7 @@
     "spec/schema/npl/npl-thought.md",
     "spec/schema/npl/npl-vos.md"
   ],
-  "tagCount": 49,
+  "tagCount": 51,
   "tags": [
     {
       "name": "npl-agent",
@@ -1706,6 +1708,76 @@
       ],
       "children": [],
       "example": "<sem-facts id=\"auth-facts\" view-as=\"flashcards\">\n  <sem-fact id=\"f-jwt\">\n    <statement>JWTs rotate per session</statement>\n    <conclusion>Short-lived access tokens; the refresh\n      grant issues a new pair.</conclusion>\n    <sem-distractor>Store tokens in localStorage.</sem-distractor>\n  </sem-fact>\n</sem-facts>"
+    },
+    {
+      "name": "sem-inline",
+      "family": "sem",
+      "source": "spec/schema/sem-inline.md",
+      "summary": "Inline code — the backtick span of the vocabulary.",
+      "description": "Inline code — the backtick span of the vocabulary. The element itself is the code span: light DOM, inline with the prose around it, monospace in the theme's accent colour (the `--sem-accent` token, whatever the theme resolves it to), never a block box, and its text is never rewritten in any tier. With script it carries the shared snippet menu — opened by a right click, by hover, or from the keyboard — whose Copy snippet writes the span's text verbatim. With no script it is an ordinary code span: same text, no menu, nothing hidden.",
+      "attributes": [
+        {
+          "name": "id",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        },
+        {
+          "name": "kind",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        },
+        {
+          "name": "tags",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        }
+      ],
+      "children": [],
+      "example": "<sem-inline>make rotate</sem-inline>\n<p>Run <sem-inline>semtext validate</sem-inline> before you commit.</p>"
+    },
+    {
+      "name": "sem-inline-block",
+      "family": "sem",
+      "source": "spec/schema/sem-inline-block.md",
+      "summary": "A fenced code block — the Markdown ``` fence of the vocabulary.",
+      "description": "A fenced code block — the Markdown ``` fence of the vocabulary. The element renders as a slightly indented block with a background distinct from the surrounding prose, holding a plain pre, a small copy bar, and the shared snippet menu (Copy snippet, Copy as HTML). The listing is verbatim: whitespace inside the pre is content, never normalised — the same contract as sem-code. With no script it is a plain pre block: same text, no bar, no menu.",
+      "attributes": [
+        {
+          "name": "id",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        },
+        {
+          "name": "kind",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        },
+        {
+          "name": "tags",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        }
+      ],
+      "children": [],
+      "example": "<sem-inline-block>npm ci\nnpm run test:unit</sem-inline-block>"
     },
     {
       "name": "sem-md",

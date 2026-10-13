@@ -77,7 +77,10 @@ const targets = [
     // bundle with the reading merge: payload parsers, sql/query engine,
     // source loader, modal viewer + deep links — measured 124.1). Recorded
     // in ROADMAP "Size budgets".
-    budgetKb: 126,
+    // 126 → 130 KB (2026-10-13, sem-inline + sem-inline-block join the
+    // single bundle with the shared snippet menu — measured 128.3 /
+    // 40.6 gzipped). Recorded in ROADMAP "Size budgets".
+    budgetKb: 130,
     required: true,
   },
   {
