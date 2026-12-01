@@ -20,7 +20,9 @@ describe('sem-shell finish-line', () => {
     });
     cy.get(prompt).should('not.have.attr', 'readonly');
   };
-  const run = (command) => cy.get(prompt).type(`${command}{enter}`);
+  // parseSpecialCharSequences: false — shell commands legitimately contain
+  // { } (jq filters); cypress would otherwise parse them as key sequences.
+  const run = (command) => cy.get(prompt).type(command, { parseSpecialCharSequences: false }).type('{enter}');
 
   beforeEach(() => {
     cy.visit('/demo/shell.html');
@@ -33,12 +35,13 @@ describe('sem-shell finish-line', () => {
   });
 
   it('nano owns the screen and F6 hands the prompt back', () => {
-    run('nano demo/welcome.html');
-    cy.get(prompt).should('not.exist'); // the app owns the screen, prompt hidden
+    run('nano demo/index.html'); // welcome.html never existed in dist — the scenario was never run green (masked by the wait-on crash)
+    // the editor chunk is fetched cold on first use; give the fetch headroom
+    cy.get(prompt, { timeout: 15000 }).should('not.exist'); // the app owns the screen, prompt hidden
     cy.get('.sem-shell-hidden-input').then(($input) => {
       $input[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', bubbles: true }));
     });
-    cy.get(prompt, { timeout: 10000 }).should('exist');
+    cy.get(prompt, { timeout: 15000 }).should('exist');
   });
 
   it('tab new / tab close drive the tab strip', () => {

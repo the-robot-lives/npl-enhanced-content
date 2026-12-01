@@ -470,6 +470,25 @@ writeFileSync(
   ) + '\n',
 );
 
+/* nano chunk mirrors — the shell's LazyNano keeps the editor lazy via a
+ * dynamic import of `nano-app.js`. Rollup preserves the SOURCE module's
+ * path when rewriting that external specifier, so the built artifacts
+ * import `./terminal/apps/nano/nano-app.js` — not `./nano-app.js`. For the
+ * root ES bundle that resolves to dist/terminal/apps/nano/nano-app.js, and
+ * for the demo pages (which inline the bundle) to dist/demo/terminal/apps/
+ * nano/nano-app.js. Ship the chunk at the root AND both resolved paths, or
+ * `nano` dies on every built surface with a silent exit 1 (SEMTEX-073 —
+ * broken since the 2026-11-11 ES-chunk split; masked by the cypress v6
+ * wait-on crash until it was bumped to @v7). */
+const nanoChunk = resolve(distDir, 'nano-app.js');
+if (existsSync(nanoChunk)) {
+  for (const mirror of ['terminal/apps/nano/nano-app.js', 'demo/terminal/apps/nano/nano-app.js']) {
+    const dest = resolve(distDir, mirror);
+    mkdirSync(dirname(dest), { recursive: true });
+    copyFileSync(nanoChunk, dest);
+  }
+}
+
 /* ---------------------------------------------------------------------------
  * Lazy phase — semtext-lazy.js + chunks/, npl-lazy.js + npl-chunks/ (see
  * the header comment). One loop, one config per namespace.
