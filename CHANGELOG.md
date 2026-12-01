@@ -13,6 +13,246 @@
   THERRO-138 grader); the `lab` attribute (bundled `add-backend` lab or
   inline JSON) with transcript announcements through the role=log live
   region; demo page web/demo/sql-sim.html; docs/SQL-SIM.md.
+## 2026-11-24
+
+- **feat(semext): `semext-draftamo-diagram` native JSON export/rehydration (THEROB-170, epic THEROB-130).** The element syncs a hidden `<semext-draftamo-data>` payload child — the native, versioned graph JSON (`v: 1`, `kind`, optional `label`, `nodes`, `edges`) — as the LAST child of the host and outside the `data-sem-chrome` container, so an exported document keeps it through `serialize()` + `sanitizeHtml()` (element carrier, not script). Authored diagrams re-emit after every re-render (compare-before-write, no churn); with no authored children `parseDiagram` hydrates from the payload — authored children win over a stale one and re-sync it; an invalid payload warns once and renders nothing. New `graphToJson`/`graphFromJson` strict v1 codec (`draftamo-diagram-model.ts`): null on any invalid input, never throws. Extraction mints ONE `semext-draftamo-diagram` record whose `graph` field carries the same v1 JSON; the node/edge/data children mint nothing, so records are identical with JS on or off; JS-off the payload is `display:none` (vocabulary CSS). Spec `spec/schema/semext/draftamo-diagram.md` "Data payload (export & rehydration)". Tests: 8 new scenarios, 21/21 green (#113).
+- **feat(semext): `semext-draftamo-diagram` camera toolbar + input feed (THEROB-169, epic THEROB-130 S4).** The 3D view gains camera controls, every one feature-detected against the mounted bundle (`viewer-src` is version-pinned — a bundle predating a member hides that control instead of rendering a dead button): new `draftamo-diagram-camera-ui.ts` toolbar factory (reset pairs `resetCameraPose` with `frameTo(null)`; fit frames the whole model; fly/orbit toggle drives `setCameraMode` with `aria-pressed`; preset select gated on `setCameraPose`, which v0.2.0 does not export — hidden until a bundle ships it; `?` help hint, Escape closes scoped to the bar; `role=toolbar` + aria-labels). The bundle attaches zero DOM listeners, so the element feeds it: chrome keydown/keyup add/remove pressed `KeyboardEvent.code`s on `viewer.keys` (typing targets never feed; teardown detaches and clears), viewer-host wheel deltas go to `wheelFly` (passive). Viewer host is keyboard-reachable and named (`role=img` + the shared accessible name, `tabIndex=0`). `prefers-reduced-motion` forces `animate: false`; camera failures warn, never throw out of a click handler. Adapter `ViewerInstance` gains the all-optional camera block mirroring the real bundle API. Tests: 8 new S4 scenarios, 18/18 green (#112).
+
+## 2026-11-17
+
+- **feat(semext): `semext-draftamo-diagram` `viewer-src` — lazy 3D path (THEROB-168, epic THEROB-130 S3 slice 2).** Optional `viewer-src` attribute: the 2D SVG renders first (fallback stays warm), then the Draftamo viewer bundle is lazily imported and the native `GraphDocument` 3D view replaces it atomically (construction + `setDocument` + `start` all complete before the swap); import/construction failure warns once and the SVG simply remains; stale-mount token guards re-entrant loads; teardown on disconnect. New `draftamo-diagram-3d-adapter.ts` (DiagramModel → viewer `GraphDocument`, derived fields only: node kind `class`, zero metrics, `trd3d` position/dimensions from the shared 2D `layout()` boxes, edge `depends_on`; injectable importer for tests). No-`viewer-src` behavior was unchanged as of slice 2; slice 3 then made the absent attribute default to the release-published CDN bundle. The 3D bundle build + loader live in the draftamo repo (companion PR therobotdrafts#64). Adapter tests 4/4 (fixture on #105 namespaced parts), element tests 5/5. Bot-review round: mount rework — host attached before viewer construction (no zero-size canvas), no teardown between token capture and construction (failure warn can't be silenced), failure disposes the orphan and restores the 2D SVG, teardown before the SVG re-render so a mounted loop can't rAF against a wiped host. Slice 3: `viewer-src` now defaults to the release-pinned CDN bundle (`https://cdn.derobot.is/draftamo/v<release>/draftamo-viewer.js`, immutable object; bumps only in the release that publishes it — `latest/` stays reachable via explicit `viewer-src`); `viewer-src=""` forces 2D-only; a failed/blocked load warns once and the 2D SVG remains.
+- **feat(core): `sem-badge` — inline status chip (THEROB-188).** `<sem-badge variant="success|warning|danger|info|neutral">text</sem-badge>`: glyph + text, never colour alone; vocabulary CSS only so JS-off reads the same, unknown variant → `neutral`. Spec `spec/schema/sem-badge.md`, schema entry, element, `test/unit/sem-badge.test.ts`.
+- **feat(agent-kit): `agent-kit-ref` — inline doc/artifact reference (THEROB-116).** `<agent-kit-ref kind="doc|artifact" id="<uuid>">Title</agent-kit-ref>`: authored text is the chip label and JS-off view; upgraded it is `role="link"`, focusable, and emits `agent-kit:ref-follow` {kind, id} on click/Enter/Space; invalid kind or UUID stays inert with one warning; fetches and navigates nothing (the host decides). New `spec/schema/agent-kit/ref.md`, schema entry, `elements.json`, vocabulary CSS, demo line, `test/unit/agent-kit-ref.test.ts`. Named `agent-kit-*` rather than `sem-ref` because it is bound to tobor records (precedent: `agent-kit-ticket-ref`).
+
+- **fix(semext): `semext-draftamo-diagram` children are `<semext-draftamo-node>` / `<semext-draftamo-edge>` (THEROB-116).** Bare `<node>` is already a defined part of `sem-site-tree`/`sem-file-tree`, so inline diagrams drew orphan-part validator warnings; the diagram now declares its own namespaced parts in `semtext.schema.json` (`partOf`), and the vocabulary CSS, schema doc, demo and tests follow.
+
+- **feat(semext): `semext-draftamo-diagram` — inline Draftamo diagram (THEROB-116).** The diagram XML is the authored children (`<node id label?>text</node>`, `<edge from to label?>`); no share link, no iframe, no fetch. Enhanced: SVG box-and-arrow layout by rank in a `data-sem-chrome` container (`role=img`, name `Diagram (uml-class): Hello → World`), authored children hidden but kept for extraction. JS-off: children read `Hello → World`. New `spec/schema/semext/draftamo-diagram.md`, `semtext.schema.json` entry, `elements.json` regenerated, vocabulary CSS, `web/demo/semext.html` section, `test/unit/semext-draftamo-diagram.test.ts`.
+
+## 2026-11-11
+
+- **fix(shell): clean prompt — no rule above the input, just a blinking cursor.** The `.sem-shell-input` `border-top` drew a horizontal rule above the command prompt; removed it (and the `:focus` border-colour rule) so the prompt is the `$` label and a blinking accent caret (`caret-color: var(--sem-term-accent)`), terminal-style.
+
+- **fix(vanilla/target): deep link resolves once, not on every mutation re-scan.** `settleTarget()` re-ran the hash-target `scrollIntoView({block:'start'})` on every 50ms enhancement re-scan; a page with live content (autoplaying `sem-shell` demos, carousels) mutates forever, so the reader was yanked to the hash target constantly. Latch the initial resolution (`resolved`): re-scans and pending settle timers no longer re-scroll once landed (or when there is no hash); `hashchange` resets the latch for a new target. Preserves the 0.9.1 slow-page retry (re-arms until the first successful resolution). +3 regression tests.
+
+- **shell element UX + theme batch (feature/shell-element).** Wheel/touch scroll passthrough, keyboard copy, history persistence + 5000-line cap, caret-preserving Tab completion, `run()` + `sem-shell-ready`/`sem-shell-command`, sandboxed `open`, forced-colors live swap, one `--sem-term-*` palette (4.5:1 tested), title-bar/tab/replay chrome fixes.
+
+- **shell docs reconciled with shipped code; DEFERRED.md added.** PLUGINS.md (async `run`, `app`/`tab` actions, packages + `supersede`, `vfs.attachBackend`/`vfs.storageErrors`, loader trust model + CDN policy), CORE-V2.md (status, async §6.5, lazy-chunk reality vs invariant 1, report-only budget, as-built paths), WASM-POC.md, `docs/arch/bundles.md`, ROADMAP shell size rows; new `docs/terminal/DEFERRED.md`. Docs only (feature/shell-docs).
+
+- **shell packages batch (feature/shell-packages):** lazy-load `loading <pkg>…` status line on first use (3.4); net defaults to fetch with `credentials: 'omit'` (sync XHR only as fallback, false cookie/boot comments fixed) (4.8); awk loop (1e6 iterations) and jq call-step (1e6) runaway budgets (4.9).
+
+- **shell storage — coalesced localStorage, paginated S3, OIDC popup handoff.** localStorage persists coalesce into one microtask per tick and skip subtrees owned by other mounted backends; S3 listings follow continuation tokens (recursive rm/hydrate complete past 1000 keys), reject NaN/non-positive caps, normalise the mountpoint; the `noopener` OIDC popup returns its code over a `semtext-s3-auth` BroadcastChannel (reference `web/demo/shell-oidc-redirect.html`).
+
+- **shell core — grouped help + did-you-mean, loader origin-policy fix, atomic mountPlugin, S3 mount attach restored (feature/shell-core).**
+  `help` groups by plugin and takes `<cmd>`; unknown commands suggest the nearest name; the loader classifies resolved URLs (HTTPS://, `/\host`, `//host` no longer bypass; cross-origin needs https + hex/SRI integrity, also for files[].src); mountPlugin validates before mounting, throwing completers and live `ctx.commands` closed; `mount` attaches the backend again (new `Vfs.seed` for hydration), refuses occupied/`/` mountpoints; writes to read-only mounts warn.
+- **shell 2.4 — menu focus return, tab/tabpanel ARIA, flashcard role (#102).**
+  Closing the context menu now focuses the prompt input (else the
+  hidden canvas input, else the host with a tabindex fallback) instead
+  of dropping to `<body>`; tab close buttons are siblings of the
+  `role=tab` (no nested interactive), tabs carry ids + `aria-controls`
+  and the shell content region is a `role=tabpanel` labelled by the
+  active tab; the inline flashcard widget is `role=group`, not dialog.
+
+- **sem-media-prompt — active media-generation prompt record.** New sem-tier
+  Lit component, the active sibling of the passive `semext-media-prompt`:
+  the authored `.media.prompt` YAML is the record (parsed with the refresh
+  CLI's own `parseMediaPrompt`, extracted to `src/shared/media-prompt.js`),
+  generations display through the existing `sem-media-gallery`, evals
+  through `sem-eval`. An author-pointed `endpoint` enables Generate
+  (POST `{model?,prompt,negative?,aspect?,seed?}` →
+  `{output:{assets,evals}}`, `sem-media-added` per asset, `status` reflected
+  idle→generating→generated|error); `fixtures` make it local-only and never
+  fetch; with neither it is authored-only — no fabricated output. Edit mode
+  adds a YAML textarea emitting `sem-media-prompt-change`; all chrome lives
+  in one extraction-skipped `data-sem-chrome` container, `renderText(opts)`
+  serves the tui driver. Lazy-chunk-only (8172B ≤ 8KB; core gains only the
+  record/chrome registration); spec at `spec/schema/sem-media-prompt.md`,
+  elements.json regenerated; `test:fast` npm script (vitest related,
+  coverage off) for the per-change fast lane.
+
+- **focus: nested markdown renders once.** `semtext focus --format md` on a
+  document with nested headings emitted every child section twice — the
+  flattened parent entry rendered its whole-subtree `raw` span, then each
+  child rendered again (a 13-section playbook doc came out ≈522 lines, two
+  byte-identical copies). The focus doc assembly now slices each section's
+  raw to its OWN span (stops at the first child heading); json contract
+  unchanged (14 sections stay 14). `outline` text also miscounted markdown
+  nesting ("12 nested" for 13 children): markdown `blocks` is self-excluded
+  while the shared renderer assumed the XHTML self-included convention —
+  both CLIs now pass the convention through. (+6 regression tests; full
+  unit suite green.) (#99)
+
+- **shell 1.3 — lazy packages load on first use, not at boot (#100).**
+  `createLazyPackage` no longer starts the `semtext-pkg-<pkg>.js` chunk
+  import at module evaluation: the first non-help invocation of a
+  package command kicks it (one shared in-flight promise per package),
+  awaits it, and runs the real spec in the same call — `echo '{}' | jq .`
+  now resolves cold in one line with real jq output; the
+  "still loading — try again" hint is gone. Superseded names (the
+  mountPackages safety net) run the base command immediately and kick
+  the same load in the background — pipe semantics unchanged; failed
+  loads keep the honest per-chunk error (stub path, exit 1) and a
+  once-per-name note over the base (wrapper path). The supersede
+  wrapper now forwards Promises from both the package spec and the
+  base — the same silent-drop truncation the shell-v3 round fixed in
+  the lazy stub wrapper (CORE-V2 async commands).
+  `mountPackages` takes an injectable package list so tests drive the
+  exact wrapper.
+
+- **visible demo stop control + no focus theft (WCAG 2.2.2 / 2.4.3).**
+  While a scripted demo runs, the top-right slot shows a `stop demo`
+  button and an "Esc to take over" hint (new `demoRunning` state drives
+  it; `stopDemo()` stops boot playback or the start-script autostart);
+  when idle the slot is the replay button as before. Ending a demo —
+  playback stop, app exit, TUI close — now re-focuses the prompt ONLY
+  when the reader is already inside the shell (`refocusIfEngaged()`),
+  so a demo finishing off-focus no longer yanks the page back or pops
+  a soft keyboard. (+3 unit tests; the fetch-flow replay test waits for
+  the demo to end before clicking replay.)
+
+- **unique prompt-input ids per element.** `id="sem-shell-input"` /
+  `for="sem-shell-input"` were fixed literals, so the landing's three
+  shells shared one id (broken label association, ambiguous lookups).
+  Each instance now gets `sem-shell-input-<n>` from a module sequence;
+  the label's `for` follows. (+1 unit test: three shells, three ids.)
+
+- **one accessible transcript, author labels kept (WCAG).** Once JS paint
+  is up the DOM mirror is the single `role=log` live region: `#setPaint`
+  sets `aria-hidden` on `.sem-shell-transcript` for both paint values and
+  the CSS stands it down under `[data-paint]` (no-JS keeps the authored
+  transcript readable); the mirror's nested `aria-live` div is gone (it
+  made screen readers announce every line twice). The host gets
+  `role="region"` and a default name only when the author gave none —
+  `applyAccessibleDefaults()` is a protected hook so `<sem-shell>`'s
+  default no longer loses to the base class's write order. (+4 unit tests.)
+
+- **keyboard trap removed — the shell is always escapable (WCAG 2.1.2).**
+  Tab on an empty prompt line and Shift+Tab keep their native focus
+  meaning (the hidden input surface now honours the discipline's verdict
+  for Tab instead of blanket-consuming every key); the hidden canvas input
+  is `tabindex=-1` (never an invisible tab stop); F6 exits a live
+  full-screen app cleanly through `AppRunner.requestExit()` (exit 0, the
+  app's own teardown path — distinct from Ctrl+C's interrupt/130) and
+  keeps its browser focus-panes meaning in prompt mode. (+5 unit tests.)
+
+- **quiet boot — one clean `shell ready` line, no CDN-refusal demo.**
+  The shell's first paint collapses the 14 per-plugin/per-package mount
+  lines + hint into a single `shell ready — N plugins, M packages, K
+  commands (type help)` stdout line (mount failures still surface as
+  stderr); the deliberate `cdn.noizu.com` CDN-refusal demo block and its
+  `#cdnDemoShown` field are deleted (removed once in v0.7.2 e218d23,
+  reintroduced in c317853, now permanent per owner 2026-11-11); the
+  replay hint prints only when a replayable script is actually attached
+  (`SemTerminal.replayable`, via `markScripted`), so an unscripted boot
+  emits exactly one stdout line and zero stderr. (#92)
+
+- `nano` fix: build `nano-app.js` as an ES module (was IIFE with no
+  exports — the LazyNano stub's `import('./nano-app.js')` resolved but
+  `mod.NanoEditor` was undefined, so `new undefined()` threw inside the
+  import's success handler and nano could never start from the built
+  bundle); the LazyNano constructor now maps both failure modes (missing
+  usable `NanoEditor` export / throwing constructor) to the same null
+  editor as a rejected import, so the existing start() path reports
+  'nano: editor chunk failed to load' and exits 1. Budget 24 → 32 KB
+  (ES chunk keeps every export; measured 27.3 raw / 8.0 gz vs IIFE 17.9),
+  `docs/arch/bundles.md` nano rows corrected, 4 new unit tests
+  (test/unit/nano-command.test.ts). (#91)
+
+- **0.9.6 — `sem-reference` real handler (AUTO-ID, footnote chrome) +
+  `sem-procedure` / `sem-step` / `sem-tldr` / `sem-summary` renders.**
+  `sem-reference` and `sem-step` graduate out of `sem-stubs.ts`. An
+  id-less reference derives `id = <sem-references id || "refs">-` +
+  `referenceSlug(cite || href)` (lowercase, non-`[a-z0-9]` runs → `-`,
+  trimmed; `src/shared/reference-id.ts`, exported as
+  `SemText.referenceSlug` / `referenceId` / `deriveReferenceId`), marked
+  `data-sem-minted-id`; extraction reports the same derived id in both
+  tiers. The component stamps `data-ordinal` (badge-styled counter), a
+  `cite` `title` tooltip and emits `sem:reference-ready`;
+  `src/reading/references.ts` no longer skips id-less refs and links a
+  URL `cite`. `sem-procedure` prepends a `.sem-procedure-meta` progress
+  line ("1 of 4 done · 1 blocked", extraction chrome) + `data-blocked`;
+  `sem-step` stamps `data-ordinal` + `aria-current="step"`; `sem-tldr` /
+  `sem-summary` become labelled notes (`role="note"` + `aria-label`, via
+  `src/lit/callout.ts`). Validator: id-less reference = `info auto-id`
+  (no cite/href = error, collision = warning; info not counted as a
+  warning); schema `id` no longer required; spec prose for references
+  (§ Auto-id), procedure, tldr, summary, extraction chrome list; demo
+  `web/demo/auto-id-renders.html` + e2e `sem-reference-auto-id.cy.js`;
+  unit suites for slug/auto-id/numbering/renders/validator.
+  `elements.json` regenerated. Bundle budget 173 → 175 KB (measured
+  174.8 raw / 54.0 gzipped, was 172.1 / 53.2). — → stage (#95), → main (#96) (main tree-identical to develop; no back-merge needed)
+- **`semtext focus` + `.sem.md` support: purpose-driven collapse lands in
+  the agent toolkit and both CLIs.** New `.sem.md` parser
+  (`src/agent/markdown-sections.ts`, re-exported through the agent
+  bundle): ATX sections own content until a same-or-higher heading
+  (fence-aware), optional `<sem-section id/kind/tags>` markers bind
+  authored ids (else mint `x-sec-*`), authored `<sem-tldr>` is carried
+  verbatim, `kind="hard-rule"`/`data-pin` pins a section; outline /
+  expand / filter accept `.md`/`.sem.md` in both CLIs alongside XHTML.
+  `semtext focus <file> --purpose "<text>"` keeps purpose-serving
+  sections verbatim and collapses the rest to TL;DR reveals: task match
+  (exact normalized → cache, else one batched `:choice` over top-5
+  token-Jaccard neighbours with a `none` option), content-addressed
+  TL;DR cache keyed by collapsed-body sha256 with drift detection
+  (index prior sha → unified diff → ONE batched `:boolean`: no ⇒ rebind
+  the old summary, yes ⇒ tweak it), ONE batched `:score` relevance round
+  on a 10-level rubric, pinned/`--keep` always relevant. Flags:
+  `--notes` (task footnotes), `--track-refs` (referenced-file drift),
+  `--write-back` (idempotent `<sem-tldr data-auto data-digest>` upkeep,
+  path-confined), `--write-notes`, `--no-llm` (cache-only fallback),
+  `--refresh`, `--dry-run` (planned-call JSON, no network/cache),
+  `--classifier alibaba|jev`, `--threshold`, `--keep`, `--format
+  md|html|text|json`, `--verbose`. Config via
+  `$XDG_CONFIG_HOME/semtext/config.yaml` (tiny YAML subset — no new
+  deps), precedence flag > env > config > default; cache under
+  `$XDG_CACHE_HOME/semtext` (tasks.jsonl, sections/, notes/, index/),
+  atomic writes. Credential errors name the env vars (never values) and
+  suggest `--no-llm`. Pipe exit contract 0/1/2, agent JSON-default with
+  2/1. Docs: `docs/focus.md`; US-405 notes the future MCP wrapper
+  (PENDING). 60 new unit specs (markdown-sections, focus core, CLI
+  contracts over both binaries).
+- **Terminal render mode: `<sem-tui>` wrapper + `render-mode="tui"` on any
+  SemText element.** Every element can now present itself as terminal
+  text — box-drawing callouts, `▸/▾` disclosure carets honoring
+  `collapsed`/`open`, `├─ └─` tree glyphs for nested records, aligned
+  table columns, `[TL;DR]` labels, `[sem-xyz: summary]` placeholders for
+  non-textual elements — reusing the pipe CLI's extraction recipe
+  (`src/extract/records.ts` + `parseTreeContainer`) through a new pure
+  module `src/shared/text-render/`. Mode resolution: own
+  `render-mode`/`tui` attribute > nearest `<sem-tui>` frame's current
+  mode > rich; the outermost tui element renders the whole subtree and
+  nested sem-* never double-frame. `<sem-tui>` adds `cols` (default 80),
+  `theme` (dark/light/amber/green via `--sem-tui-*` custom properties)
+  and an optional `toggle` Rich/Terminal switch (real button,
+  `aria-pressed`, bubbling `sem-render-mode-change`). The terminal view
+  mounts `<pre class="sem-tui" part="tui" aria-label=…>` while authored
+  children are CSS-hidden — nothing moves, so extraction stays
+  byte-identical and flipping back restores rich wiring. New document
+  driver `src/lit/shared/render-mode.ts` (installed from the core
+  barrel); new element registered in the lazy manifest, schema
+  (`spec/schema/sem-tui.md` + global `render-mode`/`tui` attributes) and
+  `elements.json`; demo `web/demo/sem-tui.html`; docs `docs/sem-tui.md`.
+
+## 2026-10-26
+
+- docs: doc-sweep (pointers-check, layout, arch, schema, threat-model)
+
+## 2026-10-21
+
+- **`sem-component` + `sem-see-also`: component-inventory cards and
+  related-reference entries land upstream (#86).** Component-eval
+  platform item 9. `sem-component` renders a `components/manifest.yaml`
+  entry as a card (tag/name/type/status/source/labels; authored children
+  are the description record; head prepended, meta appended, authored
+  DOM never moved). `sem-see-also` renders one related target — a
+  section id, a component tag, or a file — as a link with a shared
+  popover hover preview, a click-through into the factored shared modal
+  shell (`src/shared/modal.ts`; `data-modal.ts` now delegates to it),
+  a View-all new-tab affordance, and the `#ref=<id>` deep link alongside
+  `#dv=` (new `ref` key in `src/data/deeplink.ts`). Extraction
+  (`buildComponent`/`buildSeeAlso`), schema defs + prose contracts,
+  conventions, vocabulary CSS, `web/demo/component-cards.html` fixture,
+  e2e (`sem-component`, `sem-see-also-hover/-modal/-deep-link`) and unit
+  tests (modal-shell, data-deeplink, both elements) ride along.
 
 ## 2026-10-18
 

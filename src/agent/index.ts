@@ -35,6 +35,19 @@ import { normalizeMd } from '../shared/mdsource.js';
 // renderer on hand without loading a second artifact.
 export { renderRecordsAsText, extractRecords } from '../extract/records.js';
 
+// ".sem.md" (semtext markdown v1): the Markdown side of the same
+// addressing contract — outline/expand/filter accept .md documents and
+// answer with the same shapes (plus optional kind/tags/tldr/pinned).
+export {
+  isMarkdownSource,
+  parseMarkdownSections,
+  flattenSections,
+  mdOutline,
+  mdExpand,
+  mdFilter
+} from './markdown-sections.js';
+export type { MdSection, MdOutlineNode, MdSectionHit } from './markdown-sections.js';
+
 /* ------------------------------------------------------------------ *
  * Types
  * ------------------------------------------------------------------ */
@@ -744,7 +757,14 @@ export function serialize(el: Element): string {
 function serializeNode(n: Node): string {
   if (n.nodeType === 3) return escText(n.nodeValue || '');
   if (n.nodeType === 8) return '<!--' + (n.nodeValue || '') + '-->';
-  if (n.nodeType === 1) return serialize(n as Element);
+  if (n.nodeType === 1) {
+    // Runtime chrome (`data-sem-chrome`) is generated presentation, not
+    // authored semantics — it never exports. Authored children and state
+    // carriers like `<semext-draftamo-data>` (no chrome attribute) survive.
+    const el = n as Element;
+    if (el.hasAttribute('data-sem-chrome')) return '';
+    return serialize(el);
+  }
   return '';
 }
 

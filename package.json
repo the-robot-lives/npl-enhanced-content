@@ -1,6 +1,6 @@
 {
   "name": "semtext",
-  "version": "0.9.3",
+  "version": "0.9.6",
   "//specVersion": "Draft revision of spec/conventions.{html,md} that the demo pages and landing copy self-label. Bump it WITH the spec, not with releases — `version` is the package, `specVersion` is the format draft.",
   "specVersion": "0.7",
   "description": "SemText — XHTML-first semantic markup: one document that reads as a styled interactive page, a structural record for LLMs, and plain text in a terminal. One Lit bundle (dist/semtext.js + its stylesheet + themes); degrades to plain prose with JavaScript off. Zero React.",
@@ -36,6 +36,7 @@
     "test": "cypress run --e2e",
     "test:open": "cypress open --e2e",
     "test:unit": "vitest run",
+    "test:fast": "vitest related --run --coverage.enabled=false",
     "test:unit:cover": "vitest run --coverage",
     "test:extension": "node test/e2e/extension-raw-banner.mjs",
     "//validate": "web/demo is excluded: demo pages are frozen historical examples, excluded from vocabulary gating 2026-10-18 (web/ currently holds only demo/ + site/, so site/ + spec/ stay fully gated)",
