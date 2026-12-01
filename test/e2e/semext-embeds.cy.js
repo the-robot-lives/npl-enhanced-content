@@ -52,8 +52,11 @@ describe('semext embeds — extraction invariant', () => {
     cy.visit('/demo/semext.nojs.html');
     extract().then((records) => {
       jsOff = records;
-      // semext tags mint no records — nothing in the family enters extraction
-      expect(jsOff.filter((r) => String(r.type || '').startsWith('semext'))).to.have.length(0);
+      // The family mints exactly one deliberate record: the inline
+      // draftamo-diagram (spec/schema/semext/draftamo-diagram.md, THEROB-170)
+      // whose authored XML IS the record. Every other semext tag is chrome.
+      const minted = jsOff.filter((r) => String(r.type || '').startsWith('semext'));
+      expect(minted.map((r) => r.type)).to.deep.equal(['semext-draftamo-diagram']);
     });
     cy.visit('/demo/semext.html');
     extract().then((jsOn) => {
