@@ -140,7 +140,13 @@ export function createLazyPackage(stub: PackageStub, load: () => Promise<Package
         // stays clean). The line makes the shell default the exit status to
         // 1, so ctx.err/exit are tracked in place for the real run and the
         // honest status is restored afterwards.
-        ctx.err(`loading ${stub.name}…`);
+        // The status line is TRANSIENT: cores implement `note`/`unnote`
+        // (SEMTEX-073) so it shows while the chunk loads and is retracted
+        // when the command settles — a success leaves no "loading …"
+        // residue in ExecResult. Hand-built ctxs (unit contract tests)
+        // fall back to `err`, which keeps the line visible for mid-flight
+        // assertions.
+        (ctx.note ?? ctx.err).call(ctx, `loading ${stub.name}…`);
         const origErr = ctx.err;
         const origExit = ctx.exit;
         let errSeen = false;
@@ -148,10 +154,12 @@ export function createLazyPackage(stub: PackageStub, load: () => Promise<Package
         const settle = (): void => {
           ctx.err = origErr;
           ctx.exit = origExit;
+          ctx.unnote?.(); // the "loading …" line never survives the command
           if (!exitSet) origExit(errSeen ? 1 : 0);
         };
         return ensure().then((ok) => {
           if (!ok) {
+            settle(); // retract the note + restore wrappers BEFORE reporting
             ctx.err(`${cmd.name}: package chunk failed to load (${chunkFile})`);
             ctx.exit(1);
             return;
@@ -159,6 +167,7 @@ export function createLazyPackage(stub: PackageStub, load: () => Promise<Package
           const realSpec = loadedSpec();
           if (realSpec === undefined) {
             // The chunk is resident but forgot this command — a contract bug.
+            settle();
             ctx.err(`${cmd.name}: package chunk ${chunkFile} does not provide it`);
             ctx.exit(70);
             return;

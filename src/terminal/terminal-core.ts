@@ -138,6 +138,16 @@ export interface CommandContext {
   out(text: string): void;
   /** One error line — errors are printed, never thrown. */
   err(text: string): void;
+  /**
+   * TRANSIENT status line (lazy-package loads, SEMTEX-073): shown on the
+   * transcript while an async command works, retracted before the exec
+   * settles. Unlike `err`, notes never count toward the default exit
+   * status and never survive into the final ExecResult lines — a command
+   * that succeeded must leave no "loading …" residue behind.
+   */
+  note?(text: string): void;
+  /** Retract the most recent still-outstanding `note` line. */
+  unnote?(): void;
   /** Request a side effect (window | tui). */
   emit(action: ShellAction): void;
   /** Set the exit status; default is 1 when stderr was written, else 0. */
@@ -827,6 +837,7 @@ export class TerminalCore {
     const isTty = isLast && redirect === null;
     let explicitStatus: number | null = null;
     let stderrLines = 0;
+    const notes: ShellLine[] = [];
     const ctx: CommandContext = {
       args: argv.slice(1),
       stdin,
@@ -841,6 +852,16 @@ export class TerminalCore {
       err: (text) => {
         stderrLines++;
         lines.push({ kind: 'stderr', text });
+      },
+      note: (text) => {
+        notes.push({ kind: 'stderr', text });
+        lines.push(notes[notes.length - 1]);
+      },
+      unnote: () => {
+        const line = notes.pop();
+        if (!line) return;
+        const at = lines.indexOf(line);
+        if (at !== -1) lines.splice(at, 1);
       },
       emit: (action) => result.actions.push(action),
       exit: (code) => {

@@ -297,7 +297,7 @@ describe('cold pipeline — first use loads the chunk mid-line', () => {
     expect(jqPkg.state()).toBe('loading'); // nothing loaded at mount — no boot bytes
     const r = (await core.execLine("echo '{}' | jq .")) as ExecResult;
     expect(out(r)).toEqual(['{}']); // real jq output, cold, one awaited line
-    expect(errs(r)).toEqual(['loading jq…']); // status line only, no failure note
+    expect(errs(r)).toEqual([]); // the loading note is transient (SEMTEX-073) — no residue in the result
     expect(r.state.lastStatus).toBe(0);
     expect(r.lines.map((l) => l.text).join('\n')).not.toContain('try again'); // the old hint is gone
     expect(jqPkg.state()).toBe('resident');
@@ -426,7 +426,7 @@ describe('the mounted shell', () => {
       expect(await pkg.ensure()).toBe(false); // the built chunk does not exist in the source tree
     }
     const r = await core.execLine('hello');
-    expect(errs(r)).toEqual(['loading hello…', 'hello: package chunk failed to load (semtext-pkg-hello.js)']);
+    expect(errs(r)).toEqual(['hello: package chunk failed to load (semtext-pkg-hello.js)']); // the loading note is transient
     expect(r.state.lastStatus).toBe(1);
     expect(out(core.execLine('hello --help'))).toEqual([HELLO_USAGE]); // resilience: help survives a dead chunk
   });

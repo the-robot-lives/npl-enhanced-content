@@ -8,6 +8,8 @@
 //   Scenario: the stubs claim their marker at connect without touching children
 
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 // importing the bundles evaluates the modules, which registers every element
 import '../../src/index.js';
 import '../../src/npl.js';
@@ -18,23 +20,35 @@ const index = loadSchema();
 const defined = (tag: string): boolean => Boolean(customElements.get(tag));
 
 describe('every vocabulary tag has a component', () => {
-  it('every sem tag in the schema index is a defined custom element', () => {
-    const missing = index.tags
+  // Tags shipped as LAZY chunks (dist/semtext-manifest.json, e.g.
+  // sem-media-prompt) register on chunk load, not core import — they are
+  // legitimately absent from the core bundle's customElements registry.
+  let lazyTags: ReadonlySet<string> = new Set();
+  try {
+    // Unit CI builds first; a missing dist falls back to "no lazy tags",
+    // restoring the old strictness rather than silently passing.
+    const manifest = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'dist/semtext-manifest.json'), 'utf8'),
+    ) as Record<string, string>;
+    lazyTags = new Set(Object.keys(manifest));
+  } catch {
+    /* dist not built — strict core check stands */
+  }
+  const missing = (prefix: string): string[] =>
+    index.tags
       .map((t) => t.name)
-      .filter((name) => name.startsWith('sem-'))
-      .filter((name) => !defined(name));
+      .filter((name) => name.startsWith(prefix))
+      .filter((name) => !defined(name))
+      .filter((name) => !lazyTags.has(name));
+  it('every sem tag in the schema index is a defined custom element', () => {
     // sem-browser landed after the committed index was generated; it is
     // registered with the core bundle all the same.
     expect(defined('sem-browser')).toBe(true);
-    expect(missing).toEqual([]);
+    expect(missing('sem-')).toEqual([]);
   });
 
   it('every npl tag in the schema index is a defined custom element', () => {
-    const missing = index.tags
-      .map((t) => t.name)
-      .filter((name) => name.startsWith('npl-'))
-      .filter((name) => !defined(name));
-    expect(missing).toEqual([]);
+    expect(missing('npl-')).toEqual([]);
   });
 
   it('a claim stub marks its element and leaves the children alone', () => {

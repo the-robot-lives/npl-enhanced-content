@@ -4,9 +4,8 @@ import { SemTerminal } from '../terminal/sem-terminal.js';
 import type { ShellLine, TerminalCore } from '../terminal/terminal-core.js';
 import { lineText } from '../terminal/screen/screen.js';
 import { demoPlugin } from '../terminal/plugins/demo/plugin.js';
-import { BUNDLED_LABS, sqlSimOf, sqlSimPlugins } from '../terminal/plugins/sqlsim/plugin.js';
-import { LabRunner, type LabSpec } from '../terminal/plugins/sqlsim/engine/lab.js';
-import { dispatchLabEvent, LAB_CONTRACT_VERSION, redactCommand } from '../terminal/plugins/sqlsim/engine/events.js';
+import type { LabRunner } from '../terminal/plugins/sqlsim/engine/lab.js';
+import type { hookSqlsimSession } from './sqlsim-session.js';
 import { posixPlugin } from '../terminal/plugins/posix/plugin.js';
 import { cardsPlugin } from '../terminal/plugins/cards/plugin.js';
 import { PACKAGES, applyPackageMan, mountPackages } from '../terminal/packages/manifest.js';
@@ -81,6 +80,14 @@ export class SemShell extends SemTerminal {
   static #rawPluginsStore = new WeakMap<SemShell, string>();
   /** Lab runners per session core (SEMTEX-071; the `lab` attribute). */
   static #labRunners = new WeakMap<TerminalCore, LabRunner>();
+
+  /**
+   * The injectable sqlsim-chunk loader (test seam, lazy.ts contract):
+   * tests import src/shell/sqlsim-session.ts directly and install this to
+   * stand in for the production URL fetch of semtext-sqlsim.js. Null in
+   * production — the URL import runs.
+   */
+  static sqlsimChunkLoader: (() => Promise<{ hookSqlsimSession: typeof hookSqlsimSession }>) | null = null;
 
   /** Which bundled sqlsim manifests the raw tokens ask for. */
   static #sqlsimTokens(raw: string): string[] {
@@ -244,63 +251,49 @@ export class SemShell extends SemTerminal {
         lines.push({ kind: 'stderr', text: `package ${pm.pkg}: ${pm.error}` });
       }
     }
-    // sqlsim (SEMTEX-071): named tokens in `plugins` (or the shorthand
-    // `sqlsim`) mount the four SQL-simulation manifests on this core, all
-    // sharing ONE simulator via the per-core registry.
-    let sqlsimMountedCount = 0;
-    for (const manifest of sqlSimPlugins(core)) {
-      const wanted = SemShell.#sqlsimTokens(SemShell.#rawPluginsStore.get(this) ?? '');
-      if (!wanted.includes(manifest.name)) continue;
-      const mounted = core.mountPlugin(manifest, { supersede: ['curl', 'wget'] });
-      if (mounted.ok) {
-        plugins += 1;
-        commands += manifest.commands.length;
-        sqlsimMountedCount += 1;
-      } else {
-        lines.push({ kind: 'stderr', text: `plugin ${manifest.name}: ${mounted.error}` });
-      }
+    // sqlsim/lab (SEMTEX-071) moved to ./sqlsim-session.ts, built as the
+    // standalone lazy chunk `semtext-sqlsim.js` (SEMTEX-073) — the same
+    // runtime-specifier pattern as the package chunks (lazy.ts): the
+    // engine bytes never enter semtext.js, and a session that asks for
+    // neither sqlsim tokens nor a `lab` attribute fetches nothing. When
+    // sqlsim IS wanted, boot defers to the chunk: the execLine wrapper
+    // must be installed before any command, so the ready line (and hint)
+    // wait for the hook instead of racing it.
+    const wanted = SemShell.#sqlsimTokens(SemShell.#rawPluginsStore.get(this) ?? '');
+    const labRaw = (this.lab ?? '').trim();
+    if (wanted.length === 0 && labRaw === '') {
+      this.#finishBoot(lines, emit, plugins, packages, commands);
+      return;
     }
-    // The lab (SEMTEX-071): `lab` is a BUNDLED_LABS id or inline JSON. The
-    // runner grades every exec'd line — wrapped as an INSTANCE property so
-    // the prototype method is untouched — and announces passes into the
-    // transcript (role=log aria-live=polite announces them for free).
-    const runner = this.#hookLab(core);
-    const sqlsimMounted = sqlsimMountedCount > 0;
-    if (runner !== null || sqlsimMounted) {
-      const original = core.execLine.bind(core);
-      core.execLine = (value: string) => {
-        const result = original(value);
-        const report = (outcome: { state: { lastStatus: number } } | null): void => {
-          const status = outcome?.state.lastStatus ?? 1;
-          // The command event crosses the shadow boundary — redact inline
-          // passwords before it leaves the element (Robot Reviews SEMTEX-071).
-          const command = redactCommand(value);
-          dispatchLabEvent(this, 'sem-shell:command', {
-            command,
-            status,
-            contractVersion: LAB_CONTRACT_VERSION,
-          });
-          if (runner !== null) runner.onCommand(value, status);
-        };
-        if (result instanceof Promise) {
-          // A REJECTED exec still reports (status defaults to 1) and then
-          // rethrows — the lab never misses a line and callers keep their
-          // error semantics (Robot Reviews SEMTEX-071).
-          return result.then(
-            (outcome) => {
-              report(outcome);
-              return outcome;
-            },
-            (error: unknown) => {
-              report(null);
-              throw error;
-            },
-          );
-        }
-        report(result);
-        return result;
-      };
-    }
+    const chunkUrl = new URL('semtext-sqlsim.js', import.meta.url).href;
+    const loader = SemShell.sqlsimChunkLoader
+      ? SemShell.sqlsimChunkLoader()
+      : import(/* @vite-ignore */ chunkUrl);
+    void loader
+      .then((mod: { hookSqlsimSession: typeof hookSqlsimSession }) => {
+        const result = mod.hookSqlsimSession(core, {
+          shell: this,
+          wanted,
+          labRaw,
+          onRunner: (runner) => SemShell.#labRunners.set(core, runner),
+        });
+        for (const text of result.errors) lines.push({ kind: 'stderr', text });
+        this.#finishBoot(lines, emit, plugins + result.plugins, packages, commands + result.commands);
+      })
+      .catch(() => {
+        lines.push({ kind: 'stderr', text: 'sem-shell: the sqlsim chunk (semtext-sqlsim.js) failed to load' });
+        this.#finishBoot(lines, emit, plugins, packages, commands);
+      });
+  }
+
+  /** The boot line + first-session replay hint + transcript flush. */
+  #finishBoot(
+    lines: ShellLine[],
+    emit: (lines: ShellLine[]) => void,
+    plugins: number,
+    packages: number,
+    commands: number,
+  ): void {
     lines.push({
       kind: 'stdout',
       text: `shell ready — ${plugins} plugins, ${packages} packages, ${commands} commands (type help)`,
@@ -317,45 +310,6 @@ export class SemShell extends SemTerminal {
   protected override applyAccessibleDefaults(): void {
     if (!this.hasAttribute('aria-label')) this.setAttribute('aria-label', 'SemText shell');
     if (!this.hasAttribute('role')) this.setAttribute('role', 'region');
-  }
-
-  /**
-   * Resolve the `lab` attribute (SEMTEX-071): a BUNDLED_LABS id like
-   * `add-backend`, or inline JSON (a LabSpec). Returns null when unset or
-   * unresolvable — the attribute is optional and must never break boot.
-   */
-  #hookLab(core: TerminalCore): LabRunner | null {
-    const raw = (this.lab ?? '').trim();
-    if (raw === '') return null;
-    let spec: LabSpec | null = null;
-    if (raw.startsWith('{')) {
-      try {
-        spec = JSON.parse(raw) as LabSpec;
-      } catch {
-        spec = null;
-      }
-    } else {
-      // Object.hasOwn — prototype poisoning: `lab="constructor"` etc. must
-      // not resolve to inherited Object.prototype members (Robot Reviews).
-      spec = Object.hasOwn(BUNDLED_LABS, raw) ? (BUNDLED_LABS[raw] ?? null) : null;
-    }
-    if (spec === null) {
-      // Say so instead of failing silently (Robot Reviews SEMTEX-071): the
-      // attribute is optional and still never breaks boot.
-      this.appendLines([{ kind: 'stderr', text: `sem-shell: unknown lab "${raw}" (not a bundled lab id or valid inline JSON)` }]);
-      return null;
-    }
-    const runner = new LabRunner(
-      this,
-      // one simulator per core — the same instance the commands use
-      sqlSimOf(core),
-      spec,
-      (text, kind) => {
-        this.appendLines([{ kind: kind === 'comment' ? 'comment' : 'status', text }]);
-      },
-    );
-    SemShell.#labRunners.set(core, runner);
-    return runner;
   }
 
   /**

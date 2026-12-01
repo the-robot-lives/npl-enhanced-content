@@ -18,6 +18,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import '../../src/terminal/sem-terminal.js';
 import '../../src/shell/sem-shell.js';
 import { SemShell } from '../../src/shell/sem-shell.js';
+import '../../src/shell/sqlsim-session.js';
+import { hookSqlsimSession } from '../../src/shell/sqlsim-session.js';
 import { TerminalCore } from '../../src/terminal/terminal-core.js';
 import { ProxySqlSim } from '../../src/terminal/plugins/sqlsim/engine/proxysql.js';
 import { LabRunner } from '../../src/terminal/plugins/sqlsim/engine/lab.js';
@@ -44,8 +46,21 @@ async function attach(attrs: Record<string, string>): Promise<SemShell> {
   for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
   document.body.appendChild(el);
   await el.updateComplete;
+  // SEMTEX-073: sqlsim boot is async now (chunk loader). Wait for boot.
+  await untilReady(el);
   return el;
 }
+
+/** Resolve once the boot line lands (async sqlsim chunk boot). */
+async function untilReady(el: SemShell): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    if (el.lines.some((line) => line.text.startsWith('shell ready'))) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('sem-shell boot never emitted the ready line');
+}
+
+SemShell.sqlsimChunkLoader = async () => ({ hookSqlsimSession });
 
 beforeEach(() => {
   vi.stubGlobal(

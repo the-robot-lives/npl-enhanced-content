@@ -145,7 +145,18 @@ const targets = [
     // claim stubs — auto-id + footnote chrome — and sem-procedure /
     // sem-step / sem-tldr / sem-summary grow real renders; measured
     // 174.8 raw / 54.0 gzipped). Recorded in ROADMAP "Size budgets".
-    budgetKb: 175,
+    // 175 → 196 KB (2026-12-01, SEMTEX-073: sem-tui #90 (2026-11-11) put
+    // the interactive text-render engine (743-line src/shared/text-render
+    // + render-mode) in the READER bundle — measured 174.8 → 191.7 at
+    // that commit alone — and the 11-17..11-24 core features (sem-badge
+    // #108, agent-kit-ref #107, media-prompt, see-also) added ~2.6 more;
+    // measured 194.3 raw / 60.1 gzipped. Reader pages that never embed
+    // <sem-tui> pay for terminal renderers; the sqlsim engine was split
+    // out of the shell family into its own lazy chunk (semtext-sqlsim.js)
+    // this same train — it never rode semtext.js. Budget raise is the
+    // written-justification path; a sem-tui lazy-chunk split is the
+    // follow-up candidate. Recorded in ROADMAP "Size budgets".
+    budgetKb: 196,
     required: true,
   },
   {
@@ -199,10 +210,17 @@ const targets = [
     // CLI-only dependency never blocks the browser artifacts' budget.
     // Budget 24 KB = the extractor bundle (12) plus the toolkit itself
     // (measured 20.2 at introduction, 2026-10).
+    // 24 → 32 KB (2026-12-01, SEMTEX-073: draftamo-diagram native JSON
+    // export/rehydration #113 (2026-11-24, THEROB-170) imported
+    // draftamo-diagram-model into src/extract/records.ts — measured 22.3
+    // → 30.3 raw / 10.4 gzipped at that commit. The extraction API is
+    // synchronous, so the model cannot be lazy-loaded without an
+    // API break; the raise is the written-justification path.
+    // Recorded in ROADMAP "Size budgets".
     name: 'semtext-agent.js',
     entry: 'src/agent/index.ts',
     global: 'SemTextAgent',
-    budgetKb: 24,
+    budgetKb: 32,
     required: false,
   },
   {
@@ -314,6 +332,23 @@ if (existsSync(packagesDir)) {
     });
   }
 }
+
+/* The sqlsim session chunk (SEMTEX-073): the SEMTEX-071 engine — the
+ * sqlsim manifests, the lab runner, the execLine wrapper — built as one
+ * standalone ES chunk next to the shell bundle. sem-shell.ts fetches it
+ * with a runtime dynamic import (the @vite-ignore URL pattern, lazy.ts),
+ * ONLY when a session asks for sqlsim tokens or a `lab` attribute; a
+ * plain shell never fetches a byte of it. One lib build, self-contained
+ * (imports the shared core modules — duplicated bytes across chunks is
+ * the established per-chunk contract, see the package chunks). */
+targets.push({
+  name: 'semtext-sqlsim.js',
+  entry: 'src/shell/sqlsim-session.ts',
+  global: 'SemTextSqlsim',
+  formats: ['es'],
+  budgetKb: 64,
+  advisory: true,
+});
 
 /** Vite plugin: resolve elements.json to the editor's slim projection. Test
  *  runs (vitest) import the real file; only the built bundle is slimmed. */
