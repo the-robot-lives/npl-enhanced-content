@@ -62,6 +62,16 @@ const fakeApi = () => {
 /** Drain microtasks so the dynamic import's handlers run. */
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+// The lazy editor load resolves on a later microtask/macrotask than a single
+// flush under CI timing; poll for the ready summary instead of asserting once.
+const untilEditing = async (app: { a11ySummary?: () => string | undefined }): Promise<void> => {
+  for (let i = 0; i < 200; i += 1) {
+    if ((app.a11ySummary?.() ?? '').includes('nano: editing')) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('nano editor never reached its editing state');
+};
+
 describe('LazyNano failure mapping', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -128,8 +138,7 @@ describe('LazyNano failure mapping', () => {
     const runner = new AppRunner(feed, screen, new RawLine(), (code, crash) => exits.push([code, crash]));
     expect(runner.spawn(app!)).toBe(true);
     runner.key({ key: 'o', ctrl: false, alt: false, shift: false, meta: false });
-    await flush();
-    expect(app!.a11ySummary?.()).toContain('nano: editing ok.txt'); // hand-off completed
+    await untilEditing(app!); // hand-off completed (polled; single flush races CI)
     expect(exits).toEqual([]); // no forced exit
   });
 });

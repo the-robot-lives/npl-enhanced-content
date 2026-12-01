@@ -89,7 +89,7 @@ jobs:
         id: specs
         run: echo "list=$(node scripts/cypress-shard.mjs ${{ matrix.shard }} 3)" >> "$GITHUB_OUTPUT"
       - name: Cypress e2e
-        uses: cypress-io/github-action@v6
+        uses: cypress-io/github-action@v7  # v7.4.6+: v6 wait-on (got@11) crashes on runner Node 24.20+ (ERR_SOCKET_CLOSED_BEFORE_CONNECTION, cypress-io/github-action#1873)
         with:
           install: false
           spec: ${{ steps.specs.outputs.list }}
