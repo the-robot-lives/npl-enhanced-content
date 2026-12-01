@@ -274,6 +274,16 @@ function mintsPlainRecord(el: Element): boolean {
   // sem-source is a transparent wrapper: never a record, whatever it carries
   if (hasClass(el, 'sem-source')) return false;
   if (tagOf(el).indexOf('sem-') === 0) return false;
+  // semext-* is the extension chrome family — embeds and cards that render
+  // records, never mint one (test/e2e/semext-embeds.cy.js). The sem- prefix
+  // test above does not catch it: semext- does not start with "sem-".
+  if (tagOf(el).indexOf('semext-') === 0) return false;
+  // agent-kit-ref / agent-kit-ticket-ref are reference chips, not embeds:
+  // their kind attribute names the REFERENCED record type (doc|artifact),
+  // not a record claim of their own (spec/schema/agent-kit/ref.md —
+  // "a reference element, not an embed … extraction is untouched").
+  const akitTag = tagOf(el);
+  if (akitTag === 'agent-kit-ref' || akitTag === 'agent-kit-ticket-ref') return false;
   // The <table> inside a sem-table is the wrapper's contract, not a second
   // record — its `kind` (comparison) is a CSS hook (spec/schema/sem-table.md).
   if (tagOf(el) === 'table') {
