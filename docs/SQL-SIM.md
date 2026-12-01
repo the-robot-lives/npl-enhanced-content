@@ -101,7 +101,7 @@ changed.
 
 | event | detail |
 |---|---|
-| `sem-shell:command` | `{ command: string, status: number, contractVersion: 1 }` — every executed line; inline password values are REDACTED (`-p<pw>`, `-p <pw>`, `--password=<pw>`, `PGPASSWORD=`, `MYSQL_PWD=` → `***`; the port flag `-P` is untouched) |
+| `sem-shell:command` | `{ command: string, status: number, contractVersion: 1 }` — every executed line; inline password values are REDACTED (`-p<pw>`, `-p <pw>`, `--password=<pw>`, `--password <pw>`, `PGPASSWORD=`, `MYSQL_PWD=` → `***`; quoted values redact whole; the port flag `-P` is untouched) |
 | `sem-shell:checkpoint` | `{ id: string, label: string, passed: boolean, contractVersion: 1 }` — newly-passed checkpoints |
 | `sem-shell:lab-complete` | `{ labId: string, score: number, passed: boolean, attempts: number, hintsUsed: number, contractVersion: 1 }` — once, when all checkpoints pass |
 | `sem-shell:hint` | `{ labId: string, hint: string, contractVersion: 1 }` — per requested hint |

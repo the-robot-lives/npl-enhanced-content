@@ -156,6 +156,22 @@ describe('aggregate SELECTs (Robot Reviews SEMTEX-071)', () => {
     expect(mixed.error?.startsWith('ERROR 1140')).toBe(true);
   });
 
+  it('an aggregate rides along with constants (MySQL allows SELECT COUNT(*), 1)', () => {
+    const sim = new ProxySqlSim();
+    const q = sim.runSql('SELECT COUNT(*), 1 FROM mysql_servers');
+    expect(q.ok).toBe(true);
+    expect(q.rows[0]?.['COUNT(*)']).toBe(2);
+    expect(Object.values(q.rows[0] ?? [])).toContain(1);
+  });
+
+  it('SUM over an all-NULL set is NULL, not 0 (MySQL semantics)', () => {
+    const sim = new ProxySqlSim();
+    sim.runSql('UPDATE mysql_servers SET weight = NULL');
+    const q = sim.runSql('SELECT SUM(weight) FROM mysql_servers');
+    expect(q.ok).toBe(true);
+    expect(q.rows[0]?.['SUM(weight)']).toBeNull();
+  });
+
   it('SELECT @@port reports the admin plane (6032)', () => {
     const sim = new ProxySqlSim();
     const port = sim.runSql('SELECT @@port');

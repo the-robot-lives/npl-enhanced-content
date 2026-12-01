@@ -1507,8 +1507,11 @@ export class SemTerminal extends SemElement {
         (result) => this.#applyExecResult(session, result, value),
         // A REJECTED exec (Robot Reviews SEMTEX-071): the lab wrapper has
         // already dispatched its sem-shell:command with status 1; swallow
-        // here so the rejection never surfaces unhandled.
-        () => {},
+        // here so the rejection never surfaces unhandled. Debug-level trace
+        // keeps UNEXPECTED bugs from vanishing silently (Robot Reviews #115).
+        (error: unknown) => {
+          console.debug('[sem-terminal] exec rejection reported as status 1:', error);
+        },
       );
       return;
     }

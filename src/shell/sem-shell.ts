@@ -115,13 +115,15 @@ export class SemShell extends SemTerminal {
    * class-definition time.
    */
   static #protoPlugins: PropertyDescriptor | null = null;
-  /** Nullable — the accessor may not be installed yet (pre-finalize). */
+  /** Nullable — the accessor may not be installed yet (pre-finalize).
+   * A NOT-YET-installed descriptor is returned but NOT cached (Robot
+   * Reviews #115): caching the miss would pin the pre-finalize result
+   * forever and leave the later-installed accessor unreachable. */
   static #parentPluginsDescriptor(): PropertyDescriptor | null {
     if (SemShell.#protoPlugins === null) {
-      SemShell.#protoPlugins = Object.getOwnPropertyDescriptor(
-        SemTerminal.prototype,
-        'plugins',
-      ) as PropertyDescriptor;
+      const found = Object.getOwnPropertyDescriptor(SemTerminal.prototype, 'plugins');
+      if (found) SemShell.#protoPlugins = found;
+      return found ?? null;
     }
     return SemShell.#protoPlugins;
   }
@@ -130,7 +132,11 @@ export class SemShell extends SemTerminal {
   // a real prototype accessor at finalize and this override wraps it (SEMTEX-071).
   override get plugins(): string {
     const descriptor = SemShell.#parentPluginsDescriptor();
-    return String(descriptor?.get?.call(this) ?? '');
+    // Pre-finalize there is no parent accessor yet; mirror what the setter
+    // stored so the pair stays in sync until Lit installs the real one
+    // (Robot Reviews #115).
+    if (!descriptor?.get) return SemShell.#rawPluginsStore.get(this) ?? '';
+    return String(descriptor.get.call(this));
   }
   override set plugins(value: string) {
     SemShell.#rawPluginsStore.set(this, value ?? '');

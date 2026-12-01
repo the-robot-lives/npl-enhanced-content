@@ -392,7 +392,10 @@ function executeSelect(
   let matching = table.rows.filter((row) => rowMatches(stmt.where, row, variables));
   const aggregates = stmt.items.filter((item) => item.kind === 'countStar' || (item.kind === 'func' && AGGREGATES.has(item.name)));
   if (aggregates.length > 0) {
-    if (aggregates.length !== stmt.items.length) {
+    // ONLY_FULL_GROUP_BY analogue (Robot Reviews #115): only a bare COLUMN
+    // alongside an aggregate is an error — constants, sysvars and scalar
+    // funcs ride along like MySQL allows (SELECT COUNT(*), 1).
+    if (stmt.items.some((item) => item.kind === 'column')) {
       return errorResult(
         'ERROR 1140 (42000): In aggregated query without GROUP BY, every selected column must be an aggregate',
         sqlHint(),
@@ -401,7 +404,7 @@ function executeSelect(
     const columns = stmt.items.map((item) => itemName(item));
     const row: SimRow = {};
     stmt.items.forEach((item, i) => {
-      row[columns[i]!] = evalAggregate(item, matching);
+      row[columns[i]!] = aggregates.includes(item) ? evalAggregate(item, matching) : evalExpr(item, { row: null, variables });
     });
     return rowsResult(columns, [row]);
   }
@@ -451,6 +454,8 @@ function evalAggregate(item: Expr, rows: SimRow[]): SimValue {
     case 'COUNT':
       return values.length;
     case 'SUM': {
+      // MySQL: SUM with no non-null input is NULL, not 0 (Robot Reviews #115).
+      if (values.length === 0) return null;
       const nums = values.map((value) => (typeof value === 'number' ? value : Number(value)));
       return nums.every((n) => Number.isFinite(n)) ? nums.reduce((a, b) => a + b, 0) : null;
     }

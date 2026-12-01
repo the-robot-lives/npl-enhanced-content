@@ -20,8 +20,8 @@
   aggregates as written and honor aliases); checkpoint WHERE strings
   that fail to parse now fail CLOSED with a console.warn instead of
   match-all; `sem-shell:command` detail redacts inline passwords
-  (`-p<pw>`, `-p <pw>`, `--password=`, `PGPASSWORD=`, `MYSQL_PWD=` ->
-  `***`; port `-P` untouched) while the runner hook keeps the raw line;
+  (`-p<pw>`, `-p <pw>`, `--password=`, `--password <pw>`, `PGPASSWORD=`,
+  `MYSQL_PWD=` -> `***`; quoted values redact whole; port `-P` untouched) while the runner hook keeps the raw line;
   backend `users` table state persists per session (fresh copy per
   resolve made UPDATEs evaporate) with `resetBackends()` for labs/
   tests; `lab` spec lookup defends against prototype poisoning
@@ -32,7 +32,16 @@
   unknown-lab stderr instead of silence, `@@port` per plane (6032/6033/
   5432), SHOW DATABASES per database, atomic UPDATE SET evaluation,
   bare `\dt`, mysql headers as written, curl host-only error.
-## 2026-11-24
+- **fix(sqlsim): second Robot Reviews pass on #115 (SEMTEX-071
+  follow-up).** Descriptor lookup no longer caches a pre-finalize miss
+  and the `plugins` getter mirrors the raw store until Lit installs the
+  real accessor; swallowed exec rejections leave a debug-level trace;
+  curl skips option VALUES when picking the URL (`curl -u user:secret
+  http://x` no longer names `user:secret` as the host); aggregates mix
+  with constants/sysvars (`SELECT COUNT(*), 1`) — only a bare column
+  alongside an aggregate is ERROR 1140; SUM over an empty/all-NULL set
+  returns NULL like MySQL; docs/CHANGELOG redaction lists gain the
+  space-separated `--password <pw>` form.## 2026-11-24
 
 - **feat(semext): `semext-draftamo-diagram` native JSON export/rehydration (THEROB-170, epic THEROB-130).** The element syncs a hidden `<semext-draftamo-data>` payload child — the native, versioned graph JSON (`v: 1`, `kind`, optional `label`, `nodes`, `edges`) — as the LAST child of the host and outside the `data-sem-chrome` container, so an exported document keeps it through `serialize()` + `sanitizeHtml()` (element carrier, not script). Authored diagrams re-emit after every re-render (compare-before-write, no churn); with no authored children `parseDiagram` hydrates from the payload — authored children win over a stale one and re-sync it; an invalid payload warns once and renders nothing. New `graphToJson`/`graphFromJson` strict v1 codec (`draftamo-diagram-model.ts`): null on any invalid input, never throws. Extraction mints ONE `semext-draftamo-diagram` record whose `graph` field carries the same v1 JSON; the node/edge/data children mint nothing, so records are identical with JS on or off; JS-off the payload is `display:none` (vocabulary CSS). Spec `spec/schema/semext/draftamo-diagram.md` "Data payload (export & rehydration)". Tests: 8 new scenarios, 21/21 green (#113).
 - **feat(semext): `semext-draftamo-diagram` camera toolbar + input feed (THEROB-169, epic THEROB-130 S4).** The 3D view gains camera controls, every one feature-detected against the mounted bundle (`viewer-src` is version-pinned — a bundle predating a member hides that control instead of rendering a dead button): new `draftamo-diagram-camera-ui.ts` toolbar factory (reset pairs `resetCameraPose` with `frameTo(null)`; fit frames the whole model; fly/orbit toggle drives `setCameraMode` with `aria-pressed`; preset select gated on `setCameraPose`, which v0.2.0 does not export — hidden until a bundle ships it; `?` help hint, Escape closes scoped to the bar; `role=toolbar` + aria-labels). The bundle attaches zero DOM listeners, so the element feeds it: chrome keydown/keyup add/remove pressed `KeyboardEvent.code`s on `viewer.keys` (typing targets never feed; teardown detaches and clears), viewer-host wheel deltas go to `wheelFly` (passive). Viewer host is keyboard-reachable and named (`role=img` + the shared accessible name, `tabIndex=0`). `prefers-reduced-motion` forces `animate: false`; camera failures warn, never throw out of a click handler. Adapter `ViewerInstance` gains the all-optional camera block mirroring the real bundle API. Tests: 8 new S4 scenarios, 18/18 green (#112).
