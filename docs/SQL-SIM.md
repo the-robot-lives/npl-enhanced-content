@@ -49,6 +49,22 @@ any other port is a direct backend (`SELECT 1`, reads from a two-row
 `users` table). `-N`/`-B` switch to batch output — `-N -e 'SELECT 1'`
 prints exactly `1`.
 
+### Query-rule routing on 6033 (SEMTEX-075)
+
+Every statement on the user plane is matched against the RUNTIME
+`mysql_query_rules` chain — active=1 rules in rule_id order,
+`match_digest` (against the statement's ProxySQL-style digest, literals
+collapsed to `?`) and `match_pattern` (against the raw text) regexes,
+`apply=1` stops the chain, `apply=0` lets a later match override. No
+match falls back to the user's `default_hostgroup`. Routing is
+observable: `stats_mysql_query_rules.hits` per rule, a `Queries` column
+on `stats_mysql_connection_pool` per hostgroup, and the resolved
+hostgroup lands in `stats_mysql_query_digest`. Rules that exist only in
+the memory layer never route until `LOAD MYSQL QUERY RULES TO RUNTIME` —
+the three-layer lesson made observable. `mysql_query_rules` now models
+`rule_id, active, match_digest, match_pattern, destination_hostgroup,
+apply`.
+
 ## The lab runner
 
 The `lab` attribute names a bundled lab (`lab="add-backend"`) or carries
@@ -121,6 +137,8 @@ el.addEventListener('sem-shell:lab-complete', (event) => {
   (ERROR 1064/1146/1054) with a support hint.
 - `engine/format.ts` — the clients' output formats (mysql interactive
   table, batch, psql table).
+- `engine/routing.ts` — the pure rule-chain matcher (`matchRules`,
+  `digestSql`); `ProxySqlSim.routeQuery` owns the counters.
 - `engine/proxysql.ts` — `ProxySqlSim` + the shared statement executor.
 - `engine/backends.ts` — the flat MySQL/PostgreSQL read environments.
 - `engine/clients.ts` — `runMysql`/`runPsql` flag parsing + port routing.

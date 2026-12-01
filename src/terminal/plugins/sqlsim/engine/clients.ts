@@ -9,8 +9,10 @@
  * Invariants: port 6032 is the admin plane (admin creds only); port 6033
  * is the user plane — admin creds are rejected with the EXACT evidence
  * string; port 3306 is the direct backend. `-N`/`-B` switch mysql to
- * batch output (tab-separated; `-N` drops headers).
- * Refreshed: SEMTEX-071.
+ * batch output (tab-separated; `-N` drops headers). 6033 statements are
+ * routed through the runtime rule chain via ProxySqlSim.routeQuery
+ * (SEMTEX-075) before hitting the backend.
+ * Refreshed: SEMTEX-075.
  */
 
 import { formatMysqlBatch, formatMysqlTable, formatPsqlTable } from './format.js';
@@ -116,6 +118,7 @@ export function runMysql(args: string[], sim: ProxySqlSim): ClientOutput {
     if (user === sim.adminUser || user !== sim.userUser || password !== sim.userPassword) {
       return denied('ProxySQL Error: ');
     }
+    sim.routeQuery(sql, user); // SEMTEX-075: run the runtime rule chain + counters
     return planeResult(runBackendSql(sql, port), out, batch, noHeaders) as ClientOutput;
   }
   // Direct backend (3306 or any other port): no proxy in the path.

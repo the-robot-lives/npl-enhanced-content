@@ -10,7 +10,9 @@
  * runtime from one seed); LOAD/SAVE move whole tables between layers by deep
  * copy; only SAVE ... TO DISK survives `restart()`; stats tables are
  * regenerated on demand from live counters, never authoritative state.
- * Refreshed: SEMTEX-071.
+ * 6033 routing lives in ProxySqlSim.routeQuery + engine/routing.ts
+ * (SEMTEX-075).
+ * Refreshed: SEMTEX-075.
  */
 
 import {
@@ -34,6 +36,7 @@ import {
   type SqlResult,
   type SqlStatement,
 } from './sql.js';
+import { digestSql, matchRules } from './routing.js';
 
 export interface SqlSimOptions {
   adminUser?: string;
@@ -61,7 +64,7 @@ const CONFIG_TABLES = ['mysql_servers', 'mysql_users', 'mysql_query_rules', 'glo
 
 const SERVER_COLUMNS = ['server_id', 'hostgroup_id', 'hostname', 'port', 'status', 'weight', 'comment'];
 const USER_COLUMNS = ['username', 'backend', 'frontend', 'default_hostgroup', 'transaction_persistent'];
-const RULE_COLUMNS = ['rule_id', 'match_pattern', 'destination_hostgroup', 'apply'];
+const RULE_COLUMNS = ['rule_id', 'active', 'match_digest', 'match_pattern', 'destination_hostgroup', 'apply'];
 
 const SEED_SERVERS: SimRow[] = [
   { server_id: 1, hostgroup_id: 0, hostname: 'db1.noizu.com', port: 3306, status: 'ONLINE', weight: 1, comment: '' },
@@ -74,8 +77,8 @@ const SEED_USERS: SimRow[] = [
 ];
 
 const SEED_RULES: SimRow[] = [
-  { rule_id: 1, match_pattern: '^SELECT.*FOR\\s+UPDATE', destination_hostgroup: 1, apply: 1 },
-  { rule_id: 2, match_pattern: '^SELECT', destination_hostgroup: 0, apply: 1 },
+  { rule_id: 1, active: 1, match_digest: null, match_pattern: '^SELECT.*FOR\\s+UPDATE', destination_hostgroup: 1, apply: 1 },
+  { rule_id: 2, active: 1, match_digest: null, match_pattern: '^SELECT', destination_hostgroup: 0, apply: 1 },
 ];
 
 /** ~30 real ProxySQL variable names with plausible defaults. */
@@ -129,6 +132,10 @@ interface StatsCounters {
   connectionsTotal: number;
   questions: number;
   digests: Array<{ hostgroup: number; digest_text: string; count_star: number; sum_time: number }>;
+  /** rule_id -> hit count, for stats_mysql_query_rules. */
+  ruleHits: Map<number, number>;
+  /** hostgroup -> query count, surfaced as stats_mysql_connection_pool.Queries. */
+  poolQueries: Record<number, number>;
 }
 
 export class ProxySqlSim implements TableResolver {
@@ -141,7 +148,7 @@ export class ProxySqlSim implements TableResolver {
   readonly userPassword: string;
   /** True after the first restart() — the save_disk_persist probe reads it. */
   restarted = false;
-  #stats: StatsCounters = { connectionsTotal: 41, questions: 1337, digests: [] };
+  #stats: StatsCounters = { connectionsTotal: 41, questions: 1337, digests: [], ruleHits: new Map(), poolQueries: {} };
 
   constructor(options: SqlSimOptions = {}) {
     this.version = options.version ?? '2.7.4-29-gbc3e363';
@@ -188,6 +195,8 @@ export class ProxySqlSim implements TableResolver {
         { hostgroup: 0, digest_text: 'SELECT * FROM users WHERE id = ?', count_star: 5, sum_time: 870 },
         { hostgroup: 1, digest_text: 'INSERT INTO t VALUES (?)', count_star: 3, sum_time: 512 },
       ],
+      ruleHits: new Map(),
+      poolQueries: {},
     };
   }
 
@@ -195,16 +204,22 @@ export class ProxySqlSim implements TableResolver {
   #refreshStats(): void {
     const connPool: SimTable = {
       name: 'stats_mysql_connection_pool',
-      columns: ['hostgroup', 'srv_host', 'srv_port', 'status', 'ConnUsed', 'ConnFree'],
+      columns: ['hostgroup', 'srv_host', 'srv_port', 'status', 'ConnUsed', 'ConnFree', 'Queries'],
       rows: [
-        { hostgroup: 0, srv_host: 'db1.noizu.com', srv_port: 3306, status: 'ONLINE', ConnUsed: 2, ConnFree: 8 },
-        { hostgroup: 0, srv_host: 'db2.noizu.com', srv_port: 3306, status: 'OFFLINE', ConnUsed: 0, ConnFree: 0 },
+        { hostgroup: 0, srv_host: 'db1.noizu.com', srv_port: 3306, status: 'ONLINE', ConnUsed: 2, ConnFree: 8, Queries: this.#stats.poolQueries[0] ?? 0 },
+        { hostgroup: 0, srv_host: 'db2.noizu.com', srv_port: 3306, status: 'OFFLINE', ConnUsed: 0, ConnFree: 0, Queries: 0 },
+        { hostgroup: 1, srv_host: 'read1.noizu.com', srv_port: 3306, status: 'ONLINE', ConnUsed: 0, ConnFree: 4, Queries: this.#stats.poolQueries[1] ?? 0 },
       ],
     };
     const digest: SimTable = {
       name: 'stats_mysql_query_digest',
       columns: ['hostgroup', 'digest_text', 'count_star', 'sum_time'],
       rows: this.#stats.digests.map((d) => ({ ...d })),
+    };
+    const ruleStats: SimTable = {
+      name: 'stats_mysql_query_rules',
+      columns: ['rule_id', 'hits'],
+      rows: [...this.#stats.ruleHits.entries()].map(([rule_id, hits]) => ({ rule_id, hits })),
     };
     const global: SimTable = {
       name: 'stats_mysql_global',
@@ -216,7 +231,7 @@ export class ProxySqlSim implements TableResolver {
         { Variable_name: 'ConnFree', Value: 8 },
       ],
     };
-    for (const table of [connPool, digest, global]) this.db.putTable('memory', cloneTable(table));
+    for (const table of [connPool, digest, ruleStats, global]) this.db.putTable('memory', cloneTable(table));
   }
 
   /* ---------- TableResolver ---------- */
@@ -272,6 +287,33 @@ export class ProxySqlSim implements TableResolver {
     }
     this.#resetStats();
     this.restarted = true;
+  }
+
+  /**
+   * Route one 6033 user-plane statement: match it against the RUNTIME
+   * mysql_query_rules chain (active=1, rule_id order; match_digest /
+   * match_pattern regexes; apply stops the chain) and fall back to the
+   * user's runtime default_hostgroup. Updates stats_mysql_query_rules.hits,
+   * the per-hostgroup stats_mysql_connection_pool.Queries counters and the
+   * stats_mysql_query_digest hostgroup attribution, so a LabRunner
+   * checkpoint can prove routing happened. Memory-only rules never route —
+   * the three-layer lesson made observable.
+   */
+  routeQuery(sql: string, user: string): { hostgroup: number; ruleId: number | null } {
+    const rules = this.db.getTable('runtime', 'mysql_query_rules');
+    const users = this.db.getTable('runtime', 'mysql_users');
+    const userRow = users?.rows.find((r) => r.username === user);
+    const defaultHg = typeof userRow?.default_hostgroup === 'number' ? userRow.default_hostgroup : 0;
+    const decision = matchRules(sql, rules?.rows ?? [], defaultHg);
+    if (decision.ruleId !== null) {
+      this.#stats.ruleHits.set(decision.ruleId, (this.#stats.ruleHits.get(decision.ruleId) ?? 0) + 1);
+    }
+    this.#stats.poolQueries[decision.hostgroup] = (this.#stats.poolQueries[decision.hostgroup] ?? 0) + 1;
+    const text = digestSql(sql);
+    const existing = this.#stats.digests.find((d) => d.hostgroup === decision.hostgroup && d.digest_text === text);
+    if (existing) existing.count_star += 1;
+    else this.#stats.digests.push({ hostgroup: decision.hostgroup, digest_text: text, count_star: 1, sum_time: 0 });
+    return decision;
   }
 
   /** Run one statement against the simulated admin plane. */
