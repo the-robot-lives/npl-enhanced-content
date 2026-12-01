@@ -44,7 +44,7 @@ jobs:
           path: coverage/
           retention-days: 14
       - name: Cypress e2e (full)
-        uses: cypress-io/github-action@v6
+        uses: cypress-io/github-action@v7  # v7.4.6+: v6 wait-on crashes on runner Node 24.20+ (#1873, same as ci.yml)
         with:
           install: false
           start: npm run serve
