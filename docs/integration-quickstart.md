@@ -43,6 +43,55 @@ available from it, and there is deliberately no `.` root export.
   [`CONTRIBUTING.md`](../CONTRIBUTING.md)). Pin `/<version>/` in
   production; treat `/latest/` as a convenience for experiments only.
 
+### Next.js app-router embed (client component)
+
+The bundles are classic scripts that install a global, so a React host
+loads them in a client component with a dynamic script injection — never a
+next/script with `strategy="beforeInteractive"` on the server, which
+breaks on `app/` servers without `window`. Pin the immutable versioned
+prefix in production and take the script's hash from the release's
+`sri-manifest.json` (published at `https://cdn.semtext.dev/<version>/sri-manifest.json`)
+so the browser refuses tampered bytes:
+
+```tsx
+'use client';
+import { useEffect } from 'react';
+
+const VERSION = '0.9.6'; // pin; never load from /latest/ in production
+// Read the real value from https://cdn.semtext.dev/${VERSION}/sri-manifest.json
+const SRI = 'sha384-REPLACE_WITH_sri-manifest_entry';
+
+export function SemTextEmbed({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    const src = `https://cdn.semtext.dev/${VERSION}/semtext.js`;
+    if (document.querySelector(`script[src="${src}"]`)) return;
+    const el = document.createElement('script');
+    el.src = src;
+    el.defer = true;
+    el.integrity = SRI;
+    el.crossOrigin = 'anonymous';
+    document.head.appendChild(el);
+  }, []);
+  return <div className="semtext-host">{children}</div>;
+}
+```
+
+The `crossOrigin` attribute is REQUIRED for SRI on cross-origin scripts —
+an `integrity` attribute without it is silently ignored.
+
+CSP: allow the CDN host for scripts and the theme stylesheets, e.g.:
+
+```
+script-src 'self' https://cdn.semtext.dev;
+style-src 'self' https://cdn.semtext.dev 'unsafe-inline';
+```
+
+(`style-src` needs `'unsafe-inline'` — SemText injects descriptor CSS into
+the document at registration.) The shell companion (`semtext-js-shell.js`,
+with `nano-app.js` beside it) and the sqlsim lab chunk (`semtext-sqlsim.js`)
+publish under the same prefixes; their hashes are in the same
+`sri-manifest.json`.
+
 ## The artifacts
 
 The one runtime bundle, plus stylesheets. Sizes are measured from the current

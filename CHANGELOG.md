@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-01
+- **CDN payload: shell + sqlsim + SRI manifest (SEMTEX-074).** The gated `publish-cdn` job now ships `semtext-js-shell.js` (+ its manifest and the lazy `nano-app.js` chunk the shell's import graph needs) and `semtext-sqlsim.js` under the immutable `/<version>/` prefix, and emits a per-file `sri-manifest.json` (sha384) so hosts can pin `integrity` attributes; `docs/integration-quickstart.md` gains a Next.js client-component embed recipe (dynamic script injection, required `crossOrigin` for SRI, CSP lines).
 - **CI green on develop: SEMTEX-073 (#117).** cypress-io/github-action v6→v7 (v6 wait-on/got@11 crashed on runner Node 24.20+ with ERR_SOCKET_CLOSED_BEFORE_CONNECTION, cypress-io/github-action#1873 — it had masked all real e2e failures since ~11-17); extraction collisions fixed (`agent-kit-ref`/`agent-kit-ticket-ref` and `semext-*` no longer mint plain records); stale semext zero-record assertion narrowed to the deliberate `semext-draftamo-diagram`; built-page nano fix — the build now mirrors the `nano-app.js` chunk to `dist/terminal/apps/nano/` + `dist/demo/terminal/apps/nano/`, the paths rollup's specifier rewrite actually resolves (first `nano` on any built page 404'd and exited 1 since the 11-11 ES-chunk split); shell-spec fixes (real `demo/index.html`, special-char typing, cold-load timeouts). Budget raises with written justification: semtext.js 175→196 KB (sem-tui #90), semtext-agent 24→32 KB (#113); sqlsim lazy chunk 43.1 KB.
 
 - **sqlsim: the SQL simulator plugins for <sem-shell> (#114).** Four

@@ -194,6 +194,11 @@ jobs:
           rm -rf cdn-payload
           mkdir -p cdn-payload/themes
           cp dist/semtext.js dist/semtext-lazy.js dist/semtext-manifest.json cdn-payload/
+          # The JS-shell family (sem-shell/sem-terminal + its lazy nano editor
+          # chunk — the shell's import graph is broken without nano-app.js
+          # alongside it, see SEMTEX-073) and the sqlsim session chunk.
+          cp dist/semtext-js-shell.js dist/semtext-js-shell-manifest.json \
+             dist/nano-app.js dist/semtext-sqlsim.js cdn-payload/
           # Lazy families beyond the core: npl + the Phase-7 semext/agent-kit
           # surface — bundle, lazy loader, manifest and chunk dir travel
           # together, or a versioned URL serves a broken import graph.
@@ -204,6 +209,30 @@ jobs:
           if [ -d dist/chunks ]; then cp -R dist/chunks cdn-payload/; fi
           cp themes/*.css cdn-payload/themes/
           find cdn-payload -type f | sort
+      # Per-file SRI hashes for the payload. Consumers embedding via
+      # <script integrity=...> (e.g. the Next.js snippet in
+      # docs/integration-quickstart.md) read this manifest instead of
+      # recomputing hashes over a fetched copy. sha384 — SRI's default
+      # strength is sha256; 384 gives margin without any known breaks.
+      - name: Write SRI manifest
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const { createHash } = require('node:crypto');
+          const { readFileSync, writeFileSync, readdirSync, statSync } = require('node:fs');
+          const { join, relative } = require('node:path');
+          const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+            const p = join(dir, e.name);
+            return e.isDirectory() ? walk(p) : [p];
+          });
+          const out = {};
+          for (const file of walk('cdn-payload').sort()) {
+            if (relative('cdn-payload', file) === 'sri-manifest.json') continue;
+            out[relative('cdn-payload', file)] =
+              'sha384-' + createHash('sha384').update(readFileSync(file)).digest('base64');
+          }
+          writeFileSync('cdn-payload/sri-manifest.json', JSON.stringify(out, null, 2) + '\n');
+          NODE
       - name: Install mc
         run: |
           set -euo pipefail
