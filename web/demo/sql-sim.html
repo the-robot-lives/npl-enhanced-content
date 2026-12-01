@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" data-sem-theme="minimal-tech-light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SemText · sqlsim — the ProxySQL lab terminal</title>
+<!-- sem:inline vocabulary -->
+<style>
+  body { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1rem; }
+  h1 { font-size: 1.6rem; font-weight: 700; margin: 0 0 .5rem; }
+  p  { margin: .6rem 0; }
+</style>
+<!-- sem:inline shell -->
+</head>
+<body>
+<h1>sqlsim — the ProxySQL lab terminal</h1>
+<p>The same <code>&lt;sem-shell&gt;</code> with the <code>sqlsim</code>
+plugins mounted: <code>proxysql-admin</code> (the admin interface on port
+6032), <code>mysql</code> (port routing: 6032 admin, 6033 user, 3306
+direct), <code>psql</code> (a PostgreSQL 16 environment) and the
+service-control stubs <code>proxysql</code>, <code>systemctl</code>,
+<code>curl</code>. Everything is an in-memory simulation of the
+three-layer ProxySQL model — <code>main</code> (memory), the
+<code>runtime_*</code> mirrors, and <code>disk</code> — so
+<code>INSERT INTO mysql_servers …</code> is invisible to runtime reads
+until <code>LOAD MYSQL SERVERS TO RUNTIME</code>, and only
+<code>SAVE MYSQL SERVERS TO DISK</code> survives
+<code>systemctl restart proxysql</code>.</p>
+<p>This page also sets <code>lab="add-backend"</code>: add a new backend
+server and make it live. Each line you run is graded — passes are
+announced as
+<code>checkpoint passed: …</code> lines (the transcript is a
+<code>role=log</code> live region), and versioned
+<code>sem-shell:*</code> events (contractVersion 1, bubbling and
+composed) leave the element for course tooling. <code>hint</code> isn't
+a command — the lab page driving the shell requests hints programmatically.
+With JavaScript off, the static transcript below is the whole story.</p>
+
+<sem-shell aria-label="ProxySQL lab shell" plugins="sqlsim" lab="add-backend">
+  <div class="sem-shell-frame">
+    <div class="sem-shell-transcript" role="log">
+      <div class="sem-shell-line sem-shell-cmd"><span class="sem-shell-ps1">$ </span>proxysql-admin -e "SELECT @@version"</div>
+      <div class="sem-shell-line">+------------------+</div>
+      <div class="sem-shell-line">| @@version        |</div>
+      <div class="sem-shell-line">+------------------+</div>
+      <div class="sem-shell-line">| 2.7.4-29-gbc3e363 |</div>
+      <div class="sem-shell-line">+------------------+</div>
+      <div class="sem-shell-line">1 row in set (0.00 sec)</div>
+      <div class="sem-shell-line sem-shell-cmd"><span class="sem-shell-ps1">$ </span>proxysql-admin -e "SELECT hostname, status FROM mysql_servers"</div>
+      <div class="sem-shell-line">+---------------+--------+</div>
+      <div class="sem-shell-line">| hostname      | status |</div>
+      <div class="sem-shell-line">+---------------+--------+</div>
+      <div class="sem-shell-line">| db1.noizu.com | ONLINE |</div>
+      <div class="sem-shell-line">| db2.noizu.com | OFFLINE |</div>
+      <div class="sem-shell-line">+---------------+--------+</div>
+      <div class="sem-shell-line">2 rows in set (0.00 sec)</div>
+      <div class="sem-shell-line sem-shell-comment">checkpoint passed: db3.noizu.com inserted into mysql_servers (main)</div>
+      <div class="sem-shell-line sem-shell-cmd"><span class="sem-shell-ps1">$ </span>proxysql-admin -e "LOAD MYSQL SERVERS TO RUNTIME"</div>
+      <div class="sem-shell-line">Query OK, 0 rows affected (0.00 sec)</div>
+      <div class="sem-shell-line sem-shell-comment">checkpoint passed: db3.noizu.com visible in runtime_mysql_servers (LOAD MYSQL SERVERS TO RUNTIME)</div>
+      <div class="sem-shell-line sem-shell-cmd"><span class="sem-shell-ps1">$ </span>proxysql-admin -e "SAVE MYSQL SERVERS TO DISK"</div>
+      <div class="sem-shell-line">Query OK, 0 rows affected (0.00 sec)</div>
+      <div class="sem-shell-line sem-shell-comment">checkpoint passed: db3.noizu.com persisted to disk (SAVE MYSQL SERVERS TO DISK)</div>
+      <div class="sem-shell-line sem-shell-comment">lab complete: add-backend — score 1 (3 attempts, 0 hints used)</div>
+    </div>
+  </div>
+</sem-shell>
+</body>
+</html>

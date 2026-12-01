@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-01
+
+- **sqlsim: the SQL simulator plugins for <sem-shell> (#TBD).** Four
+  plugin bundles (`proxysql-admin`, `mysql`, `psql`, `sqlsim-bash`) over
+  an in-memory ProxySQL simulator (src/terminal/plugins/sqlsim/): the
+  three-layer memory/runtime/disk model with LOAD/SAVE semantics, port
+  routing (6032 admin / 6033 user / 3306 direct) and the recorded
+  evidence strings (ERROR 1045 denial, batch `-N -e`, `dbfile_bytes`);
+  a versioned lab-event contract (`sem-shell:command|checkpoint|
+  lab-complete|hint`, contractVersion 1, bubbles+composed for the
+  THERRO-138 grader); the `lab` attribute (bundled `add-backend` lab or
+  inline JSON) with transcript announcements through the role=log live
+  region; demo page web/demo/sql-sim.html; docs/SQL-SIM.md.
+
 ## 2026-10-18
 
 - **sem-bind port: the live-data runtime + hydrated progress/procedure

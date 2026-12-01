@@ -1,0 +1,500 @@
+/**
+ * sqlsim — the ProxySQL simulator (SEMTEX-071).
+ *
+ * Owns: the simulated ProxySQL admin plane (`ProxySqlSim`) and the shared
+ * statement executor (`executeSql`) used by the clients too.
+ * Works with: engine/tables.ts (LayeredDb), engine/sql.ts (parser, errors),
+ * engine/format.ts (printing lives in clients.ts), engine/clients.ts and
+ * plugin.ts (consumers).
+ * Invariants: memory/runtime/disk start consistent (boot = disk -> memory ->
+ * runtime from one seed); LOAD/SAVE move whole tables between layers by deep
+ * copy; only SAVE ... TO DISK survives `restart()`; stats tables are
+ * regenerated on demand from live counters, never authoritative state.
+ * Refreshed: SEMTEX-071.
+ */
+
+import {
+  LayeredDb,
+  cloneTable,
+  type SimRow,
+  type SimTable,
+  type SimValue,
+  type TableRef,
+  type TableResolver,
+} from './tables.js';
+import {
+  evalExpr,
+  parseStatement,
+  rowMatches,
+  sqlError,
+  errorResult,
+  okResult,
+  rowsResult,
+  type Expr,
+  type SqlResult,
+  type SqlStatement,
+} from './sql.js';
+
+export interface SqlSimOptions {
+  adminUser?: string;
+  adminPassword?: string;
+  userUser?: string;
+  userPassword?: string;
+  /** The ProxySQL build `SELECT @@version` reports (evidence: 2.7.4-29-gbc3e363). */
+  version?: string;
+  /** What the evidence calls dbfile_bytes — reported as-is. */
+  dbfileBytes?: number;
+}
+
+/** The LOAD/SAVE group words, in parser order. */
+export type AdminGroup = 'SERVERS' | 'USERS' | 'QUERY RULES' | 'VARIABLES';
+
+/** kind -> the `main` table it moves. */
+const GROUP_TABLE: Record<AdminGroup, string> = {
+  SERVERS: 'mysql_servers',
+  USERS: 'mysql_users',
+  'QUERY RULES': 'mysql_query_rules',
+  VARIABLES: 'global_variables',
+};
+
+const CONFIG_TABLES = ['mysql_servers', 'mysql_users', 'mysql_query_rules', 'global_variables'] as const;
+
+const SERVER_COLUMNS = ['server_id', 'hostgroup_id', 'hostname', 'port', 'status', 'weight', 'comment'];
+const USER_COLUMNS = ['username', 'backend', 'frontend', 'default_hostgroup', 'transaction_persistent'];
+const RULE_COLUMNS = ['rule_id', 'match_pattern', 'destination_hostgroup', 'apply'];
+
+const SEED_SERVERS: SimRow[] = [
+  { server_id: 1, hostgroup_id: 0, hostname: 'db1.noizu.com', port: 3306, status: 'ONLINE', weight: 1, comment: '' },
+  { server_id: 2, hostgroup_id: 0, hostname: 'db2.noizu.com', port: 3306, status: 'OFFLINE', weight: 1, comment: 'decommissioned' },
+];
+
+const SEED_USERS: SimRow[] = [
+  { username: 'admin', backend: 1, frontend: 1, default_hostgroup: 0, transaction_persistent: 0 },
+  { username: 'user0', backend: 1, frontend: 1, default_hostgroup: 0, transaction_persistent: 1 },
+];
+
+const SEED_RULES: SimRow[] = [
+  { rule_id: 1, match_pattern: '^SELECT.*FOR\\s+UPDATE', destination_hostgroup: 1, apply: 1 },
+  { rule_id: 2, match_pattern: '^SELECT', destination_hostgroup: 0, apply: 1 },
+];
+
+/** ~30 real ProxySQL variable names with plausible defaults. */
+const SEED_VARIABLES: Array<[string, string]> = [
+  ['admin-version', ''], // filled from options.version at seed time
+  ['admin-admin_credentials', 'admin:adminpw'],
+  ['admin-admin_interface', '127.0.0.1:6032'],
+  ['admin-checksum_utf8', 'false'],
+  ['admin-default_schema', 'information_schema'],
+  ['admin-hash_passwords', 'true'],
+  ['admin-interface', '0.0.0.0:6032'],
+  ['admin-read_only', 'false'],
+  ['admin-restapi_enabled', 'false'],
+  ['admin-stats_connections', 'true'],
+  ['admin-stats_memory_metrics', 'true'],
+  ['admin-stats_mysql_connections', 'true'],
+  ['admin-stats_mysql_global', 'true'],
+  ['admin-stats_mysql_query_digest', 'true'],
+  ['admin-stats_system_cpu', 'true'],
+  ['admin-telnet_admin_ifaces', '(null)'],
+  ['admin-telnet_stats_ifaces', '(null)'],
+  ['admin-vacuum_stats', 'true'],
+  ['admin-web_enabled', 'false'],
+  ['mysql-autocommit_false_not_reusable', 'false'],
+  ['mysql-autocommit_true_is_reusable', 'false'],
+  ['mysql-commands_stats', 'true'],
+  ['mysql-connect_retries_delayed', '0'],
+  ['mysql-connect_timeout_server', '1000'],
+  ['mysql-connect_timeout_server_max', '10000'],
+  ['mysql-default_query_delay', '0'],
+  ['mysql-default_query_timeout', '10000'],
+  ['mysql-default_sql_delay_mode', '0'],
+  ['mysql-free_connections_pct', '10'],
+  ['mysql-max_allowed_pkt', '67108864'],
+  ['mysql-max_connections', '2048'],
+  ['mysql-monitor_connect_interval', '60000'],
+  ['mysql-monitor_ping_interval', '10000'],
+  ['mysql-monitor_read_only_interval', '1500'],
+  ['mysql-poll_timeout', '2000'],
+  ['mysql-queue_length', '700'],
+  ['mysql-query_processor_iterations', '0'],
+  ['mysql-shun_on_failures', '5'],
+  ['mysql-shun_recovery_time_sec', '10'],
+  ['mysql-threads', '4'],
+  ['mysql-threshold_query_length', '524288'],
+  ['mysql-wait_timeout', '28800000'],
+];
+
+/** Live counters behind the stats tables — reset on restart. */
+interface StatsCounters {
+  connectionsTotal: number;
+  questions: number;
+  digests: Array<{ hostgroup: number; digest_text: string; count_star: number; sum_time: number }>;
+}
+
+export class ProxySqlSim implements TableResolver {
+  readonly db = new LayeredDb();
+  readonly version: string;
+  readonly dbfileBytes: number;
+  readonly adminUser: string;
+  readonly adminPassword: string;
+  readonly userUser: string;
+  readonly userPassword: string;
+  /** True after the first restart() — the save_disk_persist probe reads it. */
+  restarted = false;
+  #stats: StatsCounters = { connectionsTotal: 41, questions: 1337, digests: [] };
+
+  constructor(options: SqlSimOptions = {}) {
+    this.version = options.version ?? '2.7.4-29-gbc3e363';
+    this.dbfileBytes = options.dbfileBytes ?? 229376;
+    this.adminUser = options.adminUser ?? 'admin';
+    this.adminPassword = options.adminPassword ?? 'admin';
+    this.userUser = options.userUser ?? 'user0';
+    this.userPassword = options.userPassword ?? 'userpw';
+    this.#seed();
+  }
+
+  /* ---------- seeding ---------- */
+
+  /** Boot: build memory + runtime + disk from one consistent seed. */
+  #seed(): void {
+    const servers: SimTable = { name: 'mysql_servers', columns: [...SERVER_COLUMNS], rows: SEED_SERVERS.map((r) => ({ ...r })) };
+    const users: SimTable = { name: 'mysql_users', columns: [...USER_COLUMNS], rows: SEED_USERS.map((r) => ({ ...r })) };
+    const rules: SimTable = { name: 'mysql_query_rules', columns: [...RULE_COLUMNS], rows: SEED_RULES.map((r) => ({ ...r })) };
+    const variables: SimTable = {
+      name: 'global_variables',
+      columns: ['variable_name', 'variable_value'],
+      rows: SEED_VARIABLES.map(([name, value]) => ({
+        variable_name: name,
+        variable_value: name === 'admin-version' ? this.version : value,
+      })),
+    };
+    const config = [servers, users, rules, variables];
+    for (const table of config) {
+      this.db.putTable('memory', cloneTable(table));
+      this.db.putTable('runtime', cloneTable(table));
+      this.db.putTable('disk', cloneTable(table));
+    }
+    this.#resetStats();
+  }
+
+  /* ---------- stats (memory layer, regenerated on demand) ---------- */
+
+  #resetStats(): void {
+    this.#stats = {
+      connectionsTotal: 41,
+      questions: 1337,
+      digests: [
+        { hostgroup: 0, digest_text: 'SELECT ?', count_star: 12, sum_time: 1432 },
+        { hostgroup: 0, digest_text: 'SELECT * FROM users WHERE id = ?', count_star: 5, sum_time: 870 },
+        { hostgroup: 1, digest_text: 'INSERT INTO t VALUES (?)', count_star: 3, sum_time: 512 },
+      ],
+    };
+  }
+
+  /** Rebuild the stats tables from the live counters before any read. */
+  #refreshStats(): void {
+    const connPool: SimTable = {
+      name: 'stats_mysql_connection_pool',
+      columns: ['hostgroup', 'srv_host', 'srv_port', 'status', 'ConnUsed', 'ConnFree'],
+      rows: [
+        { hostgroup: 0, srv_host: 'db1.noizu.com', srv_port: 3306, status: 'ONLINE', ConnUsed: 2, ConnFree: 8 },
+        { hostgroup: 0, srv_host: 'db2.noizu.com', srv_port: 3306, status: 'OFFLINE', ConnUsed: 0, ConnFree: 0 },
+      ],
+    };
+    const digest: SimTable = {
+      name: 'stats_mysql_query_digest',
+      columns: ['hostgroup', 'digest_text', 'count_star', 'sum_time'],
+      rows: this.#stats.digests.map((d) => ({ ...d })),
+    };
+    const global: SimTable = {
+      name: 'stats_mysql_global',
+      columns: ['Variable_name', 'Value'],
+      rows: [
+        { Variable_name: 'Questions', Value: this.#stats.questions },
+        { Variable_name: 'ConnTotal', Value: this.#stats.connectionsTotal },
+        { Variable_name: 'ConnUsed', Value: 2 },
+        { Variable_name: 'ConnFree', Value: 8 },
+      ],
+    };
+    for (const table of [connPool, digest, global]) this.db.putTable('memory', cloneTable(table));
+  }
+
+  /* ---------- TableResolver ---------- */
+
+  resolveTable(ref: TableRef): SimTable | null {
+    this.#refreshStats();
+    return this.db.resolveTable(ref);
+  }
+
+  /** `main` shows the memory tables AND the runtime mirrors (runtime_ spelling). */
+  listTables(schema?: string | null): string[] {
+    if (schema === 'memory' || schema === 'runtime' || schema === 'disk') return this.db.listTables(schema);
+    this.#refreshStats();
+    const memory = this.db.listTables('memory');
+    const runtime = this.db.listTables('runtime');
+    return [...new Set([...memory, ...runtime])].sort();
+  }
+
+  /* ---------- LOAD / SAVE / restart ---------- */
+
+  /** Copy one config group memory -> runtime (LOAD ... TO RUNTIME). */
+  loadToRuntime(kind: AdminGroup): string[] {
+    this.db.copyTable('memory', GROUP_TABLE[kind], 'runtime');
+    return ['Query OK, 0 rows affected (0.00 sec)'];
+  }
+
+  /** Copy one config group memory -> disk (SAVE ... TO DISK). */
+  saveToDisk(kind: AdminGroup): string[] {
+    this.db.copyTable('memory', GROUP_TABLE[kind], 'disk');
+    return ['Query OK, 0 rows affected (0.00 sec)'];
+  }
+
+  /** Copy one config group disk -> memory (LOAD ... FROM DISK). */
+  loadFromDisk(kind: AdminGroup): string[] {
+    this.db.copyTable('disk', GROUP_TABLE[kind], 'memory');
+    return ['Query OK, 0 rows affected (0.00 sec)'];
+  }
+
+  /**
+   * ProxySQL restart: memory + runtime rebuild from disk — only SAVE ...
+   * TO DISK survives — and stats counters reset (fresh process).
+   * dbfileBytes is the file's size on disk and does not change.
+   */
+  restart(): void {
+    const diskTables = CONFIG_TABLES.map((name) => this.db.getTable('disk', name)).filter((t): t is SimTable => t !== null);
+    for (const name of CONFIG_TABLES) {
+      this.db.layers.memory.delete(name);
+      this.db.layers.runtime.delete(name);
+    }
+    for (const table of diskTables) {
+      this.db.putTable('memory', cloneTable(table));
+      this.db.putTable('runtime', cloneTable(table));
+    }
+    this.#resetStats();
+    this.restarted = true;
+  }
+
+  /** Run one statement against the simulated admin plane. */
+  runSql(sql: string): SqlResult {
+    return executeSql(sql, this, {
+      version: this.version,
+      database: 'main',
+      user: this.adminUser,
+      loadToRuntime: (kind) => this.loadToRuntime(kind),
+      saveToDisk: (kind) => this.saveToDisk(kind),
+      loadFromDisk: (kind) => this.loadFromDisk(kind),
+    });
+  }
+}
+
+/* ================================================================== *
+ * the shared executor
+ * ================================================================== */
+
+/** Hooks the admin statements need; flat backends pass nulls and error instead. */
+export interface ExecutorHooks {
+  version: string;
+  database: string;
+  user: string;
+  loadToRuntime: ((kind: AdminGroup) => string[]) | null;
+  saveToDisk: ((kind: AdminGroup) => string[]) | null;
+  loadFromDisk: ((kind: AdminGroup) => string[]) | null;
+}
+
+/**
+ * Execute one statement against any TableResolver — the layered ProxySQL
+ * db, or a flat backend (SELECT 1 / version() / table reads). Admin
+ * statements only exist where hooks are wired; elsewhere they are a
+ * syntax error with the support hint.
+ */
+export function executeSql(sql: string, resolver: TableResolver, hooks: ExecutorHooks): SqlResult {
+  const parsed = parseStatement(sql);
+  if (typeof parsed === 'string') return sqlError.parse(sql);
+  const variables: Record<string, SimValue> = {
+    version: hooks.version,
+    database: hooks.database,
+    user: hooks.user,
+    port: 6033,
+    hostname: '127.0.0.1',
+  };
+  switch (parsed.type) {
+    case 'select':
+      return executeSelect(parsed, resolver, variables);
+    case 'insert':
+      return executeInsert(parsed, resolver);
+    case 'update':
+      return executeUpdate(parsed, resolver, variables);
+    case 'delete':
+      return executeDelete(parsed, resolver, variables);
+    case 'showTables': {
+      const schema = parsed.schema ?? null;
+      const layer = schema === 'runtime' ? 'runtime' : schema === 'disk' ? 'disk' : schema === 'main' ? null : schema;
+      const names = resolver.listTables(layer);
+      const column = `Tables_in_${schema ?? hooks.database}`;
+      return rowsResult([column], names.map((name) => ({ [column]: name })));
+    }
+    case 'showDatabases':
+      return rowsResult(['Database'], [
+        { Database: 'main' },
+        { Database: 'disk' },
+        { Database: 'stats' },
+        { Database: 'myhgm' },
+      ]);
+    case 'admin': {
+      if (parsed.verb === 'load' && parsed.target === 'runtime' && hooks.loadToRuntime) {
+        void hooks.loadToRuntime(parsed.group as AdminGroup);
+        return okResult();
+      }
+      if (parsed.verb === 'load' && parsed.target === 'disk' && hooks.loadFromDisk) {
+        void hooks.loadFromDisk(parsed.group as AdminGroup);
+        return okResult();
+      }
+      if (parsed.verb === 'save' && parsed.target === 'disk' && hooks.saveToDisk) {
+        void hooks.saveToDisk(parsed.group as AdminGroup);
+        return okResult();
+      }
+      return sqlError.parse(sql);
+    }
+  }
+}
+
+/* ---------- statement runners (module-private) ---------- */
+
+function executeSelect(
+  stmt: Extract<SqlStatement, { type: 'select' }>,
+  resolver: TableResolver,
+  variables: Record<string, SimValue>,
+): SqlResult {
+  // No FROM: `SELECT 1`, `SELECT @@version`, `SELECT VERSION()` ...
+  if (stmt.from === null) {
+    const columns: string[] = [];
+    const row: SimRow = {};
+    let hasCount = false;
+    for (const item of stmt.items) {
+      if (item.kind === 'countStar') {
+        hasCount = true;
+        continue;
+      }
+      const name = itemName(item);
+      columns.push(name);
+      row[name] = evalExpr(item, { row: null, variables });
+    }
+    if (hasCount) return rowsResult([...columns, 'COUNT(*)'], [{ ...row, 'COUNT(*)': 0 }]);
+    return rowsResult(columns, [row]);
+  }
+  const table = resolver.resolveTable(stmt.from);
+  if (table === null) return sqlError.unknownTable(stmt.from);
+  let matching = table.rows.filter((row) => rowMatches(stmt.where, row, variables));
+  if (stmt.limit !== null) matching = matching.slice(0, stmt.limit);
+  const counts = stmt.items.filter((item) => item.kind === 'countStar');
+  if (counts.length > 0 && stmt.items.length === counts.length) {
+    return rowsResult(['COUNT(*)'], [{ 'COUNT(*)': matching.length }]);
+  }
+  const columns: string[] = [];
+  for (const item of stmt.items) {
+    if (item.kind === 'star') {
+      for (const column of table.columns) if (!columns.includes(column)) columns.push(column);
+    } else if (item.kind === 'column') {
+      const known = table.columns.some((c) => c.toLowerCase() === item.name.toLowerCase());
+      if (!known) return sqlError.unknownColumn(item.name, table.name);
+      columns.push(itemName(item));
+    } else {
+      columns.push(itemName(item));
+    }
+  }
+  const rows: SimRow[] = [];
+  for (const row of matching) {
+    const out: SimRow = {};
+    for (const item of stmt.items) {
+      if (item.kind === 'star') {
+        for (const column of table.columns) out[column] = row[column] ?? null;
+      } else {
+        const name = itemName(item);
+        out[name] = evalExpr(item, { row, variables });
+      }
+    }
+    rows.push(out);
+  }
+  return rowsResult(columns, rows);
+}
+
+function itemName(item: Expr): string {
+  const alias = (item as { alias?: string | null }).alias;
+  if (alias) return alias;
+  if (item.kind === 'column') return item.name;
+  if (item.kind === 'variable') return '@@' + item.name;
+  if (item.kind === 'func') return item.name;
+  if (item.kind === 'countStar') return 'COUNT(*)';
+  if (item.kind === 'literal') return item.value === null ? 'NULL' : String(item.value);
+  return '?column?';
+}
+
+function executeInsert(stmt: Extract<SqlStatement, { type: 'insert' }>, resolver: TableResolver): SqlResult {
+  const table = resolver.resolveTable(stmt.ref);
+  if (table === null) return sqlError.unknownTable(stmt.ref);
+  const columns = stmt.columns ?? table.columns;
+  for (const column of columns) {
+    if (!table.columns.some((c) => c.toLowerCase() === column.toLowerCase())) {
+      return sqlError.unknownColumn(column, table.name);
+    }
+  }
+  let rowNumber = table.rows.length + 1;
+  for (const tuple of stmt.values) {
+    if (tuple.length !== columns.length) {
+      return errorResult(
+        `ERROR 1136 (21S01): Column count doesn't match value count at row ${rowNumber}`,
+        sqlHint(),
+      );
+    }
+    const row: SimRow = {};
+    for (const column of table.columns) row[column] = null;
+    columns.forEach((column, i) => {
+      const key = table.columns.find((c) => c.toLowerCase() === column.toLowerCase())!;
+      row[key] = tuple[i];
+    });
+    table.rows.push(row);
+    rowNumber++;
+  }
+  return okResult(stmt.values.length);
+}
+
+function executeUpdate(
+  stmt: Extract<SqlStatement, { type: 'update' }>,
+  resolver: TableResolver,
+  variables: Record<string, SimValue>,
+): SqlResult {
+  const table = resolver.resolveTable(stmt.ref);
+  if (table === null) return sqlError.unknownTable(stmt.ref);
+  let affected = 0;
+  for (const row of table.rows) {
+    if (!rowMatches(stmt.where, row, variables)) continue;
+    for (const set of stmt.sets) {
+      const key = table.columns.find((c) => c.toLowerCase() === set.column.toLowerCase());
+      if (key === undefined) return sqlError.unknownColumn(set.column, table.name);
+      row[key] = evalExpr(set.value, { row, variables });
+    }
+    affected++;
+  }
+  return okResult(affected);
+}
+
+function executeDelete(
+  stmt: Extract<SqlStatement, { type: 'delete' }>,
+  resolver: TableResolver,
+  variables: Record<string, SimValue>,
+): SqlResult {
+  const table = resolver.resolveTable(stmt.ref);
+  if (table === null) return sqlError.unknownTable(stmt.ref);
+  const keep = table.rows.filter((row) => !rowMatches(stmt.where, row, variables));
+  const affected = table.rows.length - keep.length;
+  table.rows.length = 0;
+  table.rows.push(...keep);
+  return okResult(affected);
+}
+
+function sqlHint(): string {
+  return (
+    'hint: this simulator supports SELECT/INSERT/UPDATE/DELETE, SHOW TABLES [FROM schema], ' +
+    'SELECT @@version, and LOAD/SAVE MYSQL {SERVERS|USERS|QUERY RULES|VARIABLES} TO/FROM RUNTIME/DISK'
+  );
+}

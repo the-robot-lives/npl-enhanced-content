@@ -4,6 +4,9 @@ import { SemTerminal } from '../terminal/sem-terminal.js';
 import type { ShellLine, TerminalCore } from '../terminal/terminal-core.js';
 import { lineText } from '../terminal/screen/screen.js';
 import { demoPlugin } from '../terminal/plugins/demo/plugin.js';
+import { BUNDLED_LABS, sqlSimOf, sqlSimPlugins } from '../terminal/plugins/sqlsim/plugin.js';
+import { LabRunner, type LabSpec } from '../terminal/plugins/sqlsim/engine/lab.js';
+import { dispatchLabEvent, LAB_CONTRACT_VERSION } from '../terminal/plugins/sqlsim/engine/events.js';
 import { posixPlugin } from '../terminal/plugins/posix/plugin.js';
 import { cardsPlugin } from '../terminal/plugins/cards/plugin.js';
 import { PACKAGES, applyPackageMan, mountPackages } from '../terminal/packages/manifest.js';
@@ -64,11 +67,83 @@ export class SemShell extends SemTerminal {
     // reflect: the pin is author-visible state — setting `.renderer` updates
     // the attribute too (§8.5b: observed live as property AND attribute).
     renderer: { type: String, reflect: true },
+    // the lab attribute: a BUNDLED_LABS id (lab="add-backend") or inline JSON.
+    lab: { type: String },
   };
 
   declare renderer: string;
+  declare lab: string;
 
   #shellBooted = false;
+  /**
+   * The RAW `plugins` attribute value — named sqlsim tokens (`sqlsim`,
+   * `proxysql-admin`, `mysql`, `psql`, `bash`) plus any real URLs. The
+   * accessor below hands only the URLs up to SemTerminal's loader. Stored
+   * OUTSIDE the instance (WeakMap): the parent's constructor assigns
+   * `plugins` before SemShell's field initializers run, so a `#private`
+   * field would be unbranded at that moment.
+   */
+  static #rawPluginsStore = new WeakMap<SemShell, string>();
+  /** Lab runners per session core (SEMTEX-071; the `lab` attribute). */
+  static #labRunners = new WeakMap<TerminalCore, LabRunner>();
+
+  /** Which bundled sqlsim manifests the raw tokens ask for. */
+  static #sqlsimTokens(raw: string): string[] {
+    const tokens = (raw ?? '').split(/\s+/).filter((token) => token !== '');
+    if (tokens.includes('sqlsim')) return ['proxysql-admin', 'mysql-sim', 'psql-sim', 'sqlsim-bash'];
+    const nameByToken: Record<string, string> = {
+      'proxysql-admin': 'proxysql-admin',
+      mysql: 'mysql-sim',
+      psql: 'psql-sim',
+      bash: 'sqlsim-bash',
+    };
+    const picked: string[] = [];
+    for (const token of tokens) {
+      const name = nameByToken[token];
+      if (name !== undefined && !picked.includes(name)) picked.push(name);
+    }
+    return picked;
+  }
+
+  /**
+   * Named (non-URL) tokens are OURS: the accessor filters them out before
+   * the parent's `plugins` handling sees the value, so SemTerminal's
+   * per-session loader never tries to FETCH `sqlsim` as a URL (SEMTEX-071).
+   * SemTerminal declares `plugins` as a field (Lit installs the real
+   * prototype accessor at finalize), so the parent's accessor is reached
+   * through its descriptor rather than `super` — which TS forbids on a
+   * parent class field.
+   */
+  /**
+   * Lit installs the `plugins` accessor on SemTerminal.prototype lazily
+   * (at finalize), so the descriptor is looked up on first use, not at
+   * class-definition time.
+   */
+  static #protoPlugins: PropertyDescriptor | null = null;
+  static #parentPluginsDescriptor(): PropertyDescriptor {
+    if (SemShell.#protoPlugins === null) {
+      SemShell.#protoPlugins = Object.getOwnPropertyDescriptor(
+        SemTerminal.prototype,
+        'plugins',
+      ) as PropertyDescriptor;
+    }
+    return SemShell.#protoPlugins;
+  }
+
+  // @ts-expect-error — SemTerminal declares `plugins` as a field; Lit installs
+  // a real prototype accessor at finalize and this override wraps it (SEMTEX-071).
+  override get plugins(): string {
+    return String(SemShell.#parentPluginsDescriptor().get?.call(this) ?? '');
+  }
+  override set plugins(value: string) {
+    SemShell.#rawPluginsStore.set(this, value ?? '');
+    const named = ['sqlsim', 'proxysql-admin', 'mysql', 'psql', 'bash'];
+    const filtered = (value ?? '')
+      .split(/\s+/)
+      .filter((token) => token !== '' && !named.includes(token))
+      .join(' ');
+    SemShell.#parentPluginsDescriptor().set?.call(this, filtered);
+  }
   #autostart: AutostartHandle | null = null;
   #autoRunning = false;
   /** Only the first session gets the boot novelty lines (§11.2: tabs are quiet). */
@@ -155,6 +230,51 @@ export class SemShell extends SemTerminal {
         lines.push({ kind: 'stderr', text: `package ${pm.pkg}: ${pm.error}` });
       }
     }
+    // sqlsim (SEMTEX-071): named tokens in `plugins` (or the shorthand
+    // `sqlsim`) mount the four SQL-simulation manifests on this core, all
+    // sharing ONE simulator via the per-core registry.
+    for (const manifest of sqlSimPlugins(core)) {
+      const wanted = SemShell.#sqlsimTokens(SemShell.#rawPluginsStore.get(this) ?? '');
+      if (!wanted.includes(manifest.name)) continue;
+      const mounted = core.mountPlugin(manifest);
+      if (mounted.ok) {
+        lines.push({
+          kind: 'stdout',
+          text: `plugin ${manifest.name} ${manifest.version} mounted — ${manifest.commands.length} commands`,
+        });
+      } else {
+        lines.push({ kind: 'stderr', text: `plugin ${manifest.name}: ${mounted.error}` });
+      }
+    }
+    // The lab (SEMTEX-071): `lab` is a BUNDLED_LABS id or inline JSON. The
+    // runner grades every exec'd line — wrapped as an INSTANCE property so
+    // the prototype method is untouched — and announces passes into the
+    // transcript (role=log aria-live=polite announces them for free).
+    const runner = this.#hookLab(core);
+    const sqlsimMounted = SemShell.#sqlsimTokens(SemShell.#rawPluginsStore.get(this) ?? '').length > 0;
+    if (runner !== null || sqlsimMounted) {
+      const original = core.execLine.bind(core);
+      core.execLine = (value: string) => {
+        const result = original(value);
+        const report = (outcome: { state: { lastStatus: number } } | null): void => {
+          const status = outcome?.state.lastStatus ?? 1;
+          dispatchLabEvent(this, 'sem-shell:command', {
+            command: value,
+            status,
+            contractVersion: LAB_CONTRACT_VERSION,
+          });
+          if (runner !== null) runner.onCommand(value, status);
+        };
+        if (result instanceof Promise) {
+          return result.then((outcome) => {
+            report(outcome);
+            return outcome;
+          });
+        }
+        report(result);
+        return result;
+      };
+    }
     if (!this.#firstSessionHooked) {
       this.#firstSessionHooked = true;
       lines.push({ kind: 'stdout', text: 'type help to begin — or press replay to watch the demo.' });
@@ -171,6 +291,38 @@ export class SemShell extends SemTerminal {
         }
       });
     }
+  }
+
+  /**
+   * Resolve the `lab` attribute (SEMTEX-071): a BUNDLED_LABS id like
+   * `add-backend`, or inline JSON (a LabSpec). Returns null when unset or
+   * unresolvable — the attribute is optional and must never break boot.
+   */
+  #hookLab(core: TerminalCore): LabRunner | null {
+    const raw = (this.lab ?? '').trim();
+    if (raw === '') return null;
+    let spec: LabSpec | null = null;
+    if (raw.startsWith('{')) {
+      try {
+        spec = JSON.parse(raw) as LabSpec;
+      } catch {
+        spec = null;
+      }
+    } else {
+      spec = BUNDLED_LABS[raw] ?? null;
+    }
+    if (spec === null) return null;
+    const runner = new LabRunner(
+      this,
+      // one simulator per core — the same instance the commands use
+      sqlSimOf(core),
+      spec,
+      (text, kind) => {
+        this.appendLines([{ kind: kind === 'comment' ? 'comment' : 'status', text }]);
+      },
+    );
+    SemShell.#labRunners.set(core, runner);
+    return runner;
   }
 
   /**

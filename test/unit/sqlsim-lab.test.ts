@@ -1,0 +1,182 @@
+// @vitest-environment happy-dom
+// Unit spec — the sqlsim lab machinery (src/terminal/plugins/sqlsim/engine/
+// lab.ts + events.ts, wired in src/shell/sem-shell.ts): the versioned event
+// contract (contractVersion 1, bubbles + composed for the THERRO-138 grader)
+// and the bundled add-backend lab end to end.
+//
+// Feature: the event contract
+//   Scenario: every exec'd line dispatches sem-shell:command with the line,
+//             its status, and contractVersion 1
+//   Scenario: events bubble out of the shadow DOM (bubbles + composed)
+// Feature: the add-backend lab (element-level e2e)
+//   Scenario: INSERT -> LOAD -> SAVE -> SELECT passes the three checkpoints
+//             IN ORDER and then lab-complete with score 1, hintsUsed 0
+//   Scenario: hint() emits sem-shell:hint and counts toward the score
+//   Scenario: reset() clears progress
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import '../../src/terminal/sem-terminal.js';
+import '../../src/shell/sem-shell.js';
+import { SemShell } from '../../src/shell/sem-shell.js';
+import { TerminalCore } from '../../src/terminal/terminal-core.js';
+import { ProxySqlSim } from '../../src/terminal/plugins/sqlsim/engine/proxysql.js';
+import { LabRunner } from '../../src/terminal/plugins/sqlsim/engine/lab.js';
+import { dispatchLabEvent, LAB_CONTRACT_VERSION } from '../../src/terminal/plugins/sqlsim/engine/events.js';
+import { BUNDLED_LABS } from '../../src/terminal/plugins/sqlsim/plugin.js';
+import type { ShellCommandDetail, CheckpointDetail, LabCompleteDetail, HintDetail } from '../../src/terminal/plugins/sqlsim/engine/events.js';
+
+const INSERT =
+  "INSERT INTO mysql_servers (server_id, hostgroup_id, hostname, port, status, weight, comment) VALUES (3, 0, 'db3.noizu.com', 3306, 'ONLINE', 1, 'added by lab')";
+
+const inputOf = (el: SemShell): HTMLInputElement =>
+  el.querySelector('.sem-shell-input') as HTMLInputElement;
+
+function type(el: SemShell, command: string): void {
+  const input = inputOf(el);
+  input.value = command;
+  input.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+}
+
+async function attach(attrs: Record<string, string>): Promise<SemShell> {
+  const el = document.createElement('sem-shell') as SemShell;
+  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+  document.body.appendChild(el);
+  await el.updateComplete;
+  return el;
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new TypeError('network down');
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.body.innerHTML = '';
+});
+
+describe('the event contract', () => {
+  it('dispatches sem-shell:command per line with contractVersion 1, bubbles + composed', async () => {
+    const el = await attach({ plugins: 'sqlsim' });
+    const seen: ShellCommandDetail[] = [];
+    el.addEventListener('sem-shell:command', (event) => {
+      seen.push((event as CustomEvent<ShellCommandDetail>).detail);
+    });
+    type(el, 'proxysql-admin -e "SELECT 1"');
+    await el.updateComplete;
+    type(el, 'proxysql-admin -e "LOAD MYSQL SERVERS TO DISK"');
+    await el.updateComplete;
+    expect(seen).toHaveLength(2);
+    expect(seen[0]!.command).toContain('SELECT 1');
+    expect(seen[0]!.status).toBe(0);
+    expect(seen[0]!.contractVersion).toBe(LAB_CONTRACT_VERSION);
+    expect(seen[1]!.command).toContain('LOAD MYSQL SERVERS TO DISK');
+    expect(seen[1]!.status).toBe(1);
+    // bubbling + composed: a listener OUTSIDE the shadow root still sees it
+    let outer = false;
+    document.body.addEventListener('sem-shell:command', () => {
+      outer = true;
+    });
+    type(el, 'proxysql --version');
+    await el.updateComplete;
+    expect(outer).toBe(true);
+  });
+});
+
+describe('the add-backend lab (element-level e2e)', () => {
+  it('passes the three checkpoints in order, then lab-complete with score 1 and hintsUsed 0', async () => {
+    const el = await attach({ plugins: 'sqlsim', lab: 'add-backend' });
+    const commands: ShellCommandDetail[] = [];
+    const checkpoints: CheckpointDetail[] = [];
+    let complete: LabCompleteDetail | null = null;
+    el.addEventListener('sem-shell:command', (e) => commands.push((e as CustomEvent<ShellCommandDetail>).detail));
+    el.addEventListener('sem-shell:checkpoint', (e) => checkpoints.push((e as CustomEvent<CheckpointDetail>).detail));
+    el.addEventListener('sem-shell:lab-complete', (e) => {
+      complete = (e as CustomEvent<LabCompleteDetail>).detail;
+    });
+
+    type(el, `proxysql-admin -e "${INSERT}"`);
+    await el.updateComplete;
+    type(el, 'proxysql-admin -e "LOAD MYSQL SERVERS TO RUNTIME"');
+    await el.updateComplete;
+    type(el, 'proxysql-admin -e "SAVE MYSQL SERVERS TO DISK"');
+    await el.updateComplete;
+    type(el, 'proxysql-admin -e "SELECT hostname FROM runtime_mysql_servers"');
+    await el.updateComplete;
+
+    // one command event per line
+    expect(commands).toHaveLength(4);
+    // checkpoints pass IN ORDER as the layers light up
+    expect(checkpoints.map((cp) => cp.id)).toEqual(['cp-memory', 'cp-runtime', 'cp-disk']);
+    expect(checkpoints.every((cp) => cp.passed)).toBe(true);
+    expect(checkpoints.every((cp) => cp.contractVersion === LAB_CONTRACT_VERSION)).toBe(true);
+    // the lab completes once, perfectly
+    expect(complete).not.toBeNull();
+    expect(complete!.labId).toBe('add-backend');
+    expect(complete!.score).toBe(1);
+    expect(complete!.passed).toBe(true);
+    expect(complete!.hintsUsed).toBe(0);
+    // lab-complete fires the moment the last checkpoint passes — on the
+    // SAVE command, the 3rd line (attempts counts lines executed so far).
+    expect(complete!.attempts).toBe(3);
+    // the transcript announces the passes (role=log aria-live=polite)
+    const text = el.lines.map((line) => line.text).join('\n');
+    expect(text).toContain('checkpoint passed: db3.noizu.com inserted into mysql_servers (main)');
+    expect(text).toContain('lab complete');
+  });
+
+  it('the mount lines report the four sqlsim plugins', async () => {
+    const el = await attach({ plugins: 'sqlsim' });
+    const text = el.lines.map((line) => line.text).join('\n');
+    expect(text).toContain('plugin proxysql-admin');
+    expect(text).toContain('plugin mysql-sim');
+    expect(text).toContain('plugin psql-sim');
+    expect(text).toContain('plugin sqlsim-bash');
+    // and the parent loader never fetched a named token as a URL
+    expect(el.lines.some((line) => line.text.includes('plugin sqlsim:'))).toBe(false);
+  });
+});
+
+describe('the LabRunner directly (no element mounting)', () => {
+  it('hint() emits sem-shell:hint and the score reflects hints used; reset() clears', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const sim = new ProxySqlSim();
+    const runner = new LabRunner(host, sim, BUNDLED_LABS['add-backend']!);
+    const hints: HintDetail[] = [];
+    host.addEventListener('sem-shell:hint', (e) => hints.push((e as CustomEvent<HintDetail>).detail));
+
+    const first = runner.hint();
+    expect(first).toBe(BUNDLED_LABS['add-backend']!.hints[0]);
+    expect(hints).toHaveLength(1);
+    expect(hints[0]!.contractVersion).toBe(LAB_CONTRACT_VERSION);
+    runner.hint();
+    runner.hint();
+    expect(runner.hint()).toBeNull(); // exhausted
+
+    runner.onCommand(INSERT, 0);
+    expect(runner.attempts).toBe(1);
+    runner.onCommand('LOAD MYSQL SERVERS TO RUNTIME', 0);
+    runner.onCommand('SAVE MYSQL SERVERS TO DISK', 0);
+    expect(runner.attempts).toBe(3);
+
+    runner.reset();
+    expect(runner.attempts).toBe(0);
+    expect(runner.hintsUsed).toBe(0);
+  });
+
+  it('dispatchLabEvent bubbles + composed on a plain host', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    let seen = false;
+    document.body.addEventListener('sem-shell:hint', () => {
+      seen = true;
+    });
+    dispatchLabEvent(host, 'sem-shell:hint', { labId: 'add-backend', hint: 'x', contractVersion: 1 });
+    expect(seen).toBe(true);
+  });
+});
