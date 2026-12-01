@@ -2,7 +2,7 @@
 
 ## 2026-12-01
 
-- **sqlsim: the SQL simulator plugins for <sem-shell> (#TBD).** Four
+- **sqlsim: the SQL simulator plugins for <sem-shell> (#114).** Four
   plugin bundles (`proxysql-admin`, `mysql`, `psql`, `sqlsim-bash`) over
   an in-memory ProxySQL simulator (src/terminal/plugins/sqlsim/): the
   three-layer memory/runtime/disk model with LOAD/SAVE semantics, port
