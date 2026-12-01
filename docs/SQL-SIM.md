@@ -54,8 +54,11 @@ prints exactly `1`.
 The `lab` attribute names a bundled lab (`lab="add-backend"`) or carries
 inline JSON (a full `LabSpec`). When set, the shell wraps its session
 core's `execLine` as an instance property (the prototype method is
-untouched), dispatches a command event for every line, and evaluates the
-lab's checkpoints against the simulator after each one.
+untouched — wrapping it is the SUPPORTED seam labs build on), dispatches
+a command event for every line, and evaluates the lab's checkpoints
+against the simulator after each one. A line whose exec REJECTS still
+dispatches its command event with status 1 before the rejection
+propagates, so a crashed line can never skip grading.
 
 ### Lab spec format
 
@@ -85,7 +88,8 @@ Checkpoints pass in spec order as the layers light up; the transcript
 announces each pass (`checkpoint passed: <label>`, a `status` line in the
 `role=log` live region — keyboard/screen-reader accessible with no extra
 live region) and finally `lab complete: <id> — score <s> (<n> attempts,
-<h> hints used)`. Score = checkpoints / (checkpoints + hints used).
+<h> hints used)`. Score at completion = passed checkpoints / (total checkpoints + hints
+used).
 
 ## The event contract (contractVersion 1)
 
@@ -97,7 +101,7 @@ changed.
 
 | event | detail |
 |---|---|
-| `sem-shell:command` | `{ command: string, status: number, contractVersion: 1 }` — every executed line |
+| `sem-shell:command` | `{ command: string, status: number, contractVersion: 1 }` — every executed line; inline password values are REDACTED (`-p<pw>`, `-p <pw>`, `--password=<pw>`, `PGPASSWORD=`, `MYSQL_PWD=` → `***`; the port flag `-P` is untouched) |
 | `sem-shell:checkpoint` | `{ id: string, label: string, passed: boolean, contractVersion: 1 }` — newly-passed checkpoints |
 | `sem-shell:lab-complete` | `{ labId: string, score: number, passed: boolean, attempts: number, hintsUsed: number, contractVersion: 1 }` — once, when all checkpoints pass |
 | `sem-shell:hint` | `{ labId: string, hint: string, contractVersion: 1 }` — per requested hint |

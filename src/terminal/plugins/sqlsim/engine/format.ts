@@ -22,15 +22,17 @@ function widthOf(values: string[]): number {
 
 /** The mysql client's interactive table: +---+, | hdr |, rows, border, tail. */
 export function formatMysqlTable(columns: string[], rows: SimRow[], tail = true): string[] {
-  const shown = columns.map((column) => column.toLowerCase());
-  const widths = shown.map((column) =>
+  // Rows are keyed by the column names AS RESOLVED ( itemName returns the
+  // spelled form); look them up with the same keys and display them as
+  // mysql does — exactly as written (SELECT Hostname shows header Hostname).
+  const widths = columns.map((column) =>
     widthOf([column, ...rows.map((row) => renderCell(row[column] ?? null))]),
   );
   const border = `+${widths.map((w) => '-'.repeat(w + 2)).join('+')}+`;
-  const header = `|${shown.map((column, i) => ` ${column.padEnd(widths[i])} `).join('|')}|`;
+  const header = `|${columns.map((column, i) => ` ${column.padEnd(widths[i])} `).join('|')}|`;
   const lines: string[] = [border, header, border];
   for (const row of rows) {
-    const cells = shown.map((column, i) => ` ${renderCell(row[column] ?? null).padEnd(widths[i])} `);
+    const cells = columns.map((column, i) => ` ${renderCell(row[column] ?? null).padEnd(widths[i])} `);
     lines.push(`|${cells.join('|')}|`);
   }
   lines.push(border);

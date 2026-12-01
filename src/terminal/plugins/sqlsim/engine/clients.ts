@@ -106,6 +106,7 @@ export function runMysql(args: string[], sim: ProxySqlSim): ClientOutput {
       version: sim.version,
       database: 'main',
       user,
+      port: 6032,
       loadToRuntime: (kind: AdminGroup) => sim.loadToRuntime(kind),
       saveToDisk: (kind: AdminGroup) => sim.saveToDisk(kind),
       loadFromDisk: (kind: AdminGroup) => sim.loadFromDisk(kind),
@@ -115,10 +116,10 @@ export function runMysql(args: string[], sim: ProxySqlSim): ClientOutput {
     if (user === sim.adminUser || user !== sim.userUser || password !== sim.userPassword) {
       return denied('ProxySQL Error: ');
     }
-    return planeResult(runBackendSql(sql), out, batch, noHeaders) as ClientOutput;
+    return planeResult(runBackendSql(sql, port), out, batch, noHeaders) as ClientOutput;
   }
   // Direct backend (3306 or any other port): no proxy in the path.
-  return planeResult(runBackendSql(sql), out, batch, noHeaders) as ClientOutput;
+  return planeResult(runBackendSql(sql, port), out, batch, noHeaders) as ClientOutput;
 }
 
 /** The psql client: `-c "SQL"` (or bare `\dt`). */
@@ -126,7 +127,8 @@ export function runPsql(args: string[], sim: ProxySqlSim): ClientOutput {
   void sim; // the psql environment is canned; sim keeps the signature parallel
   const out: string[] = [];
   const flags = parseFlags(args);
-  const sql = typeof flags['c'] === 'string' ? flags['c'] : null;
+  const sql =
+    typeof flags['c'] === 'string' ? flags['c'] : (args.find((a) => a.startsWith('\\')) ?? null);
   if (sql === null || sql === '') {
     out.push('Usage: psql [OPTIONS] -c "SQL"   (SELECT version(), \\dt, SELECT ... FROM users)');
     return { lines: out, status: 1 };

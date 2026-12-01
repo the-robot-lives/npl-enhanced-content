@@ -13,6 +13,25 @@
   THERRO-138 grader); the `lab` attribute (bundled `add-backend` lab or
   inline JSON) with transcript announcements through the role=log live
   region; demo page web/demo/sql-sim.html; docs/SQL-SIM.md.
+- **fix(sqlsim): address the Robot Reviews findings on #114 (SEMTEX-071
+  follow-up).** Aggregate SELECTs on the user plane (`COUNT(*)`,
+  `COUNT(col)`, `SUM/MIN/MAX` over the matching rows, before LIMIT;
+  mixed aggregate+column SELECT answers ERROR 1140; headers spell
+  aggregates as written and honor aliases); checkpoint WHERE strings
+  that fail to parse now fail CLOSED with a console.warn instead of
+  match-all; `sem-shell:command` detail redacts inline passwords
+  (`-p<pw>`, `-p <pw>`, `--password=`, `PGPASSWORD=`, `MYSQL_PWD=` ->
+  `***`; port `-P` untouched) while the runner hook keeps the raw line;
+  backend `users` table state persists per session (fresh copy per
+  resolve made UPDATEs evaporate) with `resetBackends()` for labs/
+  tests; `lab` spec lookup defends against prototype poisoning
+  (Object.hasOwn); a rejected `execLine` promise still grades the lab
+  and dispatches its command event (status 1) with sem-terminal
+  swallowing the rethrown rejection; smaller review warnings: nullable
+  prototype-accessor guards, `sqlsimMounted` from actual plugin mounts,
+  unknown-lab stderr instead of silence, `@@port` per plane (6032/6033/
+  5432), SHOW DATABASES per database, atomic UPDATE SET evaluation,
+  bare `\dt`, mysql headers as written, curl host-only error.
 ## 2026-11-24
 
 - **feat(semext): `semext-draftamo-diagram` native JSON export/rehydration (THEROB-170, epic THEROB-130).** The element syncs a hidden `<semext-draftamo-data>` payload child — the native, versioned graph JSON (`v: 1`, `kind`, optional `label`, `nodes`, `edges`) — as the LAST child of the host and outside the `data-sem-chrome` container, so an exported document keeps it through `serialize()` + `sanitizeHtml()` (element carrier, not script). Authored diagrams re-emit after every re-render (compare-before-write, no churn); with no authored children `parseDiagram` hydrates from the payload — authored children win over a stale one and re-sync it; an invalid payload warns once and renders nothing. New `graphToJson`/`graphFromJson` strict v1 codec (`draftamo-diagram-model.ts`): null on any invalid input, never throws. Extraction mints ONE `semext-draftamo-diagram` record whose `graph` field carries the same v1 JSON; the node/edge/data children mint nothing, so records are identical with JS on or off; JS-off the payload is `display:none` (vocabulary CSS). Spec `spec/schema/semext/draftamo-diagram.md` "Data payload (export & rehydration)". Tests: 8 new scenarios, 21/21 green (#113).

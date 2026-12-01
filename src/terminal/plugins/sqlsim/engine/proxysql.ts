@@ -280,6 +280,7 @@ export class ProxySqlSim implements TableResolver {
       version: this.version,
       database: 'main',
       user: this.adminUser,
+      port: 6032,
       loadToRuntime: (kind) => this.loadToRuntime(kind),
       saveToDisk: (kind) => this.saveToDisk(kind),
       loadFromDisk: (kind) => this.loadFromDisk(kind),
@@ -299,6 +300,8 @@ export interface ExecutorHooks {
   loadToRuntime: ((kind: AdminGroup) => string[]) | null;
   saveToDisk: ((kind: AdminGroup) => string[]) | null;
   loadFromDisk: ((kind: AdminGroup) => string[]) | null;
+  /** The client-facing port `SELECT @@port` reports (admin sims pass 6032). */
+  port?: number;
 }
 
 /**
@@ -314,7 +317,7 @@ export function executeSql(sql: string, resolver: TableResolver, hooks: Executor
     version: hooks.version,
     database: hooks.database,
     user: hooks.user,
-    port: 6033,
+    port: hooks.port ?? 6033,
     hostname: '127.0.0.1',
   };
   switch (parsed.type) {
@@ -333,13 +336,15 @@ export function executeSql(sql: string, resolver: TableResolver, hooks: Executor
       const column = `Tables_in_${schema ?? hooks.database}`;
       return rowsResult([column], names.map((name) => ({ [column]: name })));
     }
-    case 'showDatabases':
-      return rowsResult(['Database'], [
-        { Database: 'main' },
-        { Database: 'disk' },
-        { Database: 'stats' },
-        { Database: 'myhgm' },
-      ]);
+    case 'showDatabases': {
+      const names =
+        hooks.database === 'main'
+          ? ['main', 'disk', 'stats', 'myhgm']
+          : hooks.database === 'postgres'
+            ? ['postgres', 'template0', 'template1']
+            : ['information_schema', 'mysql', 'performance_schema', 'sys', hooks.database];
+      return rowsResult(['Database'], names.map((name) => ({ Database: name })));
+    }
     case 'admin': {
       if (parsed.verb === 'load' && parsed.target === 'runtime' && hooks.loadToRuntime) {
         void hooks.loadToRuntime(parsed.group as AdminGroup);
@@ -385,11 +390,22 @@ function executeSelect(
   const table = resolver.resolveTable(stmt.from);
   if (table === null) return sqlError.unknownTable(stmt.from);
   let matching = table.rows.filter((row) => rowMatches(stmt.where, row, variables));
-  if (stmt.limit !== null) matching = matching.slice(0, stmt.limit);
-  const counts = stmt.items.filter((item) => item.kind === 'countStar');
-  if (counts.length > 0 && stmt.items.length === counts.length) {
-    return rowsResult(['COUNT(*)'], [{ 'COUNT(*)': matching.length }]);
+  const aggregates = stmt.items.filter((item) => item.kind === 'countStar' || (item.kind === 'func' && AGGREGATES.has(item.name)));
+  if (aggregates.length > 0) {
+    if (aggregates.length !== stmt.items.length) {
+      return errorResult(
+        'ERROR 1140 (42000): In aggregated query without GROUP BY, every selected column must be an aggregate',
+        sqlHint(),
+      );
+    }
+    const columns = stmt.items.map((item) => itemName(item));
+    const row: SimRow = {};
+    stmt.items.forEach((item, i) => {
+      row[columns[i]!] = evalAggregate(item, matching);
+    });
+    return rowsResult(columns, [row]);
   }
+  if (stmt.limit !== null) matching = matching.slice(0, stmt.limit);
   const columns: string[] = [];
   for (const item of stmt.items) {
     if (item.kind === 'star') {
@@ -418,12 +434,60 @@ function executeSelect(
   return rowsResult(columns, rows);
 }
 
+/** The aggregate funcs the executor computes over the matching-row set. */
+const AGGREGATES = new Set(['COUNT', 'SUM', 'MIN', 'MAX']);
+
+/** The aggregate row: COUNT(*)/COUNT(col)/SUM/MIN/MAX over `rows`. */
+function evalAggregate(item: Expr, rows: SimRow[]): SimValue {
+  if (item.kind === 'countStar') return rows.length;
+  if (item.kind !== 'func') return null;
+  const name = item.name;
+  const arg = item.args[0] ?? null;
+  if (arg === null || arg.kind === 'star') return name === 'COUNT' ? rows.length : null;
+  const values = rows
+    .map((row) => evalExpr(arg, { row, variables: {} }))
+    .filter((value) => value !== null && value !== undefined);
+  switch (name) {
+    case 'COUNT':
+      return values.length;
+    case 'SUM': {
+      const nums = values.map((value) => (typeof value === 'number' ? value : Number(value)));
+      return nums.every((n) => Number.isFinite(n)) ? nums.reduce((a, b) => a + b, 0) : null;
+    }
+    case 'MIN':
+    case 'MAX': {
+      if (values.length === 0) return null;
+      const numeric = values.every((value) => typeof value === 'number');
+      const sorted = numeric
+        ? (values as number[]).slice().sort((a, b) => a - b)
+        : values.map(String).sort();
+      const picked = name === 'MIN' ? sorted[0] : sorted[sorted.length - 1];
+      return numeric ? (picked as number) : String(picked);
+    }
+    default:
+      return null;
+  }
+}
+
+/** mysql spells an unaliased aggregate header exactly as written. */
+function aggregateCallName(item: Expr): string {
+  if (item.kind !== 'func') return '?expr?';
+  if (item.args.length !== 1) return item.name;
+  const arg = item.args[0]!;
+  if (arg.kind === 'star') return `${item.name}(*)`;
+  if (arg.kind === 'column') return `${item.name}(${arg.name})`;
+  return item.name;
+}
+
 function itemName(item: Expr): string {
   const alias = (item as { alias?: string | null }).alias;
   if (alias) return alias;
   if (item.kind === 'column') return item.name;
   if (item.kind === 'variable') return '@@' + item.name;
-  if (item.kind === 'func') return item.name;
+  if (item.kind === 'func') {
+    if (AGGREGATES.has(item.name)) return aggregateCallName(item);
+    return item.name;
+  }
   if (item.kind === 'countStar') return 'COUNT(*)';
   if (item.kind === 'literal') return item.value === null ? 'NULL' : String(item.value);
   return '?column?';
@@ -465,14 +529,17 @@ function executeUpdate(
 ): SqlResult {
   const table = resolver.resolveTable(stmt.ref);
   if (table === null) return sqlError.unknownTable(stmt.ref);
+  // Validate every SET column before mutating any row (atomic UPDATE).
+  const keys = stmt.sets.map((set) => table.columns.find((c) => c.toLowerCase() === set.column.toLowerCase()));
+  for (let i = 0; i < stmt.sets.length; i++) {
+    if (keys[i] === undefined) return sqlError.unknownColumn(stmt.sets[i]!.column, table.name);
+  }
   let affected = 0;
   for (const row of table.rows) {
     if (!rowMatches(stmt.where, row, variables)) continue;
-    for (const set of stmt.sets) {
-      const key = table.columns.find((c) => c.toLowerCase() === set.column.toLowerCase());
-      if (key === undefined) return sqlError.unknownColumn(set.column, table.name);
-      row[key] = evalExpr(set.value, { row, variables });
-    }
+    stmt.sets.forEach((set, i) => {
+      row[keys[i]!] = evalExpr(set.value, { row, variables });
+    });
     affected++;
   }
   return okResult(affected);

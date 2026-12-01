@@ -138,7 +138,11 @@ export function sqlSimPlugins(core: TerminalCore): PluginManifest[] {
         name: 'curl',
         usage: 'curl <url> — offline in the sim: every host fails to resolve',
         run: (ctx) => {
-          ctx.err(`curl: (6) Could not resolve host: ${ctx.args[0] ?? '(no url given)'}`);
+          // Skip flags, then strip the scheme/path — the error names the HOST
+          // like the real curl does (Robot Reviews SEMTEX-071).
+          const url = ctx.args.find((a) => !a.startsWith('-')) ?? '';
+          const host = url.replace(/^https?:\/\//i, '').split('/')[0] || '(no url given)';
+          ctx.err(`curl: (6) Could not resolve host: ${host}`);
           ctx.exit(6);
         },
       },

@@ -6,7 +6,7 @@ import { lineText } from '../terminal/screen/screen.js';
 import { demoPlugin } from '../terminal/plugins/demo/plugin.js';
 import { BUNDLED_LABS, sqlSimOf, sqlSimPlugins } from '../terminal/plugins/sqlsim/plugin.js';
 import { LabRunner, type LabSpec } from '../terminal/plugins/sqlsim/engine/lab.js';
-import { dispatchLabEvent, LAB_CONTRACT_VERSION } from '../terminal/plugins/sqlsim/engine/events.js';
+import { dispatchLabEvent, LAB_CONTRACT_VERSION, redactCommand } from '../terminal/plugins/sqlsim/engine/events.js';
 import { posixPlugin } from '../terminal/plugins/posix/plugin.js';
 import { cardsPlugin } from '../terminal/plugins/cards/plugin.js';
 import { PACKAGES, applyPackageMan, mountPackages } from '../terminal/packages/manifest.js';
@@ -115,7 +115,8 @@ export class SemShell extends SemTerminal {
    * class-definition time.
    */
   static #protoPlugins: PropertyDescriptor | null = null;
-  static #parentPluginsDescriptor(): PropertyDescriptor {
+  /** Nullable — the accessor may not be installed yet (pre-finalize). */
+  static #parentPluginsDescriptor(): PropertyDescriptor | null {
     if (SemShell.#protoPlugins === null) {
       SemShell.#protoPlugins = Object.getOwnPropertyDescriptor(
         SemTerminal.prototype,
@@ -128,7 +129,8 @@ export class SemShell extends SemTerminal {
   // @ts-expect-error — SemTerminal declares `plugins` as a field; Lit installs
   // a real prototype accessor at finalize and this override wraps it (SEMTEX-071).
   override get plugins(): string {
-    return String(SemShell.#parentPluginsDescriptor().get?.call(this) ?? '');
+    const descriptor = SemShell.#parentPluginsDescriptor();
+    return String(descriptor?.get?.call(this) ?? '');
   }
   override set plugins(value: string) {
     SemShell.#rawPluginsStore.set(this, value ?? '');
@@ -137,7 +139,7 @@ export class SemShell extends SemTerminal {
       .split(/\s+/)
       .filter((token) => token !== '' && !named.includes(token))
       .join(' ');
-    SemShell.#parentPluginsDescriptor().set?.call(this, filtered);
+    SemShell.#parentPluginsDescriptor()?.set?.call(this, filtered);
   }
   #autostart: AutostartHandle | null = null;
   #autoRunning = false;
@@ -239,6 +241,7 @@ export class SemShell extends SemTerminal {
     // sqlsim (SEMTEX-071): named tokens in `plugins` (or the shorthand
     // `sqlsim`) mount the four SQL-simulation manifests on this core, all
     // sharing ONE simulator via the per-core registry.
+    let sqlsimMountedCount = 0;
     for (const manifest of sqlSimPlugins(core)) {
       const wanted = SemShell.#sqlsimTokens(SemShell.#rawPluginsStore.get(this) ?? '');
       if (!wanted.includes(manifest.name)) continue;
@@ -246,6 +249,7 @@ export class SemShell extends SemTerminal {
       if (mounted.ok) {
         plugins += 1;
         commands += manifest.commands.length;
+        sqlsimMountedCount += 1;
       } else {
         lines.push({ kind: 'stderr', text: `plugin ${manifest.name}: ${mounted.error}` });
       }
@@ -255,25 +259,37 @@ export class SemShell extends SemTerminal {
     // the prototype method is untouched — and announces passes into the
     // transcript (role=log aria-live=polite announces them for free).
     const runner = this.#hookLab(core);
-    const sqlsimMounted = SemShell.#sqlsimTokens(SemShell.#rawPluginsStore.get(this) ?? '').length > 0;
+    const sqlsimMounted = sqlsimMountedCount > 0;
     if (runner !== null || sqlsimMounted) {
       const original = core.execLine.bind(core);
       core.execLine = (value: string) => {
         const result = original(value);
         const report = (outcome: { state: { lastStatus: number } } | null): void => {
           const status = outcome?.state.lastStatus ?? 1;
+          // The command event crosses the shadow boundary — redact inline
+          // passwords before it leaves the element (Robot Reviews SEMTEX-071).
+          const command = redactCommand(value);
           dispatchLabEvent(this, 'sem-shell:command', {
-            command: value,
+            command,
             status,
             contractVersion: LAB_CONTRACT_VERSION,
           });
           if (runner !== null) runner.onCommand(value, status);
         };
         if (result instanceof Promise) {
-          return result.then((outcome) => {
-            report(outcome);
-            return outcome;
-          });
+          // A REJECTED exec still reports (status defaults to 1) and then
+          // rethrows — the lab never misses a line and callers keep their
+          // error semantics (Robot Reviews SEMTEX-071).
+          return result.then(
+            (outcome) => {
+              report(outcome);
+              return outcome;
+            },
+            (error: unknown) => {
+              report(null);
+              throw error;
+            },
+          );
         }
         report(result);
         return result;
@@ -313,9 +329,16 @@ export class SemShell extends SemTerminal {
         spec = null;
       }
     } else {
-      spec = BUNDLED_LABS[raw] ?? null;
+      // Object.hasOwn — prototype poisoning: `lab="constructor"` etc. must
+      // not resolve to inherited Object.prototype members (Robot Reviews).
+      spec = Object.hasOwn(BUNDLED_LABS, raw) ? (BUNDLED_LABS[raw] ?? null) : null;
     }
-    if (spec === null) return null;
+    if (spec === null) {
+      // Say so instead of failing silently (Robot Reviews SEMTEX-071): the
+      // attribute is optional and still never breaks boot.
+      this.appendLines([{ kind: 'stderr', text: `sem-shell: unknown lab "${raw}" (not a bundled lab id or valid inline JSON)` }]);
+      return null;
+    }
     const runner = new LabRunner(
       this,
       // one simulator per core — the same instance the commands use

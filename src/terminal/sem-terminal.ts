@@ -1503,7 +1503,13 @@ export class SemTerminal extends SemElement {
     // bracket above covers only the synchronous prefix — side channels
     // fired inside the continuation attribute to whoever runs then.
     if (outcome instanceof Promise) {
-      void outcome.then((result) => this.#applyExecResult(session, result, value));
+      void outcome.then(
+        (result) => this.#applyExecResult(session, result, value),
+        // A REJECTED exec (Robot Reviews SEMTEX-071): the lab wrapper has
+        // already dispatched its sem-shell:command with status 1; swallow
+        // here so the rejection never surfaces unhandled.
+        () => {},
+      );
       return;
     }
     this.#applyExecResult(session, outcome, value);

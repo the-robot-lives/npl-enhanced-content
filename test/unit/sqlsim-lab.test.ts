@@ -21,7 +21,9 @@ import { SemShell } from '../../src/shell/sem-shell.js';
 import { TerminalCore } from '../../src/terminal/terminal-core.js';
 import { ProxySqlSim } from '../../src/terminal/plugins/sqlsim/engine/proxysql.js';
 import { LabRunner } from '../../src/terminal/plugins/sqlsim/engine/lab.js';
-import { dispatchLabEvent, LAB_CONTRACT_VERSION } from '../../src/terminal/plugins/sqlsim/engine/events.js';
+import { dispatchLabEvent, LAB_CONTRACT_VERSION, redactCommand } from '../../src/terminal/plugins/sqlsim/engine/events.js';
+import { evaluatePredicate } from '../../src/terminal/plugins/sqlsim/engine/lab.js';
+import { resetBackends, runBackendSql } from '../../src/terminal/plugins/sqlsim/engine/backends.js';
 import { BUNDLED_LABS } from '../../src/terminal/plugins/sqlsim/plugin.js';
 import type { ShellCommandDetail, CheckpointDetail, LabCompleteDetail, HintDetail } from '../../src/terminal/plugins/sqlsim/engine/events.js';
 
@@ -54,8 +56,16 @@ beforeEach(() => {
   );
 });
 
+const bodyListeners: Array<[string, EventListener]> = [];
+function onBody(type: string, fn: EventListener): void {
+  bodyListeners.push([type, fn]);
+  document.body.addEventListener(type, fn);
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  for (const [type, fn] of bodyListeners) document.body.removeEventListener(type, fn);
+  bodyListeners.length = 0;
   document.body.innerHTML = '';
 });
 
@@ -78,7 +88,7 @@ describe('the event contract', () => {
     expect(seen[1]!.status).toBe(1);
     // bubbling + composed: a listener OUTSIDE the shadow root still sees it
     let outer = false;
-    document.body.addEventListener('sem-shell:command', () => {
+    onBody('sem-shell:command', () => {
       outer = true;
     });
     type(el, 'proxysql --version');
@@ -172,10 +182,110 @@ describe('the LabRunner directly (no element mounting)', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     let seen = false;
-    document.body.addEventListener('sem-shell:hint', () => {
+    onBody('sem-shell:hint', () => {
       seen = true;
     });
-    dispatchLabEvent(host, 'sem-shell:hint', { labId: 'add-backend', hint: 'x', contractVersion: 1 });
+    dispatchLabEvent(host, 'sem-shell:hint', { labId: 'add-backend', hint: 'x', contractVersion: LAB_CONTRACT_VERSION });
     expect(seen).toBe(true);
+  });
+});
+
+describe('command redaction (Robot Reviews SEMTEX-071)', () => {
+  it('redacts inline passwords but keeps the -P port flag', () => {
+    expect(redactCommand('mysql -uhunter2 -phunter2 -e "SELECT 1"')).toBe('mysql -uhunter2 -p*** -e "SELECT 1"');
+    expect(redactCommand('mysql -p hunter2 -e "SELECT 1"')).toBe('mysql -p *** -e "SELECT 1"');
+    expect(redactCommand('mysql --password=hunter2 -h db')).toBe('mysql --password=*** -h db');
+    expect(redactCommand('mysql --password hunter2 -h db')).toBe('mysql --password *** -h db');
+    expect(redactCommand('PGPASSWORD=hunter2 mysql -e "SELECT 1"')).toBe('PGPASSWORD=*** mysql -e "SELECT 1"');
+    expect(redactCommand('MYSQL_PWD=hunter2 mysql -e "SELECT 1"')).toBe('MYSQL_PWD=*** mysql -e "SELECT 1"');
+    expect(redactCommand('mysql -P 6032 -u admin -e "SELECT @@port"')).toBe('mysql -P 6032 -u admin -e "SELECT @@port"');
+    expect(redactCommand('mysql -p"quoted pw" -e "SELECT 1"')).toBe('mysql -p*** -e "SELECT 1"');
+    expect(redactCommand("mysql -p'quoted pw' -e \"SELECT 1\"")).toBe("mysql -p*** -e \"SELECT 1\"");
+  });
+
+  it('the dispatched sem-shell:command detail carries the redacted line', async () => {
+    const el = await attach({ plugins: 'sqlsim' });
+    const seen: ShellCommandDetail[] = [];
+    el.addEventListener('sem-shell:command', (e) => seen.push((e as CustomEvent<ShellCommandDetail>).detail));
+    type(el, 'mysql -puserpw -P 6033 -e "SELECT 1"');
+    await el.updateComplete;
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.command).toContain('-p***');
+    expect(seen[0]!.command).toContain('-P 6033');
+    expect(seen[0]!.command).not.toContain('userpw');
+    expect(seen[0]!.status).toBe(0);
+  });
+});
+
+describe('rejected execLine still grades (Robot Reviews SEMTEX-071)', () => {
+  it('a rejecting exec dispatches sem-shell:command with status 1', async () => {
+    const proto = TerminalCore.prototype as unknown as Record<string, unknown>;
+    const original = proto['execLine'];
+    proto['execLine'] = function () {
+      return Promise.reject(new Error('boom'));
+    };
+    try {
+      const el = await attach({ plugins: 'sqlsim' });
+      const seen: ShellCommandDetail[] = [];
+      el.addEventListener('sem-shell:command', (e) => seen.push((e as CustomEvent<ShellCommandDetail>).detail));
+      type(el, 'anything at all');
+      await el.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(seen).toHaveLength(1);
+      expect(seen[0]!.status).toBe(1);
+    } finally {
+      proto['execLine'] = original;
+    }
+  });
+});
+
+describe('unknown lab attribute (Robot Reviews SEMTEX-071)', () => {
+  it('prints a stderr line instead of failing silently', async () => {
+    const el = await attach({ plugins: 'sqlsim', lab: 'no-such-lab' });
+    const text = el.lines.map((line) => line.text).join('\n');
+    expect(text).toContain('unknown lab "no-such-lab"');
+  });
+});
+
+describe('checkpoint predicates fail closed (Robot Reviews SEMTEX-071)', () => {
+  it('a malformed string WHERE never matches and warns', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const sim = new ProxySqlSim();
+      // the malformed predicate must NOT fall through to match-all
+      const bad = evaluatePredicate(sim.db, {
+        table: 'mysql_servers',
+        layer: 'memory',
+        where: "hostname = 'db1.oops",
+        expect: 'exists',
+      });
+      expect(bad).toBe(false);
+      expect(warn).toHaveBeenCalled();
+      // and an absent-expect fails closed too (would otherwise pass!)
+      const absent = evaluatePredicate(sim.db, {
+        table: 'mysql_servers',
+        layer: 'memory',
+        where: "hostname = 'db1.oops",
+        expect: 'absent',
+      });
+      expect(absent).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe('backend session state (Robot Reviews SEMTEX-071)', () => {
+  it('UPDATEs persist across commands and resetBackends() restores the seed', () => {
+    resetBackends();
+    const update = runBackendSql("UPDATE users SET name = 'Grace Hopper' WHERE id = 2");
+    expect(update.ok).toBe(true);
+    expect(update.affected).toBe(1);
+    const read = runBackendSql('SELECT name FROM users WHERE id = 2');
+    expect(read.ok).toBe(true);
+    expect(read.rows[0]?.['name']).toBe('Grace Hopper');
+    resetBackends();
+    const fresh = runBackendSql('SELECT name FROM users WHERE id = 2');
+    expect(fresh.rows[0]?.['name']).toBe('Alan Turing');
   });
 });

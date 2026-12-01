@@ -102,3 +102,71 @@ describe('the admin grammar', () => {
     expect(toRuntime.ok).toBe(true);
   });
 });
+
+describe('aggregate SELECTs (Robot Reviews SEMTEX-071)', () => {
+  it('COUNT(*) counts the matching rows', () => {
+    const sim = new ProxySqlSim();
+    const all = sim.runSql('SELECT COUNT(*) FROM mysql_servers');
+    expect(all.ok).toBe(true);
+    expect(all.columns).toEqual(['COUNT(*)']);
+    expect(all.rows[0]?.['COUNT(*)']).toBe(2);
+  });
+
+  it('COUNT(*) honors WHERE; LIMIT does not clip the aggregate set', () => {
+    const sim = new ProxySqlSim();
+    const where = sim.runSql("SELECT COUNT(*) FROM mysql_servers WHERE status = 'ONLINE'");
+    expect(where.rows[0]?.['COUNT(*)']).toBe(1);
+    const limited = sim.runSql('SELECT COUNT(*) FROM mysql_servers LIMIT 1');
+    expect(limited.rows[0]?.['COUNT(*)']).toBe(2);
+  });
+
+  it('COUNT(col) skips NULLs', () => {
+    const sim = new ProxySqlSim();
+    sim.runSql('UPDATE mysql_servers SET comment = NULL WHERE server_id = 2');
+    const count = sim.runSql('SELECT COUNT(comment) FROM mysql_servers');
+    expect(count.ok).toBe(true);
+    expect(count.rows[0]?.['COUNT(comment)']).toBe(1);
+  });
+
+  it('SUM/MIN/MAX compute over the matching-row set', () => {
+    const sim = new ProxySqlSim();
+    expect(sim.runSql('SELECT SUM(weight) FROM mysql_servers').rows[0]?.['SUM(weight)']).toBe(2);
+    expect(sim.runSql('SELECT MIN(server_id) FROM mysql_servers').rows[0]?.['MIN(server_id)']).toBe(1);
+    expect(sim.runSql('SELECT MAX(server_id) FROM mysql_servers').rows[0]?.['MAX(server_id)']).toBe(2);
+  });
+
+  it('an alias wins for the column header', () => {
+    const sim = new ProxySqlSim();
+    const aliased = sim.runSql('SELECT COUNT(*) AS backends FROM mysql_servers');
+    expect(aliased.columns).toEqual(['backends']);
+    expect(aliased.rows[0]?.['backends']).toBe(2);
+  });
+
+  it('qualified columns aggregate (mysql_servers.weight)', () => {
+    const sim = new ProxySqlSim();
+    const q = sim.runSql('SELECT SUM(mysql_servers.weight) FROM mysql_servers');
+    expect(q.ok).toBe(true);
+    expect(q.rows[0]?.['SUM(weight)']).toBe(2);
+  });
+
+  it('a mixed aggregate + bare column is ERROR 1140', () => {
+    const sim = new ProxySqlSim();
+    const mixed = sim.runSql('SELECT hostname, COUNT(*) FROM mysql_servers');
+    expect(mixed.ok).toBe(false);
+    expect(mixed.error?.startsWith('ERROR 1140')).toBe(true);
+  });
+
+  it('SELECT @@port reports the admin plane (6032)', () => {
+    const sim = new ProxySqlSim();
+    const port = sim.runSql('SELECT @@port');
+    expect(port.ok).toBe(true);
+    expect(port.rows[0]?.['@@port']).toBe(6032);
+  });
+
+  it('SHOW DATABASES reflects the admin connection database', () => {
+    const sim = new ProxySqlSim();
+    const dbs = sim.runSql('SHOW DATABASES');
+    expect(dbs.ok).toBe(true);
+    expect(dbs.rows.map((r) => r['Database'])).toEqual(['main', 'disk', 'stats', 'myhgm']);
+  });
+});

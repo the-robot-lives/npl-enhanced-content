@@ -526,14 +526,20 @@ class Parser {
             return 'expected "," or ")" in the argument list';
           }
         }
+        // COUNT(*) normalizes to the dedicated `countStar` node so the
+        // executor's aggregate path sees it (a generic `func` node made
+        // SELECT COUNT(*) return NULL — Robot Reviews, SEMTEX-071).
+        if (upper === 'COUNT' && args.length === 1 && args[0].kind === 'star') {
+          return { kind: 'countStar', alias: null };
+        }
         return { kind: 'func', name: upper, args };
       }
-      // column reference (possibly qualified t.col — the qualifier is dropped)
-      if (this.#eatPunct('.')) {
-        const column = this.#identifier();
-        if (column === null) return 'expected a column name after "."';
-        return { kind: 'column', name: column };
-      }
+      // column reference — the tokenizer folds `t.col` into ONE ident (dots
+      // are ident characters), so split the qualifier back off (as
+      // #tableRef does) instead of looking the dotted name up literally.
+      const dotted = token.value.split('.');
+      if (dotted.length === 2) return { kind: 'column', name: dotted[1]! };
+      if (dotted.length > 2) return 'too many "." in the column name';
       return { kind: 'column', name: token.value };
     }
     if (token.type === 'punct' && token.value === '*') {
@@ -632,10 +638,15 @@ export function likeMatch(value: string, pattern: string): boolean {
 
 function evalFunc(expr: Extract<Expr, { kind: 'func' }>, env: EvalEnv): SimValue {
   switch (expr.name) {
-    case 'COUNT': {
-      // Only COUNT(*) is supported; the executor pre-computes it via the star arg.
-      return expr.args.length === 1 && expr.args[0].kind === 'star' ? (env.variables['__count__'] ?? null) : null;
-    }
+    case 'COUNT':
+    case 'SUM':
+    case 'MIN':
+    case 'MAX':
+      // Aggregates are computed by the executor over the matching-row set;
+      // in a per-row context they have no value. (Robot Reviews: the parser
+      // used to leave COUNT(*) as a generic func, so THIS branch was the
+      // whole answer and SELECT COUNT(*) returned NULL.)
+      return null;
     case 'VERSION':
       return env.variables['version'] ?? null;
     case 'DATABASE':

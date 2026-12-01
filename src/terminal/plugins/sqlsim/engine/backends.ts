@@ -12,6 +12,7 @@
  */
 
 import type { SimRow, SimTable, SimValue, TableRef, TableResolver } from './tables.js';
+import { cloneTable } from './tables.js';
 import { executeSql, type ExecutorHooks } from './proxysql.js';
 import type { SqlResult } from './sql.js';
 
@@ -22,8 +23,8 @@ export const MYSQL_VERSION = '8.0.36';
 export const PSQL_VERSION_STRING =
   'PostgreSQL 16.4 (Debian 16.4-1.pgdg120+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14) 12.2.0, 64-bit';
 
-/** The app database: one `users` table, two rows. */
-const USERS_TABLE: SimTable = {
+/** The pristine seed for the app database: one `users` table, two rows. */
+const USERS_TABLE_SEED: SimTable = {
   name: 'users',
   columns: ['id', 'name', 'email'],
   rows: [
@@ -32,11 +33,20 @@ const USERS_TABLE: SimTable = {
   ] satisfies SimRow[],
 };
 
+/** The live `users` table — per-session mutable state (Robot Reviews: a fresh
+ * copy per resolve meant UPDATE/DELETE results evaporated between commands). */
+let usersTable: SimTable = cloneTable(USERS_TABLE_SEED);
+
+/** Reset backend session state to the seed — tests and lab `reset()` call this. */
+export function resetBackends(): void {
+  usersTable = cloneTable(USERS_TABLE_SEED);
+}
+
 /** The flat MySQL backend — a one-table TableResolver. */
 export const mysqlBackend: TableResolver = {
   resolveTable(ref: TableRef): SimTable | null {
     if (ref.schema !== null && ref.schema !== 'app') return null;
-    return ref.name.toLowerCase() === 'users' ? { ...USERS_TABLE, rows: USERS_TABLE.rows.map((r) => ({ ...r })) } : null;
+    return ref.name.toLowerCase() === 'users' ? usersTable : null;
   },
   listTables(): string[] {
     return ['users'];
@@ -53,8 +63,8 @@ const MYSQL_HOOKS: ExecutorHooks = {
 };
 
 /** Run one statement against the MySQL backend (the 6033/3306 planes). */
-export function runBackendSql(sql: string): SqlResult {
-  return executeSql(sql, mysqlBackend, MYSQL_HOOKS);
+export function runBackendSql(sql: string, port = 6033): SqlResult {
+  return executeSql(sql, mysqlBackend, { ...MYSQL_HOOKS, port });
 }
 
 /** The `\dt` relations list psql prints (public | name | type | owner). */
@@ -78,5 +88,6 @@ export function runPsqlSql(sql: string): SqlResult {
   return executeSql(trimmed, mysqlBackend, {
     ...MYSQL_HOOKS,
     database: 'postgres',
+    port: 5432,
   });
 }

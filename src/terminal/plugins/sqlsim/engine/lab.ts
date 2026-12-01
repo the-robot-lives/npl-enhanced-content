@@ -139,6 +139,13 @@ export function evaluatePredicate(db: LayeredDb, predicate: LabPredicate): boole
   if (typeof where === 'string') {
     const parsed = parseStatement(`SELECT * FROM t WHERE ${where}`);
     const clause = typeof parsed === 'object' && parsed.type === 'select' ? parsed.where : null;
+    if (clause === null) {
+      // Fail CLOSED (Robot Reviews SEMTEX-071): a malformed checkpoint WHERE
+      // must never fall through to match-all — the checkpoint never passes
+      // and the author gets a console warning.
+      console.warn(`[sqlsim] checkpoint WHERE failed to parse; failing closed: ${where}`);
+      return false;
+    }
     matching = table.rows.filter((row) => rowMatches(clause, row, {})).length;
   } else if (where !== undefined) {
     matching = table.rows.filter((row) =>
