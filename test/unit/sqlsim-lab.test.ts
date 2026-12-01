@@ -129,13 +129,12 @@ describe('the add-backend lab (element-level e2e)', () => {
     expect(text).toContain('lab complete');
   });
 
-  it('the mount lines report the four sqlsim plugins', async () => {
+  it('the four sqlsim plugins mount (summary line counts them)', async () => {
     const el = await attach({ plugins: 'sqlsim' });
     const text = el.lines.map((line) => line.text).join('\n');
-    expect(text).toContain('plugin proxysql-admin');
-    expect(text).toContain('plugin mysql-sim');
-    expect(text).toContain('plugin psql-sim');
-    expect(text).toContain('plugin sqlsim-bash');
+    // develop's summary line: base 3 plugins + 4 sqlsim manifests = 7; the
+    // four manifests mount cleanly superseding pkg-net's curl/wget stubs.
+    expect(text).toContain('shell ready — 7 plugins, 10 packages, 99 commands (type help)');
     // and the parent loader never fetched a named token as a URL
     expect(el.lines.some((line) => line.text.includes('plugin sqlsim:'))).toBe(false);
   });

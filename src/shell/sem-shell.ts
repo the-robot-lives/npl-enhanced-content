@@ -242,7 +242,7 @@ export class SemShell extends SemTerminal {
     for (const manifest of sqlSimPlugins(core)) {
       const wanted = SemShell.#sqlsimTokens(SemShell.#rawPluginsStore.get(this) ?? '');
       if (!wanted.includes(manifest.name)) continue;
-      const mounted = core.mountPlugin(manifest);
+      const mounted = core.mountPlugin(manifest, { supersede: ['curl', 'wget'] });
       if (mounted.ok) {
         plugins += 1;
         commands += manifest.commands.length;
