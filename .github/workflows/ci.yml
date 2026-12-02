@@ -236,7 +236,11 @@ jobs:
       - name: Install mc
         run: |
           set -euo pipefail
-          curl -fsSL https://dl.min.io/client/mc/release/linux-amd64/mc -o /usr/local/bin/mc
+          # dl.min.io/client/mc/release/linux-amd64/mc now serves HTTP 410 Gone
+          # (MinIO retired the unversioned community download path, first seen
+          # on the 2026-12-02 release run 46804180941). Pin the current mc
+          # release asset from the minio/mc GitHub releases instead.
+          curl -fsSL https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z -o /usr/local/bin/mc
           chmod +x /usr/local/bin/mc
           mc --version
       - name: Publish
