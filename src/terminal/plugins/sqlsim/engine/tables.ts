@@ -3,8 +3,10 @@
  *
  * A `LayeredDb` holds three named layers — memory (ProxySQL's `main`
  * schema), runtime (the `runtime_*` mirrors) and disk (the `disk.*`
- * tables) — each a name → SimTable map. LOAD/SAVE move whole tables
- * between layers by deep copy, so a MEMORY write is invisible to RUNTIME
+ * tables) — each a name → SimTable map. LOAD/SAVE move tables between
+ * layers by deep copy — table groups whole; the variable groups swap only
+ * their name-prefix rows of `global_variables` (`mergeTableRows`) — so a
+ * MEMORY write is invisible to RUNTIME
  * reads until an explicit LOAD ... TO RUNTIME, and SAVE ... TO DISK is
  * what survives `restart()` — the three-layer semantics the ProxySQL
  * course teaches (recorded evidence: THERRO-098, memory_not_runtime /
@@ -77,6 +79,22 @@ export class LayeredDb implements TableResolver {
     const source = this.layers[from].get(table);
     if (!source) return;
     this.layers[to].set(table, cloneTable(source));
+  }
+
+  /**
+   * Prefix-scoped LOAD/SAVE (the variable groups): replace in `to` every
+   * row matching `pick` with deep copies of `from`'s matching rows; rows
+   * that don't match stay untouched. Returns how many rows swapped in.
+   */
+  mergeTableRows(from: LayerName, table: string, to: LayerName, pick: (row: SimRow) => boolean): number {
+    const source = this.layers[from].get(table);
+    const dest = this.layers[to].get(table);
+    if (!source || !dest) return 0;
+    const incoming = source.rows.filter(pick).map((row) => ({ ...row }));
+    const kept = dest.rows.filter((row) => !pick(row));
+    dest.rows.length = 0;
+    dest.rows.push(...kept, ...incoming);
+    return incoming.length;
   }
 
   putTable(layer: LayerName, table: SimTable): void {

@@ -7,9 +7,11 @@
  * engine/format.ts (printing lives in clients.ts), engine/clients.ts and
  * plugin.ts (consumers).
  * Invariants: memory/runtime/disk start consistent (boot = disk -> memory ->
- * runtime from one seed); LOAD/SAVE move whole tables between layers by deep
- * copy; only SAVE ... TO DISK survives `restart()`; stats tables are
- * regenerated on demand from live counters, never authoritative state.
+ * runtime from one seed); LOAD/SAVE move tables between layers by deep copy —
+ * table groups whole, the variable groups swap only their name-prefix rows of
+ * `global_variables` (VARIABLE families) — only SAVE ... TO DISK survives
+ * `restart()`; stats tables are regenerated on demand from live counters,
+ * never authoritative state.
  * 6033 routing lives in ProxySqlSim.routeQuery + engine/routing.ts
  * (SEMTEX-075).
  * Refreshed: SEMTEX-075.
@@ -18,6 +20,7 @@
 import {
   LayeredDb,
   cloneTable,
+  type LayerName,
   type SimRow,
   type SimTable,
   type SimValue,
@@ -49,16 +52,24 @@ export interface SqlSimOptions {
   dbfileBytes?: number;
 }
 
-/** The LOAD/SAVE group words, in parser order. */
-export type AdminGroup = 'SERVERS' | 'USERS' | 'QUERY RULES' | 'VARIABLES';
+/** The LOAD/SAVE groups, in parser order. The variable groups carry their family. */
+export type AdminGroup = 'SERVERS' | 'USERS' | 'QUERY RULES' | 'MYSQL VARIABLES' | 'ADMIN VARIABLES';
 
-/** kind -> the `main` table it moves. */
-const GROUP_TABLE: Record<AdminGroup, string> = {
+/** kind -> the `main` table it moves (whole-table groups). */
+const GROUP_TABLE: Partial<Record<AdminGroup, string>> = {
   SERVERS: 'mysql_servers',
   USERS: 'mysql_users',
   'QUERY RULES': 'mysql_query_rules',
-  VARIABLES: 'global_variables',
 };
+
+/** The variable groups: group -> the `global_variables` name prefix it owns. */
+const VARIABLE_PREFIX: Partial<Record<AdminGroup, string>> = {
+  'MYSQL VARIABLES': 'mysql-',
+  'ADMIN VARIABLES': 'admin-',
+};
+
+/** The schemas `SHOW TABLES FROM …` knows on the ProxySQL admin plane. */
+const PROXYSQL_SCHEMAS = ['main', 'memory', 'runtime', 'disk', 'stats', 'monitor', 'stats_history', 'myhgm'] as const;
 
 const CONFIG_TABLES = ['mysql_servers', 'mysql_users', 'mysql_query_rules', 'global_variables'] as const;
 
@@ -119,6 +130,7 @@ const SEED_VARIABLES: Array<[string, string]> = [
   ['mysql-monitor_read_only_interval', '1500'],
   ['mysql-poll_timeout', '2000'],
   ['mysql-queue_length', '700'],
+  ['mysql-query_digests', 'true'],
   ['mysql-query_processor_iterations', '0'],
   ['mysql-shun_on_failures', '5'],
   ['mysql-shun_recovery_time_sec', '10'],
@@ -241,32 +253,64 @@ export class ProxySqlSim implements TableResolver {
     return this.db.resolveTable(ref);
   }
 
-  /** `main` shows the memory tables AND the runtime mirrors (runtime_ spelling). */
+  /**
+   * `main` shows the memory tables AND the runtime mirrors (runtime_
+   * spelling) — bare SHOW TABLES and SHOW TABLES FROM main both get that
+   * union. `stats` lists the regenerated `stats_` tables; `monitor`,
+   * `stats_history` and `myhgm` are known ProxySQL schemas the sim
+   * acknowledges but does not model (empty lists). Unknown schemas never
+   * reach here — executeSql rejects them with ERROR 1049 first.
+   */
   listTables(schema?: string | null): string[] {
-    if (schema === 'memory' || schema === 'runtime' || schema === 'disk') return this.db.listTables(schema);
+    const key = schema === null || schema === undefined ? null : schema.toLowerCase();
+    if (key === 'memory' || key === 'runtime' || key === 'disk') return this.db.listTables(key);
     this.#refreshStats();
     const memory = this.db.listTables('memory');
     const runtime = this.db.listTables('runtime');
-    return [...new Set([...memory, ...runtime])].sort();
+    const union = [...new Set([...memory, ...runtime])].sort();
+    if (key === null || key === 'main') return union;
+    if (key === 'stats') return memory.filter((name) => name.startsWith('stats_')).sort();
+    if (key === 'monitor' || key === 'stats_history' || key === 'myhgm') return [];
+    return union;
   }
 
   /* ---------- LOAD / SAVE / restart ---------- */
 
+  /**
+   * Move one config group between layers. The variable groups swap only
+   * their name-prefix rows of `global_variables`; the table groups copy
+   * whole tables.
+   */
+  #moveGroup(kind: AdminGroup, from: LayerName, to: LayerName): void {
+    const prefix = VARIABLE_PREFIX[kind];
+    if (prefix !== undefined) {
+      this.db.mergeTableRows(from, 'global_variables', to, (row) => String(row.variable_name ?? '').startsWith(prefix));
+      return;
+    }
+    this.db.copyTable(from, GROUP_TABLE[kind]!, to);
+  }
+
   /** Copy one config group memory -> runtime (LOAD ... TO RUNTIME). */
   loadToRuntime(kind: AdminGroup): string[] {
-    this.db.copyTable('memory', GROUP_TABLE[kind], 'runtime');
+    this.#moveGroup(kind, 'memory', 'runtime');
     return ['Query OK, 0 rows affected (0.00 sec)'];
   }
 
   /** Copy one config group memory -> disk (SAVE ... TO DISK). */
   saveToDisk(kind: AdminGroup): string[] {
-    this.db.copyTable('memory', GROUP_TABLE[kind], 'disk');
+    this.#moveGroup(kind, 'memory', 'disk');
     return ['Query OK, 0 rows affected (0.00 sec)'];
   }
 
   /** Copy one config group disk -> memory (LOAD ... FROM DISK). */
   loadFromDisk(kind: AdminGroup): string[] {
-    this.db.copyTable('disk', GROUP_TABLE[kind], 'memory');
+    this.#moveGroup(kind, 'disk', 'memory');
+    return ['Query OK, 0 rows affected (0.00 sec)'];
+  }
+
+  /** Copy one config group runtime -> memory (SAVE ... FROM RUNTIME; RUN/MEM aliases). */
+  saveFromRuntime(kind: AdminGroup): string[] {
+    this.#moveGroup(kind, 'runtime', 'memory');
     return ['Query OK, 0 rows affected (0.00 sec)'];
   }
 
@@ -326,6 +370,7 @@ export class ProxySqlSim implements TableResolver {
       loadToRuntime: (kind) => this.loadToRuntime(kind),
       saveToDisk: (kind) => this.saveToDisk(kind),
       loadFromDisk: (kind) => this.loadFromDisk(kind),
+      saveFromRuntime: (kind) => this.saveFromRuntime(kind),
     });
   }
 }
@@ -342,6 +387,8 @@ export interface ExecutorHooks {
   loadToRuntime: ((kind: AdminGroup) => string[]) | null;
   saveToDisk: ((kind: AdminGroup) => string[]) | null;
   loadFromDisk: ((kind: AdminGroup) => string[]) | null;
+  /** Runtime -> memory (SAVE ... FROM RUNTIME and its RUN/MEM aliases). */
+  saveFromRuntime: ((kind: AdminGroup) => string[]) | null;
   /** The client-facing port `SELECT @@port` reports (admin sims pass 6032). */
   port?: number;
 }
@@ -373,7 +420,13 @@ export function executeSql(sql: string, resolver: TableResolver, hooks: Executor
       return executeDelete(parsed, resolver, variables);
     case 'showTables': {
       const schema = parsed.schema ?? null;
-      const layer = schema === 'runtime' ? 'runtime' : schema === 'disk' ? 'disk' : schema === 'main' ? null : schema;
+      const key = schema === null ? null : schema.toLowerCase();
+      // Unknown schemas are ERROR 1049 on the ProxySQL admin plane; the
+      // flat MySQL/Postgres backends (database != 'main') keep their own rules.
+      if (hooks.database === 'main' && key !== null && !PROXYSQL_SCHEMAS.includes(key as (typeof PROXYSQL_SCHEMAS)[number])) {
+        return errorResult(`ERROR 1049 (42000): Unknown database '${schema}'`, sqlHint());
+      }
+      const layer = key === 'runtime' ? 'runtime' : key === 'disk' ? 'disk' : key === 'main' ? null : key;
       const names = resolver.listTables(layer);
       const column = `Tables_in_${schema ?? hooks.database}`;
       return rowsResult([column], names.map((name) => ({ [column]: name })));
@@ -398,6 +451,10 @@ export function executeSql(sql: string, resolver: TableResolver, hooks: Executor
       }
       if (parsed.verb === 'save' && parsed.target === 'disk' && hooks.saveToDisk) {
         void hooks.saveToDisk(parsed.group as AdminGroup);
+        return okResult();
+      }
+      if (parsed.verb === 'save' && parsed.target === 'runtime' && hooks.saveFromRuntime) {
+        void hooks.saveFromRuntime(parsed.group as AdminGroup);
         return okResult();
       }
       return sqlError.parse(sql);
@@ -609,6 +666,6 @@ function executeDelete(
 function sqlHint(): string {
   return (
     'hint: this simulator supports SELECT/INSERT/UPDATE/DELETE, SHOW TABLES [FROM schema], ' +
-    'SELECT @@version, and LOAD/SAVE MYSQL {SERVERS|USERS|QUERY RULES|VARIABLES} TO/FROM RUNTIME/DISK'
+    'SELECT @@version, and LOAD/SAVE [MYSQL|ADMIN] {SERVERS|USERS|QUERY RULES|VARIABLES} TO/FROM RUNTIME/DISK (aliases RUN, MEM)'
   );
 }

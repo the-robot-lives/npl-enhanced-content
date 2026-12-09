@@ -12,9 +12,7 @@
  *   DELETE FROM [schema.]table [WHERE …]
  *   SHOW TABLES [FROM|IN schema]
  *   SHOW DATABASES
- *   LOAD MYSQL {SERVERS|USERS|QUERY RULES|VARIABLES} TO RUNTIME
- *   LOAD MYSQL {…} FROM DISK
- *   SAVE MYSQL {…} TO DISK
+ *   LOAD|SAVE [MYSQL|ADMIN] {SERVERS|USERS|QUERY RULES|VARIABLES} TO/FROM RUNTIME/DISK (aliases RUN, MEM)
  *
  * WHERE supports =, !=, <>, <, >, <=, >=, LIKE, IS [NOT] NULL, AND, OR,
  * parentheses, numbers, quoted strings and NULL. Anything outside the
@@ -384,8 +382,10 @@ class Parser {
 
   #admin(): SqlStatement | string {
     const verb = String(this.#tokens[this.#pos - 1].value).toUpperCase() === 'LOAD' ? 'load' : 'save';
-    // LOAD MYSQL SERVERS TO RUNTIME — MYSQL is optional grammar noise.
-    this.#eatKeyword('MYSQL');
+    // Optional family prefix word: LOAD MYSQL SERVERS … / LOAD ADMIN VARIABLES …
+    let family: string | null = null;
+    if (this.#eatKeyword('MYSQL')) family = 'MYSQL';
+    else if (this.#eatKeyword('ADMIN')) family = 'ADMIN';
     const words: string[] = [];
     for (;;) {
       const word = this.#identifier();
@@ -399,15 +399,30 @@ class Parser {
         break;
       }
     }
-    let group = words.filter((w) => w !== 'TO' && w !== 'FROM' && w !== 'RUNTIME' && w !== 'DISK' && w !== 'CONFIG').join(' ');
+    const connectorIdx = words.findIndex((w) => w === 'TO' || w === 'FROM');
+    const rawGroup = (connectorIdx === -1 ? words : words.slice(0, connectorIdx)).join(' ');
+    let group = rawGroup;
+    if (family === 'ADMIN') {
+      // ADMIN owns the admin-* variable family; there is no ADMIN SERVERS.
+      if (rawGroup !== 'VARIABLES') return `unknown LOAD/SAVE group "ADMIN ${rawGroup}" (ADMIN owns VARIABLES only)`;
+      group = 'ADMIN VARIABLES';
+    } else if (rawGroup === 'VARIABLES') {
+      // Bare VARIABLES is the documented MYSQL family (LOAD MYSQL VARIABLES …).
+      group = 'MYSQL VARIABLES';
+    }
     let target: 'runtime' | 'disk' | null = null;
     let connector: 'TO' | 'FROM' | null = null;
-    const idx = words.findIndex((w) => w === 'TO' || w === 'FROM');
-    if (idx !== -1) {
-      connector = words[idx] as 'TO' | 'FROM';
-      const rest = words.slice(idx + 1).join(' ');
-      if (rest === 'RUNTIME') target = 'runtime';
+    if (connectorIdx !== -1) {
+      connector = words[connectorIdx] as 'TO' | 'FROM';
+      const rest = words.slice(connectorIdx + 1).join(' ');
+      // RUNTIME/RUN are one layer; ProxySQL abbreviates MEMORY as MEM, and the
+      // FROM-side spellings (RUNTIME/RUN/MEMORY/MEM) all read the runtime layer.
+      if (rest === 'RUNTIME' || rest === 'RUN') target = 'runtime';
       else if (rest === 'DISK') target = 'disk';
+      else if (rest === 'MEMORY' || rest === 'MEM') target = connector === 'FROM' ? 'runtime' : null;
+    }
+    if (verb === 'load' && connector === 'FROM' && target === 'runtime') {
+      return 'runtime -> memory is SAVE … FROM RUNTIME — LOAD reads FROM DISK or pushes TO RUNTIME';
     }
     if (verb === 'load' && target === null) {
       return 'LOAD wants TO RUNTIME or FROM DISK after the group';
@@ -415,12 +430,15 @@ class Parser {
     if (verb === 'load' && connector === 'TO' && target === 'disk') {
       return 'LOAD reads TO RUNTIME or FROM DISK — SAVE … TO DISK writes to disk';
     }
-    if (verb === 'save' && (connector !== 'TO' || target !== 'disk')) {
+    if (verb === 'save' && connector === 'TO' && target !== 'disk') {
       return 'SAVE writes TO DISK (SAVE … TO DISK)';
     }
-    const known = ['SERVERS', 'USERS', 'QUERY RULES', 'VARIABLES'];
+    if (verb === 'save' && connector === 'FROM' && target !== 'runtime') {
+      return 'SAVE reads FROM RUNTIME (SAVE … FROM RUNTIME) or writes TO DISK (SAVE … TO DISK)';
+    }
+    const known = ['SERVERS', 'USERS', 'QUERY RULES', 'MYSQL VARIABLES', 'ADMIN VARIABLES'];
     if (!known.includes(group)) {
-      return `unknown LOAD/SAVE group "${group}" (want ${known.join(' | ')})`;
+      return `unknown LOAD/SAVE group "${rawGroup}" (want ${known.join(' | ')})`;
     }
     if (target === null) return 'want TO RUNTIME or TO DISK after the group';
     return { type: 'admin', verb, group, target };
@@ -669,7 +687,7 @@ export function rowMatches(where: Expr | null, row: SimRow, variables: Record<st
 
 const SUPPORT_HINT =
   'hint: this simulator supports SELECT/INSERT/UPDATE/DELETE, SHOW TABLES [FROM schema], ' +
-  'SELECT @@version, and LOAD/SAVE MYSQL {SERVERS|USERS|QUERY RULES|VARIABLES} TO/FROM RUNTIME/DISK';
+  'SELECT @@version, and LOAD/SAVE [MYSQL|ADMIN] {SERVERS|USERS|QUERY RULES|VARIABLES} TO/FROM RUNTIME/DISK (aliases RUN, MEM)';
 
 /** Error helpers in the real client's voice. */
 export const sqlError = {
