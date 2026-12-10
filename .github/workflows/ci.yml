@@ -233,42 +233,61 @@ jobs:
           }
           writeFileSync('cdn-payload/sri-manifest.json', JSON.stringify(out, null, 2) + '\n');
           NODE
-      - name: Install mc
-        run: |
-          set -euo pipefail
-          # dl.min.io/client/mc/release/linux-amd64/mc now serves HTTP 410 Gone
-          # (MinIO retired the unversioned community download path, first seen
-          # on the 2026-12-02 release run 46804180941). Pin the current mc
-          # release asset from the minio/mc GitHub releases instead.
-          curl -fsSL https://github.com/minio/mc/releases/download/RELEASE.2025-08-13T08-35-41Z/mc.linux-amd64.RELEASE.2025-08-13T08-35-41Z -o /usr/local/bin/mc
-          chmod +x /usr/local/bin/mc
-          mc --version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install S3 transport
+        run: python3 -m pip install boto3==1.40.20
+      # Publish through Cloudflare Access: minio.noizu.com answers anonymous
+      # requests with a 302 to the Access login page (every publish since
+      # 2026-12-02 failed this way). scripts/cdn-s3.py (ported from tobor-kit)
+      # signs S3 requests with the MinIO keys (CDN_MINIO_ACCESS_KEY /
+      # CDN_MINIO_SECRET_KEY) and adds the CF-Access service-token headers
+      # (CF_ACCESS_CLIENT_ID / CF_ACCESS_CLIENT_SECRET) after signing.
       - name: Publish
         env:
-          CDN_MINIO_URL: ${{ secrets.CDN_MINIO_URL }}
-          CDN_MINIO_ACCESS_KEY: ${{ secrets.CDN_MINIO_ACCESS_KEY }}
-          CDN_MINIO_SECRET_KEY: ${{ secrets.CDN_MINIO_SECRET_KEY }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.CDN_MINIO_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CDN_MINIO_SECRET_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_EC2_METADATA_DISABLED: 'true'
           VERSION: ${{ steps.payload.outputs.version }}
         run: |
           set -euo pipefail
-          mc alias set cdn "$CDN_MINIO_URL" "$CDN_MINIO_ACCESS_KEY" "$CDN_MINIO_SECRET_KEY"
-
-          TARGET="cdn/${CDN_BUCKET}/${VERSION}"
-          if [ -n "$(mc ls --quiet "$TARGET/" 2>/dev/null || true)" ]; then
-            echo "::notice::${VERSION} already published — versioned prefix is immutable, skipping."
+          S3=(python3 scripts/cdn-s3.py --endpoint-url https://minio.noizu.com)
+          IMMUTABLE='public,max-age=31536000,immutable'
+          ALIAS='public,max-age=300'
+          BUCKET="$CDN_BUCKET"
+          # Immutable versioned prefix: probe the release marker (sri-manifest.json,
+          # uploaded last) through the authenticated S3 API — anonymous HTTP can be
+          # answered by the edge and is not evidence of object presence.
+          MARKER=$(mktemp); PROBE_ERR=$(mktemp)
+          trap 'rm -f "$MARKER" "$PROBE_ERR"' EXIT
+          if "${S3[@]}" s3api get-object --bucket "$BUCKET" --key "$VERSION/sri-manifest.json" "$MARKER" >/dev/null 2>"$PROBE_ERR"; then
+            cmp --silent cdn-payload/sri-manifest.json "$MARKER" || {
+              echo "::error::Version $VERSION is already published with different contents — versioned prefixes are immutable; bump the version." >&2
+              exit 1
+            }
+            echo "::notice::${VERSION} already published — versioned prefix is immutable, skipping upload."
+          elif grep -Eq '\(NoSuchKey\)|\(404\)' "$PROBE_ERR"; then
+            # Chunks and entries first, the SRI manifest last: a consumer reading
+            # the manifest never sees an entry whose files are missing, and a
+            # retried interrupted run recovers instead of half-overwriting.
+            "${S3[@]}" s3 sync cdn-payload/ "s3://$BUCKET/$VERSION/" --exclude 'sri-manifest.json' --cache-control "$IMMUTABLE" --only-show-errors
+            "${S3[@]}" s3 cp cdn-payload/sri-manifest.json "s3://$BUCKET/$VERSION/sri-manifest.json" --content-type application/json --cache-control "$IMMUTABLE" --only-show-errors
           else
-            mc mirror --overwrite \
-              --attr "Cache-Control=public,max-age=31536000,immutable" \
-              cdn-payload/ "$TARGET/"
+            echo 'Unable to inspect the versioned prefix through the authenticated S3 API.' >&2
+            cat "$PROBE_ERR" >&2
+            exit 1
           fi
-
-          # latest/ must NOT be immutable — it moves on every release.
-          mc mirror --overwrite --remove \
-            --attr "Cache-Control=public,max-age=300" \
-            cdn-payload/ "cdn/${CDN_BUCKET}/latest/"
-
-          mc ls --recursive "cdn/${CDN_BUCKET}/${VERSION}/"
-          mc ls --recursive "cdn/${CDN_BUCKET}/latest/"
+          # latest/ must NOT be immutable — it moves on every release. --delete
+          # drops chunks the payload no longer ships; the excluded manifest is
+          # protected from deletion and re-uploaded last.
+          "${S3[@]}" s3 sync cdn-payload/ "s3://$BUCKET/latest/" --delete --exclude 'sri-manifest.json' --cache-control "$ALIAS" --only-show-errors
+          "${S3[@]}" s3 cp cdn-payload/sri-manifest.json "s3://$BUCKET/latest/sri-manifest.json" --content-type application/json --cache-control "$ALIAS" --only-show-errors
+          "${S3[@]}" s3 ls "s3://$BUCKET/$VERSION/" --recursive
+          "${S3[@]}" s3 ls "s3://$BUCKET/latest/" --recursive
   ci-timing:
     # PR-run timing tracker (fleet standard). Warn-only: never blocks.
     # Thresholds are repo/org Variables PR_STEP_MAX_MINUTES / PR_RUN_MAX_MINUTES, defaults 4/7.
