@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-10
+- **release: 0.9.7 — sqlsim checkpoint-fresh stats, active-only rule loads, full rule columns, cluster objects (#128).** Version bump 0.9.6 → 0.9.7 carrying #128's sqlsim engine fixes (checkpoint-fresh `stats_mysql_*` reads, active-only rule loads, full rule columns, cluster objects in the simulator engines) with new unit coverage (`sqlsim-gaps`, `sqlsim-cluster`, `sqlsim-admin-vars`).
 - **feat(ci): publish-cdn through Cloudflare Access (#127).** Every publish since 2026-12-02 failed because `minio.noizu.com` sits behind Cloudflare Access and `mc` got a 302 to the Access login page (the #121 mc-410 fix addressed a different regression and couldn't help). Ported tobor-kit's pattern: new `scripts/cdn-s3.py` signs S3 requests with the MinIO keys (SigV4) and injects `CF-Access-Client-Id`/`-Secret` headers after signing via a boto3 `before-send` hook, host-locked to `minio.noizu.com`, errors print only S3 codes. New repo secrets `CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET` carry a dedicated Access service token ("semtext CDN publisher (npl-enhanced-content CI)", terraform zero-trust `cloudflare-access-semtext-cdn.tf`, wired into the MinIO Access app's `additional_policy_ids`); `CDN_MINIO_ACCESS_KEY`/`CDN_MINIO_SECRET_KEY` reused unchanged. Workflow: mc replaced by setup-python 3.12 + boto3 1.40.20; object layout unchanged (immutable `<version>/` with identical-payload skip + refuse-overwrite, mutable `latest/` with `sync --delete`, SRI manifest uploaded last as the release marker).
 
 ## 2026-12-02
