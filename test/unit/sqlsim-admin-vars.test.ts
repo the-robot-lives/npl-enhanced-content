@@ -110,8 +110,11 @@ describe('SHOW TABLES knows the ProxySQL schemas', () => {
     expect(showTables(sim, 'SHOW TABLES FROM stats')).toEqual([
       'stats_mysql_connection_pool',
       'stats_mysql_global',
+      'stats_mysql_prepared_statements_info',
       'stats_mysql_query_digest',
       'stats_mysql_query_rules',
+      'stats_proxysql_servers_checksums',
+      'stats_proxysql_servers_metrics',
     ]);
   });
 
