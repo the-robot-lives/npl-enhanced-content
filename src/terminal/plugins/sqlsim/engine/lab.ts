@@ -52,6 +52,7 @@ export class LabRunner {
   readonly passedIds = new Set<string>();
   readonly #el: HTMLElement;
   readonly #db: LayeredDb;
+  readonly #sim: ProxySqlSim;
   readonly #spec: LabSpec;
   readonly #announce: LabAnnounce | null;
   #complete = false;
@@ -59,6 +60,7 @@ export class LabRunner {
   constructor(el: HTMLElement, sim: ProxySqlSim, spec: LabSpec, announce: LabAnnounce | null = null) {
     this.#el = el;
     this.#db = sim.db;
+    this.#sim = sim;
     this.#spec = spec;
     this.#announce = announce;
   }
@@ -70,6 +72,10 @@ export class LabRunner {
     if (this.#complete) return;
     for (const checkpoint of this.#spec.checkpoints) {
       if (this.passedIds.has(checkpoint.id)) continue;
+      // Stats tables are regenerated from live counters on demand — refresh
+      // before any checkpoint reads one, so it grades FRESH counters without
+      // the learner first making an admin read.
+      if (checkpoint.predicate.table.startsWith('stats_')) this.#sim.refreshStats();
       if (evaluatePredicate(this.#db, checkpoint.predicate)) {
         this.passedIds.add(checkpoint.id);
         const detail: CheckpointDetail = { id: checkpoint.id, label: checkpoint.label, passed: true, contractVersion: LAB_CONTRACT_VERSION };

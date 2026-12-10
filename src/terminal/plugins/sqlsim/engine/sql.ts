@@ -12,7 +12,7 @@
  *   DELETE FROM [schema.]table [WHERE …]
  *   SHOW TABLES [FROM|IN schema]
  *   SHOW DATABASES
- *   LOAD|SAVE [MYSQL|ADMIN] {SERVERS|USERS|QUERY RULES|VARIABLES} TO/FROM RUNTIME/DISK (aliases RUN, MEM)
+ *   LOAD|SAVE [MYSQL|ADMIN] {SERVERS|USERS|QUERY RULES|PROXYSQL SERVERS|VARIABLES} TO/FROM RUNTIME/DISK (aliases RUN, MEM)
  *
  * WHERE supports =, !=, <>, <, >, <=, >=, LIKE, IS [NOT] NULL, AND, OR,
  * parentheses, numbers, quoted strings and NULL. Anything outside the
@@ -436,7 +436,7 @@ class Parser {
     if (verb === 'save' && connector === 'FROM' && target !== 'runtime') {
       return 'SAVE reads FROM RUNTIME (SAVE … FROM RUNTIME) or writes TO DISK (SAVE … TO DISK)';
     }
-    const known = ['SERVERS', 'USERS', 'QUERY RULES', 'MYSQL VARIABLES', 'ADMIN VARIABLES'];
+    const known = ['SERVERS', 'USERS', 'QUERY RULES', 'PROXYSQL SERVERS', 'MYSQL VARIABLES', 'ADMIN VARIABLES'];
     if (!known.includes(group)) {
       return `unknown LOAD/SAVE group "${rawGroup}" (want ${known.join(' | ')})`;
     }
