@@ -60,6 +60,7 @@ const MYSQL_HOOKS: ExecutorHooks = {
   loadToRuntime: null,
   saveToDisk: null,
   loadFromDisk: null,
+  saveFromRuntime: null,
 };
 
 /** Run one statement against the MySQL backend (the 6033/3306 planes). */

@@ -112,6 +112,7 @@ export function runMysql(args: string[], sim: ProxySqlSim): ClientOutput {
       loadToRuntime: (kind: AdminGroup) => sim.loadToRuntime(kind),
       saveToDisk: (kind: AdminGroup) => sim.saveToDisk(kind),
       loadFromDisk: (kind: AdminGroup) => sim.loadFromDisk(kind),
+      saveFromRuntime: (kind: AdminGroup) => sim.saveFromRuntime(kind),
     }), out, batch, noHeaders) as ClientOutput;
   }
   if (port === 6033) {

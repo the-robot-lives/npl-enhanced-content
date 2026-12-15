@@ -7,9 +7,11 @@
  * engine/format.ts (printing lives in clients.ts), engine/clients.ts and
  * plugin.ts (consumers).
  * Invariants: memory/runtime/disk start consistent (boot = disk -> memory ->
- * runtime from one seed); LOAD/SAVE move whole tables between layers by deep
- * copy; only SAVE ... TO DISK survives `restart()`; stats tables are
- * regenerated on demand from live counters, never authoritative state.
+ * runtime from one seed); LOAD/SAVE move tables between layers by deep copy —
+ * table groups whole, the variable groups swap only their name-prefix rows of
+ * `global_variables` (VARIABLE families) — only SAVE ... TO DISK survives
+ * `restart()`; stats tables are regenerated on demand from live counters,
+ * never authoritative state.
  * 6033 routing lives in ProxySqlSim.routeQuery + engine/routing.ts
  * (SEMTEX-075).
  * Refreshed: SEMTEX-075.
@@ -18,6 +20,7 @@
 import {
   LayeredDb,
   cloneTable,
+  type LayerName,
   type SimRow,
   type SimTable,
   type SimValue,
@@ -49,22 +52,137 @@ export interface SqlSimOptions {
   dbfileBytes?: number;
 }
 
-/** The LOAD/SAVE group words, in parser order. */
-export type AdminGroup = 'SERVERS' | 'USERS' | 'QUERY RULES' | 'VARIABLES';
+/** The LOAD/SAVE groups, in parser order. The variable groups carry their family. */
+export type AdminGroup =
+  | 'SERVERS'
+  | 'USERS'
+  | 'QUERY RULES'
+  | 'PROXYSQL SERVERS'
+  | 'MYSQL VARIABLES'
+  | 'ADMIN VARIABLES';
 
-/** kind -> the `main` table it moves. */
-const GROUP_TABLE: Record<AdminGroup, string> = {
+/** kind -> the `main` table it moves (whole-table groups). */
+const GROUP_TABLE: Partial<Record<AdminGroup, string>> = {
   SERVERS: 'mysql_servers',
   USERS: 'mysql_users',
   'QUERY RULES': 'mysql_query_rules',
-  VARIABLES: 'global_variables',
+  'PROXYSQL SERVERS': 'proxysql_servers',
 };
 
-const CONFIG_TABLES = ['mysql_servers', 'mysql_users', 'mysql_query_rules', 'global_variables'] as const;
+/** The variable groups: group -> the `global_variables` name prefix it owns. */
+const VARIABLE_PREFIX: Partial<Record<AdminGroup, string>> = {
+  'MYSQL VARIABLES': 'mysql-',
+  'ADMIN VARIABLES': 'admin-',
+};
+
+/** The schemas `SHOW TABLES FROM …` knows on the ProxySQL admin plane. */
+const PROXYSQL_SCHEMAS = ['main', 'memory', 'runtime', 'disk', 'stats', 'monitor', 'stats_history', 'myhgm'] as const;
+
+const CONFIG_TABLES = ['mysql_servers', 'mysql_users', 'mysql_query_rules', 'proxysql_servers', 'global_variables'] as const;
 
 const SERVER_COLUMNS = ['server_id', 'hostgroup_id', 'hostname', 'port', 'status', 'weight', 'comment'];
 const USER_COLUMNS = ['username', 'backend', 'frontend', 'default_hostgroup', 'transaction_persistent'];
-const RULE_COLUMNS = ['rule_id', 'active', 'match_digest', 'match_pattern', 'destination_hostgroup', 'apply'];
+/** The documented `proxysql_servers` (cluster peers) columns, in table order. */
+const PROXYSQL_SERVER_COLUMNS = ['hostname', 'port', 'weight', 'comment'];
+
+/**
+ * The documented `mysql_query_rules` columns (ProxySQL 2.x table reference),
+ * in table order. `flagOUT` deliberately absent — it lives on
+ * `mysql_query_rules_fast_routing`, not this table.
+ */
+const RULE_COLUMNS = [
+  'rule_id',
+  'active',
+  'username',
+  'schemaname',
+  'flagIN',
+  'client_addr',
+  'proxy_addr',
+  'proxy_port',
+  'digest',
+  'match_digest',
+  'match_pattern',
+  'negate_match_pattern',
+  're_modifiers',
+  'destination_hostgroup',
+  'cache_ttl',
+  'cache_empty_result',
+  'cache_timeout',
+  'reconnect',
+  'timeout',
+  'retries',
+  'delay',
+  'next_query_flagIN',
+  'mirror_flagOUT',
+  'mirror_hostgroup',
+  'error_msg',
+  'OK_msg',
+  'sticky_conn',
+  'multiplex',
+  'gtid_from_hostgroup',
+  'log',
+  'apply',
+  'comment',
+  'replace_pattern',
+] as const;
+
+/** The columns the official CREATE TABLE gives a DEFAULT clause (everything else starts NULL). */
+const RULE_DEFAULTS: Record<string, SimValue> = {
+  active: 1,
+  flagIN: 0,
+  negate_match_pattern: 0,
+  re_modifiers: 'CASELESS',
+  destination_hostgroup: -1,
+  reconnect: 0,
+  retries: 1,
+  apply: 1,
+};
+
+/** One rule row with every documented column present (defaults where the table has them). */
+function ruleRow(row: SimRow): SimRow {
+  const out: SimRow = {};
+  for (const column of RULE_COLUMNS) out[column] = RULE_DEFAULTS[column] ?? null;
+  return { ...out, ...row };
+}
+
+/**
+ * The checksum modules ProxySQL tracks (module names use ProxySQL's spelling:
+ * `users`, `query_rules`). Each maps to the memory-layer table (plus a
+ * `variable_name` prefix for the two variable groups) whose rows the
+ * checksum is computed over.
+ */
+const CHECKSUM_MODULES: Record<string, { table: string; prefix?: string }> = {
+  mysql_servers: { table: 'mysql_servers' },
+  users: { table: 'mysql_users' },
+  query_rules: { table: 'mysql_query_rules' },
+  proxysql_servers: { table: 'proxysql_servers' },
+  mysql_variables: { table: 'global_variables', prefix: 'mysql-' },
+  admin_variables: { table: 'global_variables', prefix: 'admin-' },
+};
+
+/** AdminGroup -> the checksum module its runtime move recomputes. */
+const GROUP_MODULE: Record<AdminGroup, string> = {
+  SERVERS: 'mysql_servers',
+  USERS: 'users',
+  'QUERY RULES': 'query_rules',
+  'PROXYSQL SERVERS': 'proxysql_servers',
+  'MYSQL VARIABLES': 'mysql_variables',
+  'ADMIN VARIABLES': 'admin_variables',
+};
+
+/**
+ * Deterministic 32-bit FNV-1a, surfaced as the 8-hex-digit digest the
+ * ProxySQL-style checksum columns carry.
+ */
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+    hash >>>= 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
 
 const SEED_SERVERS: SimRow[] = [
   { server_id: 1, hostgroup_id: 0, hostname: 'db1.noizu.com', port: 3306, status: 'ONLINE', weight: 1, comment: '' },
@@ -76,9 +194,13 @@ const SEED_USERS: SimRow[] = [
   { username: 'user0', backend: 1, frontend: 1, default_hostgroup: 0, transaction_persistent: 1 },
 ];
 
+const SEED_PROXYSQL_SERVERS: SimRow[] = [
+  { hostname: 'cluster1.noizu.com', port: 6032, weight: 0, comment: '' },
+];
+
 const SEED_RULES: SimRow[] = [
-  { rule_id: 1, active: 1, match_digest: null, match_pattern: '^SELECT.*FOR\\s+UPDATE', destination_hostgroup: 1, apply: 1 },
-  { rule_id: 2, active: 1, match_digest: null, match_pattern: '^SELECT', destination_hostgroup: 0, apply: 1 },
+  ruleRow({ rule_id: 1, match_pattern: '^SELECT.*FOR\\s+UPDATE', destination_hostgroup: 1 }),
+  ruleRow({ rule_id: 2, match_pattern: '^SELECT', destination_hostgroup: 0 }),
 ];
 
 /** ~30 real ProxySQL variable names with plausible defaults. */
@@ -87,6 +209,15 @@ const SEED_VARIABLES: Array<[string, string]> = [
   ['admin-admin_credentials', 'admin:adminpw'],
   ['admin-admin_interface', '127.0.0.1:6032'],
   ['admin-checksum_utf8', 'false'],
+  ['admin-cluster_username', 'clusteradmin'],
+  ['admin-cluster_password', 'clusterpw'], // placeholder — no real credential
+  ['admin-cluster_check_interval_ms', '1000'],
+  ['admin-cluster_check_status_frequency', '10'],
+  ['admin-cluster_mysql_query_rules_diffs_before_sync', '1'],
+  ['admin-cluster_mysql_servers_diffs_before_sync', '1'],
+  ['admin-cluster_users_diffs_before_sync', '1'],
+  ['admin-cluster_proxysql_servers_diffs_before_sync', '1'],
+  ['admin-cluster_sync_restart', 'false'],
   ['admin-default_schema', 'information_schema'],
   ['admin-hash_passwords', 'true'],
   ['admin-interface', '0.0.0.0:6032'],
@@ -119,6 +250,7 @@ const SEED_VARIABLES: Array<[string, string]> = [
   ['mysql-monitor_read_only_interval', '1500'],
   ['mysql-poll_timeout', '2000'],
   ['mysql-queue_length', '700'],
+  ['mysql-query_digests', 'true'],
   ['mysql-query_processor_iterations', '0'],
   ['mysql-shun_on_failures', '5'],
   ['mysql-shun_recovery_time_sec', '10'],
@@ -136,6 +268,17 @@ interface StatsCounters {
   ruleHits: Map<number, number>;
   /** hostgroup -> query count, surfaced as stats_mysql_connection_pool.Queries. */
   poolQueries: Record<number, number>;
+  /** Per-command counters, surfaced as stats_mysql_global.Com_* rows. */
+  com: Record<string, number>;
+  /** Query_Cache_* counters in stats_mysql_global, driven by cached-rule traffic. */
+  cacheGets: number;
+  cacheGetsOk: number;
+  cacheSets: number;
+  cacheSetsOk: number;
+  cacheFlushes: number;
+  cachePurged: number;
+  /** Distinct cached digests, as Query_Cache_entries. */
+  cacheEntries: Set<string>;
 }
 
 export class ProxySqlSim implements TableResolver {
@@ -148,7 +291,23 @@ export class ProxySqlSim implements TableResolver {
   readonly userPassword: string;
   /** True after the first restart() — the save_disk_persist probe reads it. */
   restarted = false;
-  #stats: StatsCounters = { connectionsTotal: 41, questions: 1337, digests: [], ruleHits: new Map(), poolQueries: {} };
+  #stats: StatsCounters = {
+    connectionsTotal: 41,
+    questions: 1337,
+    digests: [],
+    ruleHits: new Map(),
+    poolQueries: {},
+    com: {},
+    cacheGets: 0,
+    cacheGetsOk: 0,
+    cacheSets: 0,
+    cacheSetsOk: 0,
+    cacheFlushes: 0,
+    cachePurged: 0,
+    cacheEntries: new Set(),
+  };
+  /** Per-module config checksums — the runtime `checksums_values` mirror. */
+  #checksums = new Map<string, { version: number; epoch: number; checksum: string }>();
 
   constructor(options: SqlSimOptions = {}) {
     this.version = options.version ?? '2.7.4-29-gbc3e363';
@@ -158,6 +317,7 @@ export class ProxySqlSim implements TableResolver {
     this.userUser = options.userUser ?? 'user0';
     this.userPassword = options.userPassword ?? 'userpw';
     this.#seed();
+    this.#recomputeAllChecksums();
   }
 
   /* ---------- seeding ---------- */
@@ -167,6 +327,11 @@ export class ProxySqlSim implements TableResolver {
     const servers: SimTable = { name: 'mysql_servers', columns: [...SERVER_COLUMNS], rows: SEED_SERVERS.map((r) => ({ ...r })) };
     const users: SimTable = { name: 'mysql_users', columns: [...USER_COLUMNS], rows: SEED_USERS.map((r) => ({ ...r })) };
     const rules: SimTable = { name: 'mysql_query_rules', columns: [...RULE_COLUMNS], rows: SEED_RULES.map((r) => ({ ...r })) };
+    const clusterPeers: SimTable = {
+      name: 'proxysql_servers',
+      columns: [...PROXYSQL_SERVER_COLUMNS],
+      rows: SEED_PROXYSQL_SERVERS.map((r) => ({ ...r })),
+    };
     const variables: SimTable = {
       name: 'global_variables',
       columns: ['variable_name', 'variable_value'],
@@ -175,7 +340,7 @@ export class ProxySqlSim implements TableResolver {
         variable_value: name === 'admin-version' ? this.version : value,
       })),
     };
-    const config = [servers, users, rules, variables];
+    const config = [servers, users, rules, clusterPeers, variables];
     for (const table of config) {
       this.db.putTable('memory', cloneTable(table));
       this.db.putTable('runtime', cloneTable(table));
@@ -197,6 +362,14 @@ export class ProxySqlSim implements TableResolver {
       ],
       ruleHits: new Map(),
       poolQueries: {},
+      com: {},
+      cacheGets: 0,
+      cacheGetsOk: 0,
+      cacheSets: 0,
+      cacheSetsOk: 0,
+      cacheFlushes: 0,
+      cachePurged: 0,
+      cacheEntries: new Set(),
     };
   }
 
@@ -229,9 +402,110 @@ export class ProxySqlSim implements TableResolver {
         { Variable_name: 'ConnTotal', Value: this.#stats.connectionsTotal },
         { Variable_name: 'ConnUsed', Value: 2 },
         { Variable_name: 'ConnFree', Value: 8 },
+        { Variable_name: 'Com_select', Value: this.#stats.com.select ?? 0 },
+        { Variable_name: 'Com_insert', Value: this.#stats.com.insert ?? 0 },
+        { Variable_name: 'Com_update', Value: this.#stats.com.update ?? 0 },
+        { Variable_name: 'Com_delete', Value: this.#stats.com.delete ?? 0 },
+        { Variable_name: 'Query_Cache_count_GET', Value: this.#stats.cacheGets },
+        { Variable_name: 'Query_Cache_count_GET_OK', Value: this.#stats.cacheGetsOk },
+        { Variable_name: 'Query_Cache_count_SET', Value: this.#stats.cacheSets },
+        { Variable_name: 'Query_Cache_count_SET_OK', Value: this.#stats.cacheSetsOk },
+        { Variable_name: 'Query_Cache_entries', Value: this.#stats.cacheEntries.size },
+        { Variable_name: 'Query_Cache_count_PURGED', Value: this.#stats.cachePurged },
       ],
     };
-    for (const table of [connPool, digest, ruleStats, global]) this.db.putTable('memory', cloneTable(table));
+    // Real ProxySQL shape, zero rows — the sim issues no prepared statements
+    // and no counters exist behind it, so nothing is fabricated here.
+    const prepared: SimTable = {
+      name: 'stats_mysql_prepared_statements_info',
+      columns: [
+        'global_counter',
+        'global_latency_us',
+        'this_thread_counter',
+        'this_thread_latency_us',
+        'username',
+        'schemaname',
+        'digest',
+        'digest_text',
+      ],
+      rows: [],
+    };
+    // Cluster peer stats: one row per seeded peer x checksum module. The peer
+    // list comes from the live memory-layer proxysql_servers rows (empty when
+    // the operator deleted them) — never fabricated.
+    const peers = this.db.getTable('memory', 'proxysql_servers')?.rows ?? [];
+    const peerChecksums: SimTable = {
+      name: 'stats_proxysql_servers_checksums',
+      columns: ['hostname', 'port', 'name', 'version', 'epoch', 'checksum'],
+      rows: peers.flatMap((peer) =>
+        [...this.#checksums.entries()].map(([name, s]) => ({
+          hostname: peer.hostname,
+          port: peer.port,
+          name,
+          version: s.version,
+          epoch: s.epoch,
+          checksum: s.checksum,
+        })),
+      ),
+    };
+    const peerMetrics: SimTable = {
+      name: 'stats_proxysql_servers_metrics',
+      columns: ['hostname', 'port', 'name', 'diff_check'],
+      rows: peers.flatMap((peer) =>
+        Object.keys(CHECKSUM_MODULES).map((name) => ({
+          hostname: peer.hostname,
+          port: peer.port,
+          name,
+          diff_check: 0 as const,
+        })),
+      ),
+    };
+    for (const table of [connPool, digest, ruleStats, global, prepared, peerChecksums, peerMetrics]) {
+      this.db.putTable('memory', cloneTable(table));
+    }
+  }
+
+  /** Public refresh for consumers that read stats tables without an admin read (LabRunner). */
+  refreshStats(): void {
+    this.#refreshStats();
+  }
+
+  /** The memory-layer rows one checksum module is computed over. */
+  #moduleRows(module: string): SimRow[] {
+    const spec = CHECKSUM_MODULES[module]!;
+    const rows = this.db.getTable('memory', spec.table)?.rows ?? [];
+    if (spec.prefix === undefined) return rows;
+    return rows.filter((row) => String(row.variable_name ?? '').startsWith(spec.prefix!));
+  }
+
+  /** Recompute one module's checksum (version always increments), then mirror into runtime. */
+  #recomputeChecksum(module: string): void {
+    const previous = this.#checksums.get(module);
+    this.#checksums.set(module, {
+      version: (previous?.version ?? 0) + 1,
+      epoch: Math.floor(Date.now() / 1000),
+      checksum: fnv1a(JSON.stringify(this.#moduleRows(module))),
+    });
+    this.#rebuildChecksumsTable();
+  }
+
+  /** Recompute every module (construction, restart). */
+  #recomputeAllChecksums(): void {
+    for (const module of Object.keys(CHECKSUM_MODULES)) this.#recomputeChecksum(module);
+  }
+
+  /** Rebuild the runtime-layer checksums_values mirror from #checksums. */
+  #rebuildChecksumsTable(): void {
+    this.db.putTable('runtime', {
+      name: 'checksums_values',
+      columns: ['name', 'version', 'epoch', 'checksum'],
+      rows: [...this.#checksums.entries()].map(([name, s]) => ({
+        name,
+        version: s.version,
+        epoch: s.epoch,
+        checksum: s.checksum,
+      })),
+    });
   }
 
   /* ---------- TableResolver ---------- */
@@ -241,39 +515,85 @@ export class ProxySqlSim implements TableResolver {
     return this.db.resolveTable(ref);
   }
 
-  /** `main` shows the memory tables AND the runtime mirrors (runtime_ spelling). */
+  /**
+   * `main` shows the memory tables AND the runtime mirrors (runtime_
+   * spelling) — bare SHOW TABLES and SHOW TABLES FROM main both get that
+   * union. `stats` lists the regenerated `stats_` tables; `monitor`,
+   * `stats_history` and `myhgm` are known ProxySQL schemas the sim
+   * acknowledges but does not model (empty lists). Unknown schemas never
+   * reach here — executeSql rejects them with ERROR 1049 first.
+   */
   listTables(schema?: string | null): string[] {
-    if (schema === 'memory' || schema === 'runtime' || schema === 'disk') return this.db.listTables(schema);
+    const key = schema === null || schema === undefined ? null : schema.toLowerCase();
+    if (key === 'memory' || key === 'runtime' || key === 'disk') return this.db.listTables(key);
     this.#refreshStats();
     const memory = this.db.listTables('memory');
     const runtime = this.db.listTables('runtime');
-    return [...new Set([...memory, ...runtime])].sort();
+    const union = [...new Set([...memory, ...runtime])].sort();
+    if (key === null || key === 'main') return union;
+    if (key === 'stats') return memory.filter((name) => name.startsWith('stats_')).sort();
+    if (key === 'monitor' || key === 'stats_history' || key === 'myhgm') return [];
+    return union;
   }
 
   /* ---------- LOAD / SAVE / restart ---------- */
 
+  /**
+   * Move one config group between layers. The variable groups swap only
+   * their name-prefix rows of `global_variables`; QUERY RULES into runtime
+   * loads only active=1 rules (runtime holds only loaded rules); the other
+   * table groups copy whole tables.
+   */
+  #moveGroup(kind: AdminGroup, from: LayerName, to: LayerName): void {
+    const prefix = VARIABLE_PREFIX[kind];
+    if (prefix !== undefined) {
+      this.db.mergeTableRows(from, 'global_variables', to, (row) => String(row.variable_name ?? '').startsWith(prefix));
+      return;
+    }
+    const table = GROUP_TABLE[kind]!;
+    if (kind === 'QUERY RULES' && to === 'runtime') {
+      const source = this.db.getTable(from, table);
+      if (source) {
+        this.db.putTable('runtime', {
+          name: table,
+          columns: [...source.columns],
+          rows: source.rows.filter((row) => row.active === 1).map((row) => ({ ...row })),
+        });
+      }
+      return;
+    }
+    this.db.copyTable(from, table, to);
+  }
+
   /** Copy one config group memory -> runtime (LOAD ... TO RUNTIME). */
   loadToRuntime(kind: AdminGroup): string[] {
-    this.db.copyTable('memory', GROUP_TABLE[kind], 'runtime');
+    this.#moveGroup(kind, 'memory', 'runtime');
+    this.#recomputeChecksum(GROUP_MODULE[kind]);
     return ['Query OK, 0 rows affected (0.00 sec)'];
   }
 
   /** Copy one config group memory -> disk (SAVE ... TO DISK). */
   saveToDisk(kind: AdminGroup): string[] {
-    this.db.copyTable('memory', GROUP_TABLE[kind], 'disk');
+    this.#moveGroup(kind, 'memory', 'disk');
     return ['Query OK, 0 rows affected (0.00 sec)'];
   }
 
   /** Copy one config group disk -> memory (LOAD ... FROM DISK). */
   loadFromDisk(kind: AdminGroup): string[] {
-    this.db.copyTable('disk', GROUP_TABLE[kind], 'memory');
+    this.#moveGroup(kind, 'disk', 'memory');
+    return ['Query OK, 0 rows affected (0.00 sec)'];
+  }
+
+  /** Copy one config group runtime -> memory (SAVE ... FROM RUNTIME; RUN/MEM aliases). */
+  saveFromRuntime(kind: AdminGroup): string[] {
+    this.#moveGroup(kind, 'runtime', 'memory');
     return ['Query OK, 0 rows affected (0.00 sec)'];
   }
 
   /**
    * ProxySQL restart: memory + runtime rebuild from disk — only SAVE ...
-   * TO DISK survives — and stats counters reset (fresh process).
-   * dbfileBytes is the file's size on disk and does not change.
+   * TO DISK survives — runtime rules rebuild active-only, and stats counters
+   * reset (fresh process). dbfileBytes is the file's size on disk and does not change.
    */
   restart(): void {
     const diskTables = CONFIG_TABLES.map((name) => this.db.getTable('disk', name)).filter((t): t is SimTable => t !== null);
@@ -285,7 +605,16 @@ export class ProxySqlSim implements TableResolver {
       this.db.putTable('memory', cloneTable(table));
       this.db.putTable('runtime', cloneTable(table));
     }
+    const rules = this.db.getTable('memory', 'mysql_query_rules');
+    if (rules) {
+      this.db.putTable('runtime', {
+        name: 'mysql_query_rules',
+        columns: [...rules.columns],
+        rows: rules.rows.filter((row) => row.active === 1).map((row) => ({ ...row })),
+      });
+    }
     this.#resetStats();
+    this.#recomputeAllChecksums();
     this.restarted = true;
   }
 
@@ -295,8 +624,9 @@ export class ProxySqlSim implements TableResolver {
    * match_pattern regexes; apply stops the chain) and fall back to the
    * user's runtime default_hostgroup. Updates stats_mysql_query_rules.hits,
    * the per-hostgroup stats_mysql_connection_pool.Queries counters and the
-   * stats_mysql_query_digest hostgroup attribution, so a LabRunner
-   * checkpoint can prove routing happened. Memory-only rules never route —
+   * stats_mysql_query_digest hostgroup attribution, and the stats_mysql_global
+   * Questions / Com_* / Query_Cache_* counters, so a LabRunner checkpoint can
+   * prove routing happened. Memory-only rules never route —
    * the three-layer lesson made observable.
    */
   routeQuery(sql: string, user: string): { hostgroup: number; ruleId: number | null } {
@@ -313,7 +643,24 @@ export class ProxySqlSim implements TableResolver {
     const existing = this.#stats.digests.find((d) => d.hostgroup === decision.hostgroup && d.digest_text === text);
     if (existing) existing.count_star += 1;
     else this.#stats.digests.push({ hostgroup: decision.hostgroup, digest_text: text, count_star: 1, sum_time: 0 });
-    return decision;
+    this.#stats.questions += 1;
+    const keyword = sql.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+    if (['select', 'insert', 'update', 'delete'].includes(keyword)) {
+      this.#stats.com[keyword] = (this.#stats.com[keyword] ?? 0) + 1;
+    }
+    if (decision.cacheTtl !== null) {
+      this.#stats.cacheGets += 1;
+      const key = `${decision.hostgroup}:${text}`;
+      if (this.#stats.cacheEntries.has(key)) {
+        this.#stats.cacheGetsOk += 1;
+      } else {
+        this.#stats.cacheSets += 1;
+        this.#stats.cacheSetsOk += 1;
+        this.#stats.cacheEntries.add(key);
+      }
+    }
+    // Keep the declared shape: cacheTtl drives the counters above, it is not part of the public decision.
+    return { hostgroup: decision.hostgroup, ruleId: decision.ruleId };
   }
 
   /** Run one statement against the simulated admin plane. */
@@ -326,7 +673,22 @@ export class ProxySqlSim implements TableResolver {
       loadToRuntime: (kind) => this.loadToRuntime(kind),
       saveToDisk: (kind) => this.saveToDisk(kind),
       loadFromDisk: (kind) => this.loadFromDisk(kind),
+      saveFromRuntime: (kind) => this.saveFromRuntime(kind),
+      rowDefaults: (table, row) => this.#ruleRowDefaults(table, row),
     });
+  }
+
+  /** INSERT defaults for mysql_query_rules: table DEFAULTs where the INSERT omitted a column, rule_id autoincremented past the current max. */
+  #ruleRowDefaults(table: SimTable, row: SimRow): void {
+    if (table.name !== 'mysql_query_rules') return;
+    for (const column of RULE_COLUMNS) {
+      if (column in row) continue;
+      row[column] = RULE_DEFAULTS[column] ?? null;
+    }
+    if (row.rule_id === undefined || row.rule_id === null) {
+      const maxId = table.rows.reduce((acc, r) => Math.max(acc, typeof r.rule_id === 'number' ? r.rule_id : 0), 0);
+      row.rule_id = maxId + 1;
+    }
   }
 }
 
@@ -342,6 +704,10 @@ export interface ExecutorHooks {
   loadToRuntime: ((kind: AdminGroup) => string[]) | null;
   saveToDisk: ((kind: AdminGroup) => string[]) | null;
   loadFromDisk: ((kind: AdminGroup) => string[]) | null;
+  /** Runtime -> memory (SAVE ... FROM RUNTIME and its RUN/MEM aliases). */
+  saveFromRuntime: ((kind: AdminGroup) => string[]) | null;
+  /** Fill a newly inserted row's table DEFAULTs (ProxySqlSim: mysql_query_rules). */
+  rowDefaults?: ((table: SimTable, row: SimRow) => void) | null;
   /** The client-facing port `SELECT @@port` reports (admin sims pass 6032). */
   port?: number;
 }
@@ -366,14 +732,20 @@ export function executeSql(sql: string, resolver: TableResolver, hooks: Executor
     case 'select':
       return executeSelect(parsed, resolver, variables);
     case 'insert':
-      return executeInsert(parsed, resolver);
+      return executeInsert(parsed, resolver, hooks);
     case 'update':
       return executeUpdate(parsed, resolver, variables);
     case 'delete':
       return executeDelete(parsed, resolver, variables);
     case 'showTables': {
       const schema = parsed.schema ?? null;
-      const layer = schema === 'runtime' ? 'runtime' : schema === 'disk' ? 'disk' : schema === 'main' ? null : schema;
+      const key = schema === null ? null : schema.toLowerCase();
+      // Unknown schemas are ERROR 1049 on the ProxySQL admin plane; the
+      // flat MySQL/Postgres backends (database != 'main') keep their own rules.
+      if (hooks.database === 'main' && key !== null && !PROXYSQL_SCHEMAS.includes(key as (typeof PROXYSQL_SCHEMAS)[number])) {
+        return errorResult(`ERROR 1049 (42000): Unknown database '${schema}'`, sqlHint());
+      }
+      const layer = key === 'runtime' ? 'runtime' : key === 'disk' ? 'disk' : key === 'main' ? null : key;
       const names = resolver.listTables(layer);
       const column = `Tables_in_${schema ?? hooks.database}`;
       return rowsResult([column], names.map((name) => ({ [column]: name })));
@@ -398,6 +770,10 @@ export function executeSql(sql: string, resolver: TableResolver, hooks: Executor
       }
       if (parsed.verb === 'save' && parsed.target === 'disk' && hooks.saveToDisk) {
         void hooks.saveToDisk(parsed.group as AdminGroup);
+        return okResult();
+      }
+      if (parsed.verb === 'save' && parsed.target === 'runtime' && hooks.saveFromRuntime) {
+        void hooks.saveFromRuntime(parsed.group as AdminGroup);
         return okResult();
       }
       return sqlError.parse(sql);
@@ -540,7 +916,7 @@ function itemName(item: Expr): string {
   return '?column?';
 }
 
-function executeInsert(stmt: Extract<SqlStatement, { type: 'insert' }>, resolver: TableResolver): SqlResult {
+function executeInsert(stmt: Extract<SqlStatement, { type: 'insert' }>, resolver: TableResolver, hooks: ExecutorHooks): SqlResult {
   const table = resolver.resolveTable(stmt.ref);
   if (table === null) return sqlError.unknownTable(stmt.ref);
   const columns = stmt.columns ?? table.columns;
@@ -558,11 +934,12 @@ function executeInsert(stmt: Extract<SqlStatement, { type: 'insert' }>, resolver
       );
     }
     const row: SimRow = {};
-    for (const column of table.columns) row[column] = null;
     columns.forEach((column, i) => {
       const key = table.columns.find((c) => c.toLowerCase() === column.toLowerCase())!;
       row[key] = tuple[i];
     });
+    if (hooks.rowDefaults) hooks.rowDefaults(table, row);
+    for (const column of table.columns) if (row[column] === undefined) row[column] = null;
     table.rows.push(row);
     rowNumber++;
   }
@@ -609,6 +986,6 @@ function executeDelete(
 function sqlHint(): string {
   return (
     'hint: this simulator supports SELECT/INSERT/UPDATE/DELETE, SHOW TABLES [FROM schema], ' +
-    'SELECT @@version, and LOAD/SAVE MYSQL {SERVERS|USERS|QUERY RULES|VARIABLES} TO/FROM RUNTIME/DISK'
+    'SELECT @@version, and LOAD/SAVE [MYSQL|ADMIN] {SERVERS|USERS|QUERY RULES|PROXYSQL SERVERS|VARIABLES} TO/FROM RUNTIME/DISK (aliases RUN, MEM)'
   );
 }

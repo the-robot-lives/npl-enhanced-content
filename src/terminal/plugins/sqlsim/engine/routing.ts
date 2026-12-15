@@ -20,6 +20,8 @@ export interface RouteRule {
   match_digest: string | null;
   match_pattern: string | null;
   destination_hostgroup: number | null;
+  /** The winning rule's result-cache TTL in ms (cache_ttl), null when unset/0. */
+  cache_ttl: number | null;
   apply: number;
 }
 
@@ -27,6 +29,8 @@ export interface RouteRule {
 export interface RoutingDecision {
   hostgroup: number;
   ruleId: number | null;
+  /** cache_ttl of the rule that set the hostgroup (null when default/no TTL). */
+  cacheTtl: number | null;
 }
 
 /**
@@ -64,6 +68,7 @@ function toRule(row: Record<string, unknown>): RouteRule {
         : row.destination_hostgroup == null
           ? null
           : Number(row.destination_hostgroup),
+    cache_ttl: typeof row.cache_ttl === 'number' && row.cache_ttl > 0 ? row.cache_ttl : null,
     apply: typeof row.apply === 'number' ? row.apply : Number(row.apply ?? 0),
   };
 }
@@ -83,6 +88,7 @@ export function matchRules(
   const digest = digestSql(sql);
   let hostgroup = defaultHostgroup;
   let ruleId: number | null = null;
+  let cacheTtl: number | null = null;
   const ordered = rules.map(toRule).sort((a, b) => a.rule_id - b.rule_id);
   for (const rule of ordered) {
     if (rule.active !== 1) continue;
@@ -94,8 +100,9 @@ export function matchRules(
     if (rule.destination_hostgroup !== null) {
       hostgroup = rule.destination_hostgroup;
       ruleId = rule.rule_id;
+      cacheTtl = rule.cache_ttl;
     }
     if (rule.apply === 1) break;
   }
-  return { hostgroup, ruleId };
+  return { hostgroup, ruleId, cacheTtl };
 }

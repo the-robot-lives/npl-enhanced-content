@@ -25,19 +25,19 @@ describe('digestSql', () => {
 describe('matchRules (pure chain)', () => {
   it('lowest active apply=1 match wins', () => {
     const rules = [rule(2, '^SELECT', 0), rule(1, '^SELECT .* FROM orders', 1)];
-    expect(matchRules('SELECT * FROM orders', rules, 0)).toEqual({ hostgroup: 1, ruleId: 1 });
+    expect(matchRules('SELECT * FROM orders', rules, 0)).toEqual({ hostgroup: 1, ruleId: 1, cacheTtl: null });
   });
   it('active=0 rules are skipped', () => {
     const rules = [rule(1, '^SELECT .* FROM orders', 1, 0)];
-    expect(matchRules('SELECT * FROM orders', rules, 0)).toEqual({ hostgroup: 0, ruleId: null });
+    expect(matchRules('SELECT * FROM orders', rules, 0)).toEqual({ hostgroup: 0, ruleId: null, cacheTtl: null });
   });
   it('apply=0 continues the chain; a later match overrides', () => {
     const rules = [rule(1, '^SELECT .* FROM orders', 1, 1, 0), rule(2, '^SELECT .* FROM orders WHERE', 2)];
-    expect(matchRules('SELECT * FROM orders WHERE id = 3', rules, 0)).toEqual({ hostgroup: 2, ruleId: 2 });
+    expect(matchRules('SELECT * FROM orders WHERE id = 3', rules, 0)).toEqual({ hostgroup: 2, ruleId: 2, cacheTtl: null });
   });
   it('no match falls back to the default hostgroup', () => {
     const rules = [rule(1, '^INSERT', 1)];
-    expect(matchRules('SELECT 1', rules, 7)).toEqual({ hostgroup: 7, ruleId: null });
+    expect(matchRules('SELECT 1', rules, 7)).toEqual({ hostgroup: 7, ruleId: null, cacheTtl: null });
   });
 });
 
