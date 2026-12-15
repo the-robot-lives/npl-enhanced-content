@@ -1,3 +1,4 @@
+.tmp/
 # Canonical worktree placement
 .claude/worktrees/
 node_modules/
