@@ -141,7 +141,13 @@ const targets = [
     // via update-branch added ~0.9 KB on top of the feature's 171.2;
     // measured 172.1 raw / 53.2 gzipped — 0.1 over the 172 line, failing
     // --strict-budget on the PR). Recorded in ROADMAP "Size budgets".
-    budgetKb: 173,
+    // 173 → 182 KB (2026-10-23, semtext-projection: the v0.8 projection
+    // lane — project-core.js (range grammar + projectDoc + display walk),
+    // src/project.ts facade, the sem-projection switcher element, the
+    // ::: variant md container and the validator CLI's --ctx wiring —
+    // lands in the one bundle like every reader feature before it).
+    // Recorded in ROADMAP "Size budgets".
+    budgetKb: 182,
     required: true,
   },
   {

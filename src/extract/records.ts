@@ -165,7 +165,11 @@ const CHROME_CLASSES = [
   // `sem-cached-embed-chrome` — both are chrome whole, so JS-off
   // extraction equals JS-on (the authored inner content is the record)
   'agent-kit-chrome',
-  'sem-cached-embed-chrome'
+  'sem-cached-embed-chrome',
+  // sem-projection (spec/conventions §8 v0.8): the switcher's control
+  // chrome is never content; the variants it toggles stay in the DOM and
+  // are extracted from the projected copy regardless of display state
+  'sem-projection-chrome'
 ];
 
 /** Highlight / cloze markers, in every authoring and runtime form. */

@@ -166,6 +166,17 @@ const QUOTE = /^ {0,3}> ?/;
 const LIST = /^( {0,3})([-*+]|\d{1,9}[.)])( +|$)(.*)$/;
 const DELIM = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
+// v0.8 projection sugar (spec §8 "Markdown layer"): the ONE new container —
+//   ::: variant <dim>=<expr>
+//   …
+//   :::
+// maps to `<sem-variant for="<dim>" is="<expr>">`. The expr runs to the end
+// of the info line (ranges carry spaces), so the FIRST `=` splits dim from
+// expr. No other container ships; an unknown info string is ordinary text.
+const CONTAINER_OPEN = /^ {0,3}:::[ \t]*(.*)$/;
+const CONTAINER_CLOSE = /^ {0,3}:::[ \t]*$/;
+const VARIANT_INFO = /^variant\s+([^\s=]+)[ \t]*=[ \t]*(.+)$/;
+
 const blank = (l: string): boolean => !l.trim();
 const lead = (l: string): number => (/^ */.exec(l) as RegExpExecArray)[0].length;
 
@@ -200,7 +211,7 @@ function tableAt(lines: string[], i: number): boolean {
 }
 
 function startsBlock(l: string): boolean {
-  return FENCE.test(l) || HEAD.test(l) || HR.test(l) || QUOTE.test(l) || LIST.test(l);
+  return FENCE.test(l) || HEAD.test(l) || HR.test(l) || QUOTE.test(l) || LIST.test(l) || CONTAINER_OPEN.test(l);
 }
 
 export function parseBlocks(src: string, out: Node, depth = 0): void {
@@ -232,6 +243,21 @@ export function parseBlocks(src: string, out: Node, depth = 0): void {
 
     if ((m = HEAD.exec(line))) { inline(m[2], el('h' + m[1].length, out), depth); i++; continue; }
     if (HR.test(line)) { el('hr', out); i++; continue; }
+
+    // The v0.8 variant container (spec §8). An unrecognized info string
+    // falls through to the paragraph branch — only `variant` is a container.
+    if ((m = CONTAINER_OPEN.exec(line)) && VARIANT_INFO.test(m[1].trim())) {
+      const info = VARIANT_INFO.exec(m[1].trim()) as RegExpExecArray;
+      const body: string[] = [];
+      i++;
+      while (i < n && !CONTAINER_CLOSE.test(lines[i])) { body.push(lines[i]); i++; }
+      i++; // the closing fence, or EOF (unterminated containers keep their body)
+      const variant = el('sem-variant', out);
+      variant.setAttribute('for', info[1]);
+      variant.setAttribute('is', info[2].trim());
+      parseBlocks(body.join('\n'), variant, depth + 1);
+      continue;
+    }
 
     if (QUOTE.test(line)) {
       const body: string[] = [];

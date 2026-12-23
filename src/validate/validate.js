@@ -30,6 +30,7 @@
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { projectDoc, projectionDiagnostics } from '../project-core.js';
 
 /** happy-dom is an optional peer (install with the validator if you use
  *  it outside this repo); imported eagerly with an actionable error so a
@@ -277,9 +278,15 @@ function valueCheck(contract, value, attr) {
 
 /**
  * Validate one SemText document.
+ *
+ * `options.ctx` (the `--ctx` spelling, already parsed to a map) opts the
+ * run into CONTEXT projection checks on top of the ctx-free structural
+ * ones: the document is projected for that context and every projection
+ * error/warning is reported. Structural checks always run.
+ *
  * @returns {{ diagnostics: Array<{severity:string,line:number,rule:string,message:string}> }}
  */
-export function validateSource(source, schema, { filename = '<input>' } = {}) {
+export function validateSource(source, schema, { filename = '<input>', ctx = null } = {}) {
   const x = schema['x-semtext'];
   const defs = schema.$defs;
   const diagnostics = [];
@@ -416,6 +423,8 @@ export function validateSource(source, schema, { filename = '<input>' } = {}) {
         push(cr.severity || 'error', 'child-structure', `${describe(el, defName)} must have exactly one <${cr.selector}> child, found ${n}`, line);
       } else if (cr.rule === 'atMostOne' && n > 1) {
         push(cr.severity || 'warning', 'child-structure', `${describe(el, defName)} allows at most one <${cr.selector}> child, found ${n}`, line);
+      } else if (cr.rule === 'minChildren' && n < cr.count) {
+        push(cr.severity || 'error', 'child-structure', `${describe(el, defName)} needs at least ${cr.count} <${cr.selector}> children, found ${n}`, line);
       }
     }
 
@@ -426,6 +435,39 @@ export function validateSource(source, schema, { filename = '<input>' } = {}) {
       if (!parentDef || !def.partOf.includes(parentDef)) {
         push('warning', 'orphan-part', `<${tag}> is a record part of ${def.partOf.join('/')} but its parent is ${parent ? '<' + parent.tagName.toLowerCase() + '>' : 'the document root'}`, line);
       }
+    }
+  }
+
+  // -- projection (spec/conventions §8 v0.8) --------------------------
+  // Two lanes, both sharing src/project-core.js (the one grammar):
+  //   structural (always): undeclared dimension, malformed range,
+  //     alternatives structure, guard forms — ctx-free authoring checks;
+  //   contextual (--ctx): the document projected for ONE context; every
+  //     projection error and no-match warning is reported.
+  // Projection log positions are per-tag document-order indices captured
+  // before pruning; scanOpenTags' per-tag lists give the best-effort line.
+  const projByTag = new Map();
+  for (const t of scanOpenTags(source)) {
+    if (!projByTag.has(t.name)) projByTag.set(t.name, []);
+    projByTag.get(t.name).push(t);
+  }
+  const projLine = (pos) => {
+    if (!pos || !pos.elTag) return 1;
+    const list = projByTag.get(pos.elTag);
+    if (!list || list.length === 0) return 1;
+    const entry = list[Math.min(pos.elIndex, list.length - 1)];
+    return entry ? lineOf(source, entry.offset) : 1;
+  };
+  for (const d of projectionDiagnostics(doc)) {
+    push(d.severity, 'projection-' + d.rule, d.message, projLine(d));
+  }
+  if (ctx && Object.keys(ctx).length > 0) {
+    const projected = projectDoc(doc, ctx);
+    for (const e of projected.errors) {
+      push('error', 'projection-' + e.kind, e.message, projLine(e.pos));
+    }
+    for (const w of projected.warnings) {
+      push('warning', 'projection-no-match', w.message, projLine(w.pos));
     }
   }
 
@@ -501,13 +543,13 @@ function describe(el, defName) {
  * Validate one file's contents.
  * @returns {{ file: string, diagnostics: Array, readError?: string }}
  */
-export function validateFile(path, schema) {
+export function validateFile(path, schema, { ctx } = {}) {
   let source;
   try {
     source = readFileSync(path, 'utf8');
   } catch (err) {
     return { file: path, diagnostics: [], readError: err.message };
   }
-  const { diagnostics } = validateSource(source, schema, { filename: path });
+  const { diagnostics } = validateSource(source, schema, { filename: path, ctx });
   return { file: path, diagnostics };
 }

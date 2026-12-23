@@ -151,6 +151,33 @@ export {
 /* Data visualizer — inline data sources (spec/data-visualizer.md) */
 export { SemDataVisualizer } from './lit/sem-data-visualizer.js';
 import './lit/sem-data-visualizer.js';
+/* v0.8 variant projection — transform (projectDoc) + the display lane
+ * (sem-projection switcher). project-core.js is the one grammar/evaluator;
+ * project.ts is its typed bundle surface (see src/project.ts). */
+export {
+  projectDoc,
+  projectAndExtract,
+  parseRangeExpr,
+  rangeMatches,
+  evaluateGuard,
+  projectionDiagnostics,
+  parseDimsDeclaration,
+  readDims,
+  resolveRoot,
+  parseCtxSpec,
+} from './project.js';
+export type {
+  DimSpec,
+  ProjectionCtx,
+  ProjectionLogEntry,
+  ProjectionError,
+  ProjectionWarning,
+  ProjectionResult,
+  ProjectionDiagnostic,
+  ParsedRange,
+} from './project.js';
+export { SemProjection } from './lit/sem-projection.js';
+import './lit/sem-projection.js';
 export {
   parseGfmTable,
   inferSchema,

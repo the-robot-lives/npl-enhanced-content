@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://semtext.noizu.com/schemas/semtext.schema.json",
   "title": "SemText document schema",
-  "description": "Machine-readable contract for SemText documents, derived from spec/conventions.md (v0.7) and the per-element prose contracts in spec/schema/*.md. The prose files are normative; this file is the enforcement layer that semtext-validate reads. Changes here precede spec changes precede code, same as the prose contracts.",
+  "description": "Machine-readable contract for SemText documents, derived from spec/conventions.md (v0.7 + the v0.8 projection conventions, §8) and the per-element prose contracts in spec/schema/*.md. The prose files are normative; this file is the enforcement layer that semtext-validate reads. Changes here precede spec changes precede code, same as the prose contracts.",
   "x-semtext": {
-    "specVersion": "0.7",
+    "specVersion": "0.8",
     "document": {
       "root": {
         "tag": "sem-enhanced-document",
@@ -16,11 +16,14 @@
         "requiredWhenVocabularyPresent": true
       },
       "idDrift": {
-      "severity": "warning",
-      "description": "Authored in-document fragment references (a[href^='#'], sem-see-also section/component targets) must resolve to an id in the same document. Deep-link grammar examples (values containing '=' or '&') and the listed demo hrefs are exempt.",
-      "skipHrefs": ["#sem-audience=operator", "#x-deploy/argocd"]
-    },
-    "tierMarkers": {
+        "severity": "warning",
+        "description": "Authored in-document fragment references (a[href^='#'], sem-see-also section/component targets) must resolve to an id in the same document. Deep-link grammar examples (values containing '=' or '&') and the listed demo hrefs are exempt.",
+        "skipHrefs": [
+          "#sem-audience=operator",
+          "#x-deploy/argocd"
+        ]
+      },
+      "tierMarkers": {
         "attributes": [
           "data-sem-upgraded"
         ],
@@ -182,6 +185,16 @@
       },
       "label": {
         "type": "any"
+      },
+      "sem-for": {
+        "type": "any",
+        "source": "spec/schema/sem-variant.md",
+        "description": "v0.8 attribute guard form (with sem-is): on any element, `sem-for=\"dim\" sem-is=\"expr\"` keeps the element as authored on match and drops it on no-match. Requires the sem-is sibling; both or neither."
+      },
+      "sem-is": {
+        "type": "any",
+        "source": "spec/schema/sem-variant.md",
+        "description": "v0.8 attribute guard form (with sem-for): the range/guard expression. See sem-for."
       }
     },
     "spelling": {
@@ -195,30 +208,63 @@
       "container": {
         "description": "A block container that groups authored children: `label` names the group (rendered as generated chrome), `open` keeps a collapsible container expanded. Children are element-specific — declare them locally.",
         "attributes": {
-          "label": { "type": "token" },
-          "open": { "type": "flag" }
+          "label": {
+            "type": "token"
+          },
+          "open": {
+            "type": "flag"
+          }
         }
       },
       "reference": {
         "description": "A pointer to an upstream record: the org/project/key/id quartet identifies it; nothing is fetched — the element renders whatever its contract says the pointer means.",
         "attributes": {
-          "org": { "type": "token" },
-          "project": { "type": "token" },
-          "key": { "type": "token" },
-          "id": { "type": "token" }
+          "org": {
+            "type": "token"
+          },
+          "project": {
+            "type": "token"
+          },
+          "key": {
+            "type": "token"
+          },
+          "id": {
+            "type": "token"
+          }
         }
       },
       "cachedEmbed": {
         "description": "A cached embed of upstream content: the authored inner content IS the record (extraction reads it, never the network). `endpoint` names the refresh source, `fixtures` (optional) marks a fixture-backed dev source, `last-refreshed` stamps the last sync, `status` is the authored freshness token consumers may rely on with JS off (conventions §4: no script reads status — its consumers are no-script CSS rules).",
         "attributes": {
-          "org": { "type": "token" },
-          "project": { "type": "token" },
-          "key": { "type": "token" },
-          "id": { "type": "token" },
-          "endpoint": { "type": "token" },
-          "fixtures": { "type": "token" },
-          "last-refreshed": { "type": "token" },
-          "status": { "type": "token", "values": ["fresh", "stale", "error"] }
+          "org": {
+            "type": "token"
+          },
+          "project": {
+            "type": "token"
+          },
+          "key": {
+            "type": "token"
+          },
+          "id": {
+            "type": "token"
+          },
+          "endpoint": {
+            "type": "token"
+          },
+          "fixtures": {
+            "type": "token"
+          },
+          "last-refreshed": {
+            "type": "token"
+          },
+          "status": {
+            "type": "token",
+            "values": [
+              "fresh",
+              "stale",
+              "error"
+            ]
+          }
         }
       }
     }
@@ -346,7 +392,12 @@
         },
         "status": {
           "type": "token",
-          "values": ["planned", "wip", "live", "deprecated"],
+          "values": [
+            "planned",
+            "wip",
+            "live",
+            "deprecated"
+          ],
           "default": null
         },
         "labels": {
@@ -360,7 +411,11 @@
       "attributes": {
         "reference": {
           "type": "token",
-          "values": ["section", "component", "file"],
+          "values": [
+            "section",
+            "component",
+            "file"
+          ],
           "default": "section"
         },
         "target": {
@@ -369,12 +424,18 @@
         },
         "preview": {
           "type": "token",
-          "values": ["tldr", "file"],
+          "values": [
+            "tldr",
+            "file"
+          ],
           "default": "tldr"
         },
         "insert-as": {
           "type": "token",
-          "values": ["link", "inline"],
+          "values": [
+            "link",
+            "inline"
+          ],
           "default": "link"
         },
         "href": {
@@ -1205,13 +1266,16 @@
         "tags"
       ]
     },
-
     "sem-workflow": {
       "source": "spec/schema/sem-workflow.md",
       "record": true,
       "attributes": {
-        "duration": { "type": "token" },
-        "label": { "type": "token" }
+        "duration": {
+          "type": "token"
+        },
+        "label": {
+          "type": "token"
+        }
       },
       "children": [
         "sem-step"
@@ -1220,13 +1284,28 @@
         "sem-step": {
           "description": "The sem-step contract, as authored inside a workflow: the workflow-context parameters (action/description/gate/check/if-no/output) are per-parent, so sem-procedure steps are untouched. The shared status catalog still applies.",
           "attributes": {
-            "action": { "type": "token", "required": true },
-            "description": { "type": "token" },
-            "gate": { "type": "token" },
-            "check": { "type": "token" },
-            "if-no": { "type": "token" },
-            "if_no": { "type": "token" },
-            "output": { "type": "token" }
+            "action": {
+              "type": "token",
+              "required": true
+            },
+            "description": {
+              "type": "token"
+            },
+            "gate": {
+              "type": "token"
+            },
+            "check": {
+              "type": "token"
+            },
+            "if-no": {
+              "type": "token"
+            },
+            "if_no": {
+              "type": "token"
+            },
+            "output": {
+              "type": "token"
+            }
           }
         }
       }
@@ -1238,7 +1317,10 @@
       "attributes": {
         "mode": {
           "type": "token",
-          "values": ["structured", "text"],
+          "values": [
+            "structured",
+            "text"
+          ],
           "default": "structured"
         }
       },
@@ -1249,7 +1331,10 @@
         "node": {
           "description": "A tree entry as authored inside a site tree: path is required in tree context (a bare node elsewhere is an unknown-attribute warning).",
           "attributes": {
-            "path": { "type": "token", "required": true }
+            "path": {
+              "type": "token",
+              "required": true
+            }
           }
         }
       }
@@ -1261,7 +1346,10 @@
       "attributes": {
         "mode": {
           "type": "token",
-          "values": ["structured", "text"],
+          "values": [
+            "structured",
+            "text"
+          ],
           "default": "structured"
         }
       },
@@ -1272,7 +1360,10 @@
         "node": {
           "description": "A tree entry as authored inside a file tree: path is required in tree context; mode=text carries no node children at all (the authored pre is the record).",
           "attributes": {
-            "path": { "type": "token", "required": true }
+            "path": {
+              "type": "token",
+              "required": true
+            }
           }
         }
       }
@@ -1280,8 +1371,14 @@
     "node": {
       "source": "spec/schema/sem-site-tree.md",
       "record": false,
-      "partOf": ["sem-site-tree", "sem-file-tree", "node"],
-      "classAliases": ["div.sem-node"],
+      "partOf": [
+        "sem-site-tree",
+        "sem-file-tree",
+        "node"
+      ],
+      "classAliases": [
+        "div.sem-node"
+      ],
       "attributes": {
         "kind": {
           "type": "token",
@@ -1296,8 +1393,13 @@
         "node": {
           "description": "A node nested inside another node — the same tree-node form, one level deeper.",
           "attributes": {
-            "path": { "type": "token", "required": true },
-            "label": { "type": "token" },
+            "path": {
+              "type": "token",
+              "required": true
+            },
+            "label": {
+              "type": "token"
+            },
             "kind": {
               "type": "token",
               "values": [
@@ -1310,15 +1412,18 @@
         }
       }
     },
-
     "semext-annotate": {
       "description": "Visitor comment threads, service-backed: the ONE semext element with a client live read (anonymous-read, text-only rendering of untrusted comment bodies). Snapshot mode renders the authored thread record; live mode fetches <endpoint>/threads?site&page once, no credentials, and falls back to the authored view on failure.",
       "source": "spec/schema/semext/annotate.md",
       "record": true,
       "extends": "cachedEmbed",
       "attributes": {
-        "site": { "type": "token" },
-        "page": { "type": "token" }
+        "site": {
+          "type": "token"
+        },
+        "page": {
+          "type": "token"
+        }
       }
     },
     "semext-docptr": {
@@ -1327,10 +1432,18 @@
       "record": true,
       "extends": "cachedEmbed",
       "attributes": {
-        "marker": { "type": "token" },
-        "uuid": { "type": "token" },
-        "token": { "type": "token" },
-        "file": { "type": "token" }
+        "marker": {
+          "type": "token"
+        },
+        "uuid": {
+          "type": "token"
+        },
+        "token": {
+          "type": "token"
+        },
+        "file": {
+          "type": "token"
+        }
       }
     },
     "semext-media-prompt": {
@@ -1339,9 +1452,15 @@
       "record": true,
       "extends": "cachedEmbed",
       "attributes": {
-        "model": { "type": "token" },
-        "aspect": { "type": "token" },
-        "assets-dir": { "type": "token" }
+        "model": {
+          "type": "token"
+        },
+        "aspect": {
+          "type": "token"
+        },
+        "assets-dir": {
+          "type": "token"
+        }
       }
     },
     "semext-sig-logs": {
@@ -1350,9 +1469,15 @@
       "record": true,
       "extends": "cachedEmbed",
       "attributes": {
-        "query": { "type": "token" },
-        "range": { "type": "token" },
-        "env": { "type": "token" }
+        "query": {
+          "type": "token"
+        },
+        "range": {
+          "type": "token"
+        },
+        "env": {
+          "type": "token"
+        }
       }
     },
     "semext-sig-metrics": {
@@ -1361,9 +1486,15 @@
       "record": true,
       "extends": "cachedEmbed",
       "attributes": {
-        "query": { "type": "token" },
-        "range": { "type": "token" },
-        "env": { "type": "token" }
+        "query": {
+          "type": "token"
+        },
+        "range": {
+          "type": "token"
+        },
+        "env": {
+          "type": "token"
+        }
       }
     },
     "semext-sig-synthetic-monitor": {
@@ -1372,8 +1503,12 @@
       "record": true,
       "extends": "cachedEmbed",
       "attributes": {
-        "monitor": { "type": "token" },
-        "env": { "type": "token" }
+        "monitor": {
+          "type": "token"
+        },
+        "env": {
+          "type": "token"
+        }
       }
     },
     "semext-sig-traces": {
@@ -1382,9 +1517,15 @@
       "record": true,
       "extends": "cachedEmbed",
       "attributes": {
-        "query": { "type": "token" },
-        "range": { "type": "token" },
-        "env": { "type": "token" }
+        "query": {
+          "type": "token"
+        },
+        "range": {
+          "type": "token"
+        },
+        "env": {
+          "type": "token"
+        }
       }
     },
     "semext-styleguide-theme": {
@@ -1393,8 +1534,12 @@
       "record": true,
       "extends": "cachedEmbed",
       "attributes": {
-        "theme": { "type": "token" },
-        "src": { "type": "token" }
+        "theme": {
+          "type": "token"
+        },
+        "src": {
+          "type": "token"
+        }
       }
     },
     "semext-styleguide-themes": {
@@ -1761,12 +1906,12 @@
       "source": "spec/schema/agent-kit/tickets.md",
       "record": false,
       "partOf": [
-      "agent-kit-issue",
-      "agent-kit-epic",
-      "agent-kit-bug",
-      "agent-kit-user-story",
-      "agent-kit-task",
-      "agent-kit-sub-task"
+        "agent-kit-issue",
+        "agent-kit-epic",
+        "agent-kit-bug",
+        "agent-kit-user-story",
+        "agent-kit-task",
+        "agent-kit-sub-task"
       ],
       "classAliases": [
         "div.agent-kit-last-updated",
@@ -1777,12 +1922,12 @@
       "source": "spec/schema/agent-kit/tickets.md",
       "record": false,
       "partOf": [
-      "agent-kit-issue",
-      "agent-kit-epic",
-      "agent-kit-bug",
-      "agent-kit-user-story",
-      "agent-kit-task",
-      "agent-kit-sub-task"
+        "agent-kit-issue",
+        "agent-kit-epic",
+        "agent-kit-bug",
+        "agent-kit-user-story",
+        "agent-kit-task",
+        "agent-kit-sub-task"
       ],
       "classAliases": [
         "div.agent-kit-title",
@@ -1793,14 +1938,14 @@
       "source": "spec/schema/agent-kit/tickets.md",
       "record": false,
       "partOf": [
-      "agent-kit-issue",
-      "agent-kit-epic",
-      "agent-kit-bug",
-      "agent-kit-user-story",
-      "agent-kit-task",
-      "agent-kit-sub-task",
-      "agent-kit-organization",
-      "agent-kit-project"
+        "agent-kit-issue",
+        "agent-kit-epic",
+        "agent-kit-bug",
+        "agent-kit-user-story",
+        "agent-kit-task",
+        "agent-kit-sub-task",
+        "agent-kit-organization",
+        "agent-kit-project"
       ],
       "classAliases": [
         "div.agent-kit-description",
@@ -1811,12 +1956,12 @@
       "source": "spec/schema/agent-kit/tickets.md",
       "record": false,
       "partOf": [
-      "agent-kit-issue",
-      "agent-kit-epic",
-      "agent-kit-bug",
-      "agent-kit-user-story",
-      "agent-kit-task",
-      "agent-kit-sub-task"
+        "agent-kit-issue",
+        "agent-kit-epic",
+        "agent-kit-bug",
+        "agent-kit-user-story",
+        "agent-kit-task",
+        "agent-kit-sub-task"
       ],
       "classAliases": [
         "div.agent-kit-state",
@@ -1827,12 +1972,12 @@
       "source": "spec/schema/agent-kit/tickets.md",
       "record": false,
       "partOf": [
-      "agent-kit-issue",
-      "agent-kit-epic",
-      "agent-kit-bug",
-      "agent-kit-user-story",
-      "agent-kit-task",
-      "agent-kit-sub-task"
+        "agent-kit-issue",
+        "agent-kit-epic",
+        "agent-kit-bug",
+        "agent-kit-user-story",
+        "agent-kit-task",
+        "agent-kit-sub-task"
       ],
       "classAliases": [
         "div.agent-kit-labels",
@@ -1925,8 +2070,8 @@
       "source": "spec/schema/agent-kit/personas.md",
       "record": false,
       "partOf": [
-      "agent-kit-user-persona",
-      "agent-kit-agent-persona"
+        "agent-kit-user-persona",
+        "agent-kit-agent-persona"
       ],
       "classAliases": [
         "div.agent-kit-persona-name",
@@ -1937,8 +2082,8 @@
       "source": "spec/schema/agent-kit/personas.md",
       "record": false,
       "partOf": [
-      "agent-kit-user-persona",
-      "agent-kit-agent-persona"
+        "agent-kit-user-persona",
+        "agent-kit-agent-persona"
       ],
       "classAliases": [
         "div.agent-kit-persona-role",
@@ -1949,8 +2094,8 @@
       "source": "spec/schema/agent-kit/personas.md",
       "record": false,
       "partOf": [
-      "agent-kit-user-persona",
-      "agent-kit-agent-persona"
+        "agent-kit-user-persona",
+        "agent-kit-agent-persona"
       ],
       "classAliases": [
         "div.agent-kit-persona-bio",
@@ -1961,8 +2106,8 @@
       "source": "spec/schema/agent-kit/personas.md",
       "record": false,
       "partOf": [
-      "agent-kit-user-persona",
-      "agent-kit-agent-persona"
+        "agent-kit-user-persona",
+        "agent-kit-agent-persona"
       ],
       "classAliases": [
         "div.agent-kit-persona-metadata",
@@ -2023,7 +2168,7 @@
       "source": "spec/schema/agent-kit/acceptance-criteria.md",
       "record": false,
       "partOf": [
-      "agent-kit-criterion"
+        "agent-kit-criterion"
       ],
       "classAliases": [
         "div.agent-kit-given",
@@ -2034,7 +2179,7 @@
       "source": "spec/schema/agent-kit/acceptance-criteria.md",
       "record": false,
       "partOf": [
-      "agent-kit-criterion"
+        "agent-kit-criterion"
       ],
       "classAliases": [
         "div.agent-kit-when",
@@ -2045,7 +2190,7 @@
       "source": "spec/schema/agent-kit/acceptance-criteria.md",
       "record": false,
       "partOf": [
-      "agent-kit-criterion"
+        "agent-kit-criterion"
       ],
       "classAliases": [
         "div.agent-kit-then",
@@ -2056,7 +2201,7 @@
       "source": "spec/schema/agent-kit/custom-assert.md",
       "record": false,
       "partOf": [
-      "agent-kit-custom-assert"
+        "agent-kit-custom-assert"
       ],
       "classAliases": [
         "div.agent-kit-assert-expr",
@@ -2067,7 +2212,7 @@
       "source": "spec/schema/agent-kit/custom-assert.md",
       "record": false,
       "partOf": [
-      "agent-kit-custom-assert"
+        "agent-kit-custom-assert"
       ],
       "classAliases": [
         "div.agent-kit-assert-expect",
@@ -2086,7 +2231,7 @@
       "source": "spec/schema/agent-kit/board.md",
       "record": false,
       "partOf": [
-      "agent-kit-board"
+        "agent-kit-board"
       ],
       "attributes": {
         "heading": {
@@ -2157,8 +2302,8 @@
       "source": "spec/schema/agent-kit/reference-cards.md",
       "record": false,
       "partOf": [
-      "agent-kit-organization",
-      "agent-kit-project"
+        "agent-kit-organization",
+        "agent-kit-project"
       ],
       "classAliases": [
         "div.agent-kit-name",
@@ -2178,7 +2323,7 @@
       "source": "spec/schema/agent-kit/chatroom.md",
       "record": false,
       "partOf": [
-      "agent-kit-chatroom"
+        "agent-kit-chatroom"
       ],
       "classAliases": [
         "div.agent-kit-chatroom-name",
@@ -2189,7 +2334,7 @@
       "source": "spec/schema/agent-kit/chatroom.md",
       "record": false,
       "partOf": [
-      "agent-kit-chatroom"
+        "agent-kit-chatroom"
       ],
       "attributes": {
         "author": {
@@ -2197,7 +2342,10 @@
         },
         "role": {
           "type": "token",
-          "values": ["user", "assistant"]
+          "values": [
+            "user",
+            "assistant"
+          ]
         },
         "at": {
           "type": "token"
@@ -2238,7 +2386,12 @@
       "attributes": {
         "type": {
           "type": "token",
-          "values": ["markdown", "json", "diff", "code"]
+          "values": [
+            "markdown",
+            "json",
+            "diff",
+            "code"
+          ]
         },
         "language": {
           "type": "token"
@@ -2262,7 +2415,12 @@
       "attributes": {
         "verdict": {
           "type": "token",
-          "values": ["approve", "request-changes", "comment", "pending"]
+          "values": [
+            "approve",
+            "request-changes",
+            "comment",
+            "pending"
+          ]
         }
       },
       "children": [
@@ -2273,7 +2431,7 @@
       "source": "spec/schema/agent-kit/asset.md",
       "record": false,
       "partOf": [
-      "agent-kit-asset"
+        "agent-kit-asset"
       ],
       "classAliases": [
         "div.agent-kit-caption",
@@ -2284,7 +2442,7 @@
       "source": "spec/schema/agent-kit/artifact.md",
       "record": false,
       "partOf": [
-      "agent-kit-artifact"
+        "agent-kit-artifact"
       ],
       "classAliases": [
         "div.agent-kit-artifact-content",
@@ -2295,7 +2453,7 @@
       "source": "spec/schema/agent-kit/review.md",
       "record": false,
       "partOf": [
-      "agent-kit-review"
+        "agent-kit-review"
       ],
       "attributes": {
         "author": {
@@ -2358,7 +2516,7 @@
       "source": "spec/schema/agent-kit/test-suite.md",
       "record": false,
       "partOf": [
-      "agent-kit-test-suite"
+        "agent-kit-test-suite"
       ],
       "attributes": {
         "passed": {
@@ -2377,7 +2535,7 @@
       "source": "spec/schema/agent-kit/test-case.md",
       "record": false,
       "partOf": [
-      "agent-kit-test-case"
+        "agent-kit-test-case"
       ],
       "classAliases": [
         "div.agent-kit-step",
@@ -2388,12 +2546,71 @@
       "source": "spec/schema/agent-kit/test-case.md",
       "record": false,
       "partOf": [
-      "agent-kit-test-case"
+        "agent-kit-test-case"
       ],
       "classAliases": [
         "div.agent-kit-expected",
         "span.agent-kit-expected"
       ]
+    },
+    "sem-alternatives": {
+      "source": "spec/schema/sem-alternatives.md",
+      "record": true,
+      "description": "v0.8 projection: a variant BLOCK. `for` names the dimension; the sem-variant children are alternatives in priority order (first `is` match wins, author order = priority); at most one bare default fires only when nothing matches. The chosen child is unwrapped in place.",
+      "attributes": {
+        "for": {
+          "type": "token",
+          "required": true,
+          "description": "the dimension name declared in the root sem-dims JSON"
+        }
+      },
+      "children": [
+        "sem-variant"
+      ],
+      "childRules": [
+        {
+          "rule": "minChildren",
+          "selector": "sem-variant",
+          "count": 2,
+          "severity": "error",
+          "description": "an alternatives block with fewer than two variants has nothing to choose between"
+        }
+      ],
+      "classAliases": [
+        "div.sem-alternatives",
+        "span.sem-alternatives"
+      ]
+    },
+    "sem-variant": {
+      "source": "spec/schema/sem-variant.md",
+      "record": true,
+      "description": "v0.8 projection: one alternative. Inside sem-alternatives the guard is `is` (dimension comes from the block's `for`). Standalone, it guards a SUBTREE: `is` required AND `for` required; a no-match drops the subtree (the validator warns under --ctx). The attribute guard form on any other element is sem-for/sem-is, not bare for/is.",
+      "attributes": {
+        "is": {
+          "type": "token",
+          "required": true,
+          "description": "the range/guard expression, parsed with the dimension's declared type"
+        },
+        "for": {
+          "type": "token",
+          "description": "standalone form only — the dimension; inside sem-alternatives the block's `for` owns the dimension"
+        }
+      },
+      "classAliases": [
+        "div.sem-variant",
+        "span.sem-variant"
+      ]
+    },
+    "sem-projection": {
+      "source": "spec/schema/sem-projection.md",
+      "record": true,
+      "description": "v0.8 projection: the client-side dimension switcher (display lane). Renders a control per declared dimension; re-projects in place keeping every variant in the DOM (non-matching ones hidden); emits ctxchange. Generated chrome is .sem-projection-chrome (extraction skips it).",
+      "attributes": {
+        "dims": {
+          "type": "token",
+          "description": "restrict the controls to these dimension names (comma/space list); default: every declared dimension"
+        }
+      }
     }
   }
 }

@@ -23,6 +23,7 @@
     "themes",
     "bin",
     "src/validate",
+    "src/project-core.js",
     "spec/schema"
   ],
   "bin": {

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-sem-theme="minimal-tech-light">
+<head>
+<meta charset="utf-8">
+<title>agent-kit broker setup — projection golden example (SemText v0.8)</title>
+<link rel="stylesheet" href="semtext/latest/semtext.css">
+<script src="semtext/latest/semtext.js"></script>
+</head>
+<body>
+<sem-enhanced-document role="main" sem-dims='{"os":{"type":"enum","values":["windows","linux","macos","chromeos","android","ios"]},"os-version":{"type":"loose"},"os-build":{"type":"enum","values":["11 23H2","11 24H2"]},"tool.terraform":{"type":"semver"}}'>
+<agent>
+<name>Loom</name>
+<bio>The weaver; co-author of the v0.8 projection golden example.</bio>
+<instructions>Golden example for sem-text.v0.8.spec.html §8: sem-dims + sem-alternatives (with bare default) + standalone sem-variant + sem-for/sem-is attribute form, alongside sem-audiences and sem-views. Project with --ctx os=macos,os-version=15.1,tool.terraform=1.9.8.</instructions>
+</agent>
+<sem-audiences>
+<sem-profile id="reader" label="Reader"></sem-profile>
+<sem-profile id="operator" label="Operator" implies="reader"></sem-profile>
+</sem-audiences>
+<h1 data-kind="title">agent-kit broker setup</h1>
+<p>Set up the local agent-kit broker for your platform. Everything platform-dependent below lives in projection blocks; project this document with <code>semtext-validate.mjs --ctx os=macos,os-version=15.1,tool.terraform=1.9.8</code> to see the macOS + Terraform 1.9 copy. Markdown authors write the same guards as <code>::: variant os=macos</code> containers.</p>
+<sem-alternatives for="os">
+<sem-variant is="windows">
+<p>Windows: install the binary to <code>%LOCALAPPDATA%\Programs\agent-kit</code>, then start the broker: <code>agent-kit.exe broker start</code>.</p>
+</sem-variant>
+<sem-variant is="macos">
+<p>macOS: install via Homebrew (<code>brew install agent-kit</code>), then start the broker: <code>agent-kit broker start</code>.</p>
+</sem-variant>
+<sem-variant is="linux">
+<p>Linux: install to <code>/usr/local/bin/agent-kit</code> from the release tarball, then start the broker: <code>agent-kit broker start</code>.</p>
+</sem-variant>
+<sem-variant>
+<p>Other platforms: build from source (<code>make install</code>) and start the broker with <code>agent-kit broker start</code>.</p>
+</sem-variant>
+</sem-alternatives>
+<p data-audience="operator">Operator note: the broker keeps its socket under <code>$XDG_RUNTIME_DIR/agent-kit</code>; on machines without XDG_RUNTIME_DIR it falls back to <code>/tmp/agent-kit</code>.</p>
+<sem-variant for="tool.terraform" is=">=1.5.0 <2.0.0">
+<p>Terraform 1.5 through 1.x: the plan output changed shape in 1.5; point the provider block at <code>plan_json_v2</code> and re-run <code>terraform init</code>.</p>
+</sem-variant>
+<sem-variant for="os-version" is="15">
+<p>macOS 15 specifics: the broker needs the Full Disk Access grant the first time it reads <code>~/Library/Application Support</code>.</p>
+</sem-variant>
+<p sem-for="os-build" sem-is="11 23H2">Windows 11 23H2 quirk: terminate the broker before OS updates or the named pipe leaks across reboots.</p>
+<sem-views id="deploy">
+<sem-view name="Helm" active role="tabpanel">
+<p>Helm path: <code>helm upgrade --install agent-kit charts/agent-kit --set broker.replicas=2</code>; wait for the rollout before projecting client configs.</p>
+</sem-view>
+<sem-view name="Raw manifest" role="tabpanel">
+<sem-alternatives for="os">
+<sem-variant is="windows">
+<p>Apply from PowerShell: <code>kubectl port-forward svc/agent-kit 8080:8080</code> first, then <code>kubectl apply -f manifest.yaml</code>.</p>
+</sem-variant>
+<sem-variant>
+<p>Apply the manifest: <code>kubectl apply -f manifest.yaml</code>.</p>
+</sem-variant>
+</sem-alternatives>
+</sem-view>
+</sem-views>
+<p>Verify the broker answers: <code>agent-kit broker status</code> reports <code>connected</code> with the cluster endpoint. When a platform block does not fire and no default exists, the projector drops the block and records a warning — a projected copy is never silently empty.</p>
+</sem-enhanced-document>
+</body>
+</html>

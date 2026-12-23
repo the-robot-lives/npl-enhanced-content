@@ -8,6 +8,9 @@
  *   --format text|json   output format (default text)
  *   --schema <path>      schema file (default: spec/schema/semtext.schema.json)
  *   --max-warnings <n>   fail when warnings exceed n (default: unlimited)
+ *   --ctx dim=value,...  project for ONE context before validating;
+ *                        projection errors are errors, no-match drops are
+ *                        warnings (e.g. --ctx os=macos,os-version=15.1)
  *   -h, --help
  *
  * Exit codes: 0 clean (or warnings only, under --max-warnings) ·
@@ -18,9 +21,10 @@
 
 import { globSync } from 'node:fs';
 import { loadSchema, validateFile, defaultSchemaPath } from './validate.js';
+import { parseCtxSpec } from '../project-core.js';
 
 export function parseArgs(argv) {
-  const opts = { format: 'text', schema: null, maxWarnings: Infinity, paths: [] };
+  const opts = { format: 'text', schema: null, maxWarnings: Infinity, ctx: null, paths: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--format') {
@@ -32,6 +36,12 @@ export function parseArgs(argv) {
       const n = Number(argv[++i]);
       if (!Number.isInteger(n) || n < 0) throw new UsageError('--max-warnings expects a non-negative integer');
       opts.maxWarnings = n;
+    } else if (a === '--ctx') {
+      const spec = argv[++i];
+      if (spec === undefined) throw new UsageError('--ctx expects dim=value pairs, e.g. --ctx os=macos,os-version=15.1');
+      const parsed = parseCtxSpec(spec);
+      if (parsed.error) throw new UsageError(`--ctx ${parsed.error}`);
+      opts.ctx = parsed.ctx;
     } else if (a === '-h' || a === '--help') {
       opts.help = true;
     } else if (a.startsWith('--')) {
@@ -79,7 +89,7 @@ export function main(argv = process.argv.slice(2), out = process.stdout, err = p
     return 2;
   }
 
-  const results = [...files].sort().map((f) => validateFile(f, schema));
+  const results = [...files].sort().map((f) => validateFile(f, schema, { ctx: opts.ctx }));
   let errors = 0;
   let warnings = 0;
   for (const r of results) {
@@ -124,6 +134,7 @@ Options:
   --format text|json   output format (default: text)
   --schema <path>      schema file (default: spec/schema/semtext.schema.json)
   --max-warnings <n>   exit 1 when warnings exceed n
+  --ctx dim=value,...  project for one context first (see above)
   -h, --help           this help
 
 Exit codes: 0 clean · 1 errors (incl. unreadable files) · 2 usage error
