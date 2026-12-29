@@ -11,6 +11,9 @@
 //   Scenario: aria-expanded tracks the open state
 //   Scenario: the print action invokes the print hook and closes
 //   Scenario: the full-width action toggles the view hook and closes
+//   Scenario: full-width persists to localStorage and restores on a fresh mount
+//   Scenario: toggling full-width off clears the persisted state
+//   Scenario: the element ships its widening CSS (tables/code, print exempt)
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { SemViewMenu } from '../../src/lit/sem-view-menu.js';
@@ -40,6 +43,7 @@ function itemOf(el: SemViewMenu, action: string): HTMLButtonElement {
 beforeEach(() => {
   document.body.innerHTML = '';
   document.documentElement.removeAttribute('data-full-width');
+  window.localStorage.removeItem('semtext.view.full-width');
   document.body.appendChild(Object.assign(document.createElement('main'), { id: 'page-content' }));
 });
 
@@ -121,5 +125,43 @@ describe('sem-view-menu', () => {
     triggerOf(el).click();
     itemOf(el, 'full-width').click();
     expect(document.documentElement.hasAttribute('data-full-width')).toBe(false);
+  });
+  it('full-width persists to localStorage and restores on a fresh mount', async () => {
+    const el = await mount();
+    triggerOf(el).click();
+    itemOf(el, 'full-width').click();
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(true);
+    expect(window.localStorage.getItem('semtext.view.full-width')).toBe('1');
+    // a fresh mount (the reload case) restores the widened state
+    const again = await mount();
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(true);
+    expect(itemOf(again, 'full-width').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('toggling full-width off clears the persisted state and aria-checked', async () => {
+    const el = await mount();
+    triggerOf(el).click();
+    itemOf(el, 'full-width').click();
+    itemOf(el, 'full-width').click();
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(false);
+    expect(window.localStorage.getItem('semtext.view.full-width')).toBeNull();
+    expect(itemOf(el, 'full-width').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('ships one widening stylesheet with table/code rules and print exempt', async () => {
+    const el = await mount();
+    const sheets = document.head.querySelectorAll('style[data-sem-view-menu-css]');
+    expect(sheets.length).toBe(1);
+    const css = sheets[0].textContent ?? '';
+    expect(css).toContain('sem-view-menu full-width');
+    expect(css).toContain('@media screen');
+    expect(css).toContain(':root[data-full-width]');
+    expect(css).toMatch(/table/);
+    expect(css).toMatch(/:is\(pre, sem-code, \.sem-code\)/);
+    // the whole widening block is screen-only: print keeps normal width
+    expect(css).not.toContain('@media print');
+    // a second element reuses the same document-level sheet
+    await mount();
+    expect(document.head.querySelectorAll('style[data-sem-view-menu-css]').length).toBe(1);
   });
 });

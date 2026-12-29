@@ -22,6 +22,25 @@ Feature: sem-view-menu — the floating view controls menu
     Then the document print flow runs
     And the menu closes
 
+  Scenario: Full width widens the reading surface and is remembered
+    Given the menu is open
+    When the reader activates the full-width action
+    Then the reading area of the page widens and tables and code blocks may use the extra width
+    And the choice is stored under the semtext.view.full-width key
+    When the reader reloads the page
+    Then the page comes back widened and the full-width item reports aria-checked="true"
+
+  Scenario: Full width never changes print output
+    Given the full-width choice is on
+    When the reader prints or previews the document
+    Then the printed document keeps the normal reading width
+
+  Scenario: Toggling full width off returns to the normal width
+    Given the full-width choice is on
+    When the reader activates the full-width action again
+    Then the reading area returns to its normal width
+    And the stored choice is cleared
+
   Scenario: The page reads without JavaScript
     Given the SemText bundle never loads
     Then the element renders nothing that covers or obscures page content

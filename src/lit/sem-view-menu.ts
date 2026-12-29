@@ -1,4 +1,8 @@
 import { SemElement } from './base.js';
+import { readLocal, writeLocal, removeLocal } from '../shared/state.js';
+
+/** Persisted full-width preference — `semtext.` prefix per bind.ts. */
+const FULL_WIDTH_KEY = 'semtext.view.full-width';
 
 /**
  * sem-view-menu — the floating header view controls (SEMTEX-083).
@@ -19,12 +23,26 @@ import { SemElement } from './base.js';
  *
  * Actions: `print` runs the same mechanism the sem-reader print control
  * uses (window.print — src/reading/reader.ts); `full-width` toggles
- * `data-full-width` on the document element (STUB: the repo has no
- * existing full-width view infra yet — a host theme or the reader can
- * style/consume the attribute; every action also bubbles a composed
+ * `data-full-width` on the document element AND is real: the element
+ * ships the widening CSS itself (injected light-DOM <style>, one per
+ * document, sem-terminal precedent) so it works with no host page and
+ * from file:// — hosts override the widened measure via
+ * `--sem-full-width-measure`. Print is exempt (@media screen only).
+ * The choice persists through the shared safe storage accessor and is
+ * restored on upgrade. Every action also bubbles a composed
  * `sem-view-menu-action` CustomEvent with `detail.action` so hosts can
- * hook their own behaviour).
+ * hook their own behaviour.
  */
+/** Widening stylesheet, shipped by the element (host-independent). */
+const FULL_WIDTH_CSS = `/* ── sem-view-menu full-width ── */
+@media screen {
+  :root[data-full-width] :is(sem-enhanced-document, .sem-enhanced-document, body > main, body > article) {
+    max-width: var(--sem-full-width-measure, none) !important;
+    margin-inline: auto;
+  }
+  :root[data-full-width] :is(sem-enhanced-document, .sem-enhanced-document) table { width: 100%; max-width: 100%; }
+  :root[data-full-width] :is(sem-enhanced-document, .sem-enhanced-document) :is(pre, sem-code, .sem-code) { max-width: 100%; }
+}`;
 let panelSeq = 0;
 
 export class SemViewMenu extends SemElement {
@@ -50,6 +68,7 @@ export class SemViewMenu extends SemElement {
     // a host that copies wired DOM may carry stale generated chrome
     this.querySelectorAll(':scope > .sem-view-menu-trigger, :scope > .sem-view-menu-panel')
       .forEach((stale) => stale.remove());
+    this.#injectCss();
 
     const panelId = `sem-view-menu-panel-${++panelSeq}`;
     const panel = document.createElement('div');
@@ -62,9 +81,16 @@ export class SemViewMenu extends SemElement {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'sem-view-menu-item';
-      item.setAttribute('role', 'menuitem');
       item.dataset.action = action;
-      item.textContent = action === 'print' ? 'Print view' : 'Full width';
+      if (action === 'full-width') {
+        // checkbox-style item: state is announced, not just toggled
+        item.setAttribute('role', 'menuitemcheckbox');
+        item.setAttribute('aria-checked', 'false');
+        item.textContent = 'Full width';
+      } else {
+        item.setAttribute('role', 'menuitem');
+        item.textContent = 'Print view';
+      }
       item.addEventListener('click', () => this.#run(action));
       panel.appendChild(item);
     }
@@ -113,6 +139,30 @@ export class SemViewMenu extends SemElement {
     this.#panel = panel;
     this.appendChild(trigger);
     this.appendChild(panel);
+    // restore the persisted choice BEFORE any event can toggle it
+    if (readLocal(FULL_WIDTH_KEY) === '1') {
+      document.documentElement.setAttribute('data-full-width', '');
+      this.#syncChecked();
+    }
+  }
+
+  /** The widening stylesheet: one <style> per document, marker-guarded. */
+  #injectCss(): void {
+    const doc = this.ownerDocument;
+    if (doc === null || typeof doc.createElement !== 'function') return;
+    if (doc.querySelector('style[data-sem-view-menu-css]')) return;
+    const sheet = doc.createElement('style');
+    sheet.setAttribute('data-sem-view-menu-css', '');
+    sheet.textContent = FULL_WIDTH_CSS;
+    doc.head?.appendChild(sheet);
+  }
+
+  /** aria-checked on the checkbox item follows the html attribute. */
+  #syncChecked(): void {
+    const on = document.documentElement.hasAttribute('data-full-width');
+    this.#panel
+      ?.querySelector<HTMLButtonElement>('.sem-view-menu-item[data-action="full-width"]')
+      ?.setAttribute('aria-checked', on ? 'true' : 'false');
   }
 
   #onDocClick = (e: Event): void => {
@@ -146,8 +196,15 @@ export class SemViewMenu extends SemElement {
   }
 
   #run(action: 'full-width' | 'print'): void {
-    if (action === 'print') window.print();
-    else document.documentElement.toggleAttribute('data-full-width');
+    if (action === 'print') {
+      window.print();
+    } else {
+      const on = document.documentElement.toggleAttribute('data-full-width');
+      // persist the choice, fail-open: storage-off pages still widen
+      if (on) writeLocal(FULL_WIDTH_KEY, '1');
+      else removeLocal(FULL_WIDTH_KEY);
+      this.#syncChecked();
+    }
     this.dispatchEvent(
       new CustomEvent('sem-view-menu-action', {
         detail: { action },
