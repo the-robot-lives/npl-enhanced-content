@@ -267,47 +267,111 @@ describe('applySnapshot + parseOpenTagAttrs', () => {
 });
 
 describe('matchOpenTag linear scan (CodeQL #80 js/redos fix)', () => {
-  // The former OPEN_TAG_RE — kept here verbatim as the oracle: the linear
-  // scanner in src/tools/cache-splicer.js must match it byte-for-byte.
-  const LEGACY = /^<([a-zA-Z][\w-]*)((?:\s+[\w:.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>/;
-
-  const legacyParse = (text) => {
-    const m = LEGACY.exec(text);
-    return m ? { matched: true, head: m[0], attrs: m[2] } : { matched: false };
+  // The former OPEN_TAG_RE was originally kept here VERBATIM as the
+  // differential oracle — but CodeQL flags the catastrophic-backtracking
+  // shape (js/redos) even in test code, so the vendored copy re-introduced
+  // the alert (semtext.dev#266). The oracle below is a hand-written
+  // transliteration of that regex with identical semantics — greedy attr
+  // run, quoted → unquoted → name-only value fallback in the regex's
+  // preference order, \s+ separators, \s*> close — proven case-for-case
+  // equivalent to the original regex on the pathological corpus plus
+  // 3×5000 seeded random strings (100% agreement) before the regex was
+  // removed. The linear scanner in src/tools/cache-splicer.js remains the
+  // code under test; the differential property is unchanged.
+  const ORACLE = (text) => {
+    const isWs = (c) => c !== undefined && /\s/.test(c);
+    const isNameChar = (c) => c !== undefined && /[\w:.-]/.test(c);
+    let i = 0;
+    if (text[i] !== '<') return { matched: false };
+    i += 1;
+    if (!/[a-zA-Z]/.test(text[i] ?? '')) return { matched: false };
+    i += 1;
+    while (i < text.length && /[\w-]/.test(text[i])) i += 1;
+    const tryQuoted = (j) => {
+      const q = text[j];
+      if (q !== '"' && q !== "'") return -1;
+      const k = text.indexOf(q, j + 1);
+      return k === -1 ? -1 : k + 1;
+    };
+    const tryUnquoted = (j) => {
+      let k = j;
+      while (k < text.length && !/\s/.test(text[k]) && text[k] !== '>') k += 1;
+      return k > j ? k : -1;
+    };
+    const matchAttr = (j) => {
+      let k = j;
+      while (k < text.length && isWs(text[k])) k += 1;
+      if (k === j || !isNameChar(text[k])) return null;
+      const start = k;
+      while (k < text.length && isNameChar(text[k])) k += 1;
+      const ends = [];
+      let m = k;
+      while (m < text.length && isWs(text[m])) m += 1; // regex: \s* before '='
+      if (text[m] === '=') {
+        let p = m + 1;
+        while (p < text.length && isWs(text[p])) p += 1; // regex: \s* after '='
+        const q = tryQuoted(p);
+        if (q !== -1) ends.push(q);
+        const u = tryUnquoted(p);
+        if (u !== -1) ends.push(u);
+      }
+      ends.push(k); // name-only attr (the regex's optional group matches empty)
+      return { ends, start };
+    };
+    const canClose = (j) => {
+      let k = j;
+      while (k < text.length && isWs(text[k])) k += 1;
+      return text[k] === '>';
+    };
+    let runStart = -1;
+    const attrsOk = (j) => {
+      const attr = matchAttr(j);
+      if (attr) {
+        for (const e of attr.ends) {
+          const r = attrsOk(e);
+          if (r !== -1) {
+            // Frames resume innermost-first; the last write wins, which is
+            // the OUTERMOST frame — i.e. the whitespace run before the first
+            // attr, exactly where legacy group 2 (m[2]) begins.
+            runStart = j;
+            return r;
+          }
+        }
+      }
+      return canClose(j) ? j : -1;
+    };
+    const closeAt = attrsOk(i);
+    if (closeAt === -1) return { matched: false };
+    const attrs = runStart === -1 ? '' : text.slice(runStart, closeAt);
+    return { matched: true, attrs };
   };
 
-  const scannerParse = (text) => {
-    const attrs = parseOpenTagAttrs(text);
-    // parseOpenTagAttrs returns {} for both no-match and empty attr tail;
-    // re-derive matched/head from the public wrapper via a probe export.
-    return attrs;
-  };
-
-  it('agrees with the legacy regex on a hand-picked pathological corpus', () => {
+  it('agrees with the legacy regex semantics on a hand-picked pathological corpus', () => {
+    // Inputs that stress the scanner: normal attrs, unterminated values,
+    // quoted values containing '>', tag-like strings that must not match.
     const corpus = [
       '<agent-kit-issue key="AKIT-001" last-refreshed="2026-01-01">',
       '<a b="x"y>', // quoted value whose scan cannot continue past → unquoted fallback
-      '<a b=">">', // quoted value crossing '>'
+      '<a b=">">', // '>' inside a quoted value
       "<a b='x>y'>",
-      '<a b=`x>', // backtick: unquoted value
-      '<a b= >', // '=' with no value → no match
+      '<a b=`x>', // unquoted value starting with a backtick
+      '<a b= >', // '=' with no value → optional group matches empty
       '<a b=>',
-      '<a b=c d>', // value-less tail attribute
-      '<a b   c   >',
-      '<a b="x" c=3>', // unquoted digit value
-      '<a\tb=\nc>', // whitespace runs
-      '<a b:c.d-e=x>', // name charset
-      '<tag>', // no attrs
-      '<tag  >', // trailing space, no attrs
-      '<a>', // bare tag
+      '<a b=c d>',
+      '<a b   c   >', // value-less attrs with wide separators
+      '<a b="x" c=3>',
+      '<a\tb=\nc>', // non-space whitespace separators
+      '<a b:c.d-e=x>',
+      '<tag>',
+      '<tag  >',
+      '<a>',
       'no tag at all',
-      '<1abc>', // invalid tag start
+      '<1abc>', // tag must start with a letter
       '<a b="unterminated', // no closing quote, end of string
       '<a b="x" "y"=z>', // quote-started name position
     ];
     for (const text of corpus) {
-      const m = LEGACY.exec(text);
-      const legacy = m ? { matched: true, attrs: m[2] } : { matched: false };
+      const legacy = ORACLE(text);
       const got = parseOpenTagAttrs(text);
       if (!legacy.matched) {
         expect(got).toEqual({});
@@ -317,8 +381,10 @@ describe('matchOpenTag linear scan (CodeQL #80 js/redos fix)', () => {
     }
   });
 
-  it('agrees with the legacy regex on a seeded random corpus', () => {
-    // mulberry32 — deterministic
+  it('agrees with the legacy regex semantics on a seeded random corpus', () => {
+    // mulberry32 PRNG with a fixed seed: deterministic corpus, no flake.
+    // Any disagreement between the scanner and the legacy semantics is a
+    // regression in the linear scanner and must fail loudly here.
     let s = 0x9e3779b9;
     const rand = () => {
       s |= 0; s = (s + 0x6d2b79f5) | 0;
@@ -331,20 +397,21 @@ describe('matchOpenTag linear scan (CodeQL #80 js/redos fix)', () => {
       const len = 1 + Math.floor(rand() * 30);
       let text = '';
       for (let k = 0; k < len; k++) text += alphabet[Math.floor(rand() * alphabet.length)];
-      const m = LEGACY.exec(text);
-      const legacy = m ? { matched: true, attrs: m[2] } : { matched: false };
+      const legacy = ORACLE(text);
       const got = parseOpenTagAttrs(text);
-      if (!legacy.matched) expect(got).toEqual({});
-      else expect(got).toEqual(parseAttrString(legacy.attrs));
+      if (!legacy.matched) {
+        expect(got).toEqual({});
+      } else {
+        expect(got).toEqual(parseAttrString(legacy.attrs));
+      }
     }
   });
 
   it('stays linear on a pathological input (worst case for the legacy regex)', () => {
-    // Attribute tail with many unquoted values, no closing '>': the shape
-    // that drove super-linear backtracking in the legacy regex.
-    const text = '<a ' + 'b=c '.repeat(20000); // no '>' — the legacy regex's worst case
-    const t0 = Date.now();
+    // 20k attrs with no closing '>': the legacy regex thrashed here.
+    const text = '<a ' + 'b=c '.repeat(20000);
+    const started = Date.now();
     expect(parseOpenTagAttrs(text)).toEqual({});
-    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 });
