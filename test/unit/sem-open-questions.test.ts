@@ -6,6 +6,11 @@
 //   Scenario: answers persist across re-render via the shared localStorage accessor
 //   Scenario: copy emits plain-text Question/Answer pairs and confirms via the live region
 //   Scenario: question text stays in the light DOM (readable without JavaScript)
+//   Scenario: a grown textarea can shrink again (height:auto reset before measuring)
+//   Scenario: re-attaching the host re-wires it — no duplicate bars or listeners
+//
+// Owns: the form's wiring lifecycle; SemElement (base.ts) requires the super
+//   calls in connect/disconnect. Refreshed: 2026-12-30 (#138 review fixes).
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { SemOpenQuestions, SemOpenQuestion } from '../../src/lit/sem-open-questions.js';
@@ -208,5 +213,105 @@ describe('sem-open-questions', () => {
     expect(selected).toContain('Answer: ');
     const status = el.querySelector('.sem-open-questions-status') as HTMLElement;
     expect(status.textContent).toBe('Copied'); // shared helper's announcement
+  });
+});
+
+describe('sem-open-questions — auto-grow (SEMTEX-082 display audit)', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    removeLocal(KEY);
+  });
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  it('the answer box grows to fit typed content', async () => {
+    const el = await mount();
+    const box = el.querySelector('.sem-open-questions-answer') as HTMLTextAreaElement;
+    // fake the layout engine's content measurement (happy-dom reports 0)
+    Object.defineProperty(box, 'scrollHeight', { value: 88, configurable: true });
+    box.value = 'typed content that needs more rows';
+    box.dispatchEvent(new Event('input'));
+    expect(box.style.height).toBe('88px');
+    delete (box as unknown as Record<string, unknown>).scrollHeight;
+  });
+
+  it('a restored answer arrives pre-grown', async () => {
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    const orig = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
+    Object.defineProperty(proto, 'scrollHeight', { value: 74, configurable: true });
+    try {
+      const el = await mount();
+      const box = el.querySelector('.sem-open-questions-answer') as HTMLTextAreaElement;
+      expect(box.value).toBe(''); // clean key — growth is not value-dependent
+      expect(box.style.height).toBe('74px'); // grow ran at restore time
+    } finally {
+      if (orig) Object.defineProperty(proto, 'scrollHeight', orig);
+      else delete proto.scrollHeight;
+    }
+  });
+
+  it('re-grows on viewport resize — a px height from one width goes stale after re-wrap', async () => {
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    const orig = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
+    Object.defineProperty(proto, 'scrollHeight', { value: 74, configurable: true });
+    try {
+      const el = await mount();
+      const box = el.querySelector('.sem-open-questions-answer') as HTMLTextAreaElement;
+      expect(box.style.height).toBe('74px');
+      // viewport narrows → the same content re-wraps taller; resize must re-sync
+      Object.defineProperty(proto, 'scrollHeight', { value: 130, configurable: true });
+      window.dispatchEvent(new Event('resize'));
+      expect(box.style.height).toBe('130px');
+    } finally {
+      if (orig) Object.defineProperty(proto, 'scrollHeight', orig);
+      else delete proto.scrollHeight;
+    }
+  });
+
+  it('a grown box shrinks again when content shrinks — height resets to auto before measuring', async () => {
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    const orig = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
+    // Emulate the layout engine's pinning in one getter: a browser never
+    // reports scrollHeight below the fixed px height, so a grow WITHOUT
+    // the auto reset can never measure down (deleted text, wider viewport).
+    let content = 88;
+    Object.defineProperty(proto, 'scrollHeight', {
+      get(this: HTMLTextAreaElement) { return Math.max(content, parseFloat(this.style.height) || 0); },
+      configurable: true,
+    });
+    try {
+      const el = await mount();
+      const box = el.querySelector('.sem-open-questions-answer') as HTMLTextAreaElement;
+      box.dispatchEvent(new Event('input'));
+      expect(box.style.height).toBe('88px');
+      content = 40; // text deleted / viewport widened — the box must re-measure DOWN
+      box.dispatchEvent(new Event('input'));
+      expect(box.style.height).toBe('40px');
+    } finally {
+      if (orig) Object.defineProperty(proto, 'scrollHeight', orig);
+      else delete proto.scrollHeight;
+    }
+  });
+
+  it('re-attaching re-wires — the resize listener survives a DOM move', async () => {
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    const orig = Object.getOwnPropertyDescriptor(proto, 'scrollHeight');
+    Object.defineProperty(proto, 'scrollHeight', { value: 74, configurable: true });
+    try {
+      const el = await mount();
+      expect(el.querySelectorAll('.sem-open-questions-answer').length).toBe(2);
+      el.remove(); // disconnect: listener dropped, wiring state reset
+      document.body.appendChild(el); // reconnect — must re-run the wiring
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await el.updateComplete;
+      Object.defineProperty(proto, 'scrollHeight', { value: 130, configurable: true });
+      window.dispatchEvent(new Event('resize'));
+      const boxes = el.querySelectorAll('.sem-open-questions-answer');
+      expect(boxes.length).toBe(2); // purge + rebuild stayed idempotent
+      expect(el.querySelectorAll('.sem-open-questions-bar').length).toBe(1);
+      for (const b of boxes) expect((b as HTMLTextAreaElement).style.height).toBe('130px');
+    } finally {
+      if (orig) Object.defineProperty(proto, 'scrollHeight', orig);
+      else delete proto.scrollHeight;
+    }
   });
 });
