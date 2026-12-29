@@ -49,6 +49,7 @@ let panelSeq = 0;
 export class SemViewMenu extends SemElement {
   static #cssWarned = false;
   #wired = false;
+  #controller: AbortController | null = null;
   #suppressFocusOpen = false;
   #trigger: HTMLButtonElement | null = null;
   #panel: HTMLElement | null = null;
@@ -59,13 +60,20 @@ export class SemViewMenu extends SemElement {
   }
 
   disconnectedCallback(): void {
-    const doc = this.ownerDocument;
-    doc?.removeEventListener('click', this.#onDocClick, true);
+    // one abort tears down EVERY listener #wire added (element hover/
+    // sync handlers included), so a reconnect never stacks duplicates
+    this.#controller?.abort();
+    this.#controller = null;
     // never leave the page widened with no visible control: drop the
     // active attribute (the localStorage preference survives reloads —
     // restore-on-connect re-applies it when a menu is present again)
-    doc?.documentElement.removeAttribute('data-full-width');
-    // allow #wire to re-run on reconnect (document listener re-added)
+    // — but only when no OTHER connected menu still owns the view
+    const doc = this.ownerDocument;
+    const others = doc ? [...doc.querySelectorAll('sem-view-menu')] : [];
+    if (!others.some((el) => el !== this && el.isConnected)) {
+      doc?.documentElement.removeAttribute('data-full-width');
+    }
+    // allow #wire to re-run on reconnect (fresh controller per wire)
     this.#wired = false;
     super.disconnectedCallback();
   }
@@ -73,6 +81,7 @@ export class SemViewMenu extends SemElement {
   #wire(): void {
     if (this.#wired || !this.isConnected) return;
     this.#wired = true;
+    const signal = (this.#controller ??= new AbortController()).signal;
     // a host that copies wired DOM may carry stale generated chrome
     this.querySelectorAll(':scope > .sem-view-menu-trigger, :scope > .sem-view-menu-panel')
       .forEach((stale) => stale.remove());
@@ -85,7 +94,7 @@ export class SemViewMenu extends SemElement {
     panel.setAttribute('role', 'menu');
     panel.setAttribute('aria-label', 'View options');
     for (const action of ['full-width', 'print'] as const) {
-      const item = mk(document, 'button');
+      const item = mk(this.ownerDocument, 'button');
       item.type = 'button';
       item.className = 'sem-view-menu-item';
       item.dataset.action = action;
@@ -98,11 +107,11 @@ export class SemViewMenu extends SemElement {
         item.setAttribute('role', 'menuitem');
         item.textContent = 'Print view';
       }
-      item.addEventListener('click', () => this.#run(action));
+      item.addEventListener('click', () => this.#run(action), { signal });
       panel.appendChild(item);
     }
 
-    const trigger = mk(document, 'button');
+    const trigger = mk(this.ownerDocument, 'button');
     trigger.type = 'button';
     trigger.className = 'sem-view-menu-trigger';
     trigger.setAttribute('aria-expanded', 'false');
@@ -122,26 +131,26 @@ export class SemViewMenu extends SemElement {
       }
       // closed after Esc or an activation: Enter/Space must reopen it
       this.#open(true);
-    });
+    }, { signal });
     trigger.addEventListener('click', () => {
       this.#panel?.hidden ? this.#open(false) : this.#close(true);
-    });
+    }, { signal });
 
-    this.addEventListener('mouseenter', () => this.#open(false));
+    this.addEventListener('mouseenter', () => this.#open(false), { signal });
     this.addEventListener('mouseleave', () => {
       // focus on a menu item must not be dropped by a hover-out
       const focused = this.ownerDocument.activeElement;
       if (focused instanceof Node && this.contains(focused)) return;
       this.#close();
-    });
+    }, { signal });
     trigger.addEventListener('focus', () => {
       if (this.#suppressFocusOpen) return;
       this.#open(false);
-    });
+    }, { signal });
     trigger.addEventListener('blur', (e) => {
       const to = e.relatedTarget as Node | null;
       if (!to || !this.contains(to)) this.#close();
-    });
+    }, { signal });
     this.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.#close(true);
       const panel = this.#panel;
@@ -155,8 +164,8 @@ export class SemViewMenu extends SemElement {
         current === -1 ? (dir === 1 ? 0 : items.length - 1) : (current + dir + items.length) % items.length;
       e.preventDefault();
       items[next]!.focus();
-    });
-    this.ownerDocument.addEventListener('click', this.#onDocClick, true);
+    }, { signal });
+    this.ownerDocument.addEventListener('click', this.#onDocClick, { capture: true, signal });
 
     this.#trigger = trigger;
     this.#panel = panel;
@@ -168,7 +177,7 @@ export class SemViewMenu extends SemElement {
       this.#syncChecked();
     }
     // sibling instances keep aria-checked in step (one view per page)
-    this.addEventListener('sem-view-menu-sync', () => this.#syncChecked());
+    this.addEventListener('sem-view-menu-sync', () => this.#syncChecked(), { signal });
   }
 
   /** The widening stylesheet: one <style> per document, marker-guarded. */
@@ -226,6 +235,17 @@ export class SemViewMenu extends SemElement {
   }
 
   #run(action: 'full-width' | 'print'): void {
+    // hosts hook (or replace) ANY built-in: the cancelable event dispatches
+    // FIRST — cancelling (event.preventDefault) skips the full-width
+    // toggle+persist AND print alike, detail/shape unchanged
+    const event = new CustomEvent('sem-view-menu-action', {
+      detail: { action },
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    this.dispatchEvent(event);
+    if (event.defaultPrevented) return this.#close();
     if (action === 'full-width') {
       const on = this.ownerDocument.documentElement.toggleAttribute('data-full-width');
       // persist the choice, fail-open: storage-off pages still widen
@@ -235,17 +255,9 @@ export class SemViewMenu extends SemElement {
       for (const menu of this.ownerDocument.querySelectorAll('sem-view-menu')) {
         menu.dispatchEvent(new Event('sem-view-menu-sync'));
       }
+    } else if (action === 'print') {
+      window.print();
     }
-    // hosts hook (or replace) the built-in action: cancelling a print
-    // (event.preventDefault) skips window.print — dispatch happens FIRST
-    const event = new CustomEvent('sem-view-menu-action', {
-      detail: { action },
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-    });
-    this.dispatchEvent(event);
-    if (action === 'print' && !event.defaultPrevented) window.print();
     this.#close();
   }
 }

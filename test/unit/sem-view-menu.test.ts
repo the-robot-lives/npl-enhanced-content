@@ -16,6 +16,7 @@
 //   Scenario: the full-width action toggles the view hook and closes
 //   Scenario: full-width persists to localStorage and restores on a fresh mount
 //   Scenario: toggling full-width off clears the persisted state
+//   Scenario: a surviving sibling keeps the widened page when another menu disconnects
 //   Scenario: the element ships its widening CSS (tables/code, print exempt)
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -258,6 +259,21 @@ describe('sem-view-menu', () => {
     expect(window.localStorage.getItem('semtext.view.full-width')).toBe('1');
     const back = await mount();
     expect(document.documentElement.hasAttribute('data-full-width')).toBe(true);
+  });
+
+  it('a surviving sibling keeps the widened page when another menu disconnects', async () => {
+    const first = await mount();
+    await mount();
+    triggerOf(first).click();
+    itemOf(first, 'full-width').click();
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(true);
+    first.remove();
+    // the OTHER connected menu still owns the view: the attr survives
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(true);
+    document.querySelector('sem-view-menu')!.remove();
+    // last menu gone: the page narrows, the user preference persists
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(false);
+    expect(window.localStorage.getItem('semtext.view.full-width')).toBe('1');
   });
 
   it('ships one widening stylesheet with table/code rules and print exempt', async () => {
