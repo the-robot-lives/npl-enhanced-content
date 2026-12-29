@@ -64,6 +64,9 @@ import './lit/sem-facts.js';
 /* sem-question + sem-option — the quiz block (shipped 0.9.1, SEMTEX-009) */
 export { SemQuestion, SemOption } from './lit/sem-question.js';
 import './lit/sem-question.js';
+/* sem-open-questions — the open-question answer form (SEMTEX-082) */
+export { SemOpenQuestions, SemOpenQuestion } from './lit/sem-open-questions.js';
+import './lit/sem-open-questions.js';
 export { SemDetails } from './lit/sem-details.js';
 import './lit/sem-details.js';
 export { SemReveal } from './lit/sem-reveal.js';

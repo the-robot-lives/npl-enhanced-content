@@ -26,6 +26,7 @@
     "spec/schema/sem-media-prompt.md",
     "spec/schema/sem-mockup.md",
     "spec/schema/sem-note.md",
+    "spec/schema/sem-open-questions.md",
     "spec/schema/sem-philosophy.md",
     "spec/schema/sem-plan.md",
     "spec/schema/sem-procedure.md",
@@ -94,7 +95,7 @@
     "spec/schema/agent-kit/ticket-ref.md",
     "spec/schema/agent-kit/tickets.md"
   ],
-  "tagCount": 115,
+  "tagCount": 117,
   "tags": [
     {
       "name": "agent-kit-acceptance-criteria",
@@ -4056,6 +4057,57 @@
       ],
       "children": [],
       "example": "<sem-note variant=\"warning\">The migration job expects the MinIO port-forward on 127.0.0.1:9000 — start it before you apply.</sem-note>\n<sem-note variant=\"tip\" collapsed>Snapshot the volume first; once the rotation job starts, the old keys are gone for good.</sem-note>"
+    },
+    {
+      "name": "sem-open-question",
+      "family": "sem",
+      "source": "spec/schema/sem-open-questions.md",
+      "summary": "A set of open questions the reader answers in free text.",
+      "description": "A set of open questions the reader answers in free text. Family A — static knowledge/doc containers; display stub (no CSS-only elements: the Lit component exists and claims `data-sem-upgraded`; the generated answer chrome is vocabulary CSS).",
+      "attributes": [],
+      "children": [
+        {
+          "name": "question",
+          "note": "`<question>` — required per entry; the asked question; its text labels the answer input (aria-label)."
+        }
+      ],
+      "example": "<sem-open-questions id=\"oq-review\" kind=\"review\">\n  <sem-open-question id=\"oq-1\">\n    <question>Which of these steps can run in parallel?</question>\n  </sem-open-question>\n  <sem-open-question id=\"oq-2\">\n    <question>Who signs off on the release?</question>\n  </sem-open-question>\n</sem-open-questions>",
+      "optionsIn": "sem-open-questions"
+    },
+    {
+      "name": "sem-open-questions",
+      "family": "sem",
+      "source": "spec/schema/sem-open-questions.md",
+      "summary": "A set of open questions the reader answers in free text.",
+      "description": "A set of open questions the reader answers in free text. Family A — static knowledge/doc containers; display stub (no CSS-only elements: the Lit component exists and claims `data-sem-upgraded`; the generated answer chrome is vocabulary CSS).",
+      "attributes": [
+        {
+          "name": "id",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        },
+        {
+          "name": "kind",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        },
+        {
+          "name": "tags",
+          "required": null,
+          "type": "",
+          "allowedValues": [],
+          "default": null,
+          "description": "per the global attribute catalog (conventions.md §2)"
+        }
+      ],
+      "children": [],
+      "example": "<sem-open-questions id=\"oq-review\" kind=\"review\">\n  <sem-open-question id=\"oq-1\">\n    <question>Which of these steps can run in parallel?</question>\n  </sem-open-question>\n  <sem-open-question id=\"oq-2\">\n    <question>Who signs off on the release?</question>\n  </sem-open-question>\n</sem-open-questions>"
     },
     {
       "name": "sem-philosophy",

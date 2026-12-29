@@ -67,9 +67,10 @@ describe('sem-open-questions', () => {
     box.value = 'the second one';
     box.dispatchEvent(new Event('input'));
     let wrote = '';
-    (navigator as unknown as { clipboard: unknown }).clipboard = {
-      writeText: async (t: string) => { wrote = t; },
-    };
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (t: string) => { wrote = t; } },
+      configurable: true,
+    });
     const copy = el.querySelector('.sem-open-questions-copy') as HTMLButtonElement;
     copy.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
