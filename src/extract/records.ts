@@ -22,6 +22,7 @@ import { normalizeMd } from '../shared/mdsource.js';
 import { parseMarks } from '../shared/marks.js';
 import { trimTrailingWs } from '../shared/trim.js';
 import { deriveReferenceId } from '../shared/reference-id.js';
+import { OPEN_QUESTIONS_CHROME } from '../shared/open-questions-chrome.js';
 // THEROB-170 (spec/schema/semext/draftamo-diagram.md): the one deliberate
 // cross-layer import. draftamo-diagram-model.ts is the dependency-free pure
 // model (no imports of its own), so records.ts stays IIFE-safe.
@@ -181,6 +182,9 @@ const CHROME_CLASSES = [
   // extraction equals JS-on (the authored inner content is the record)
   'agent-kit-chrome',
   'sem-cached-embed-chrome',
+  // sem-open-questions chrome lives in the shared canonical list —
+  // the authored question text stays the record
+  ...OPEN_QUESTIONS_CHROME,
   // sem-media-prompt: the params line, Generate button, edit textarea,
   // alert, runtime gallery and evals all live in this one container —
   // the authored YAML / gallery / evals / snapshot stay the record

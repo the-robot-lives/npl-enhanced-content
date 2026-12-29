@@ -435,6 +435,15 @@ export function validateSource(source, schema, { filename = '<input>' } = {}) {
         push(cr.severity || 'error', 'child-structure', `${describe(el, defName)} must have exactly one <${cr.selector}> child, found ${n}`, line);
       } else if (cr.rule === 'atMostOne' && n > 1) {
         push(cr.severity || 'warning', 'child-structure', `${describe(el, defName)} allows at most one <${cr.selector}> child, found ${n}`, line);
+      } else if (cr.rule === 'exactlyOne' && n === 1 && cr.requireText) {
+        // requireText: the sole matching child must carry non-empty text
+        // (spec/schema/sem-open-questions.md — the <question> child IS the
+        // authoring form; the runtime entry-text fallback is resilience,
+        // not license).
+        const child = Array.from(el.children).find((c) => matchesIdentity(c, cr.selector));
+        if (child && !(child.textContent || '').trim()) {
+          push(cr.severity || 'error', 'child-structure', `${describe(el, defName)}'s <${cr.selector}> child is empty — it must carry the text`, line);
+        }
       }
     }
 

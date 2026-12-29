@@ -4359,3 +4359,47 @@ sem-badge::before, .sem-badge::before { content: "•"; content: "•" / "neutra
 :is(sem-badge, .sem-badge)[variant="info"] { --sem-badge-c: var(--sem-note-info); }
 :is(sem-badge, .sem-badge)[variant="info"]::before { content: "ℹ"; content: "ℹ" / "info: "; }
 /* ── end sem-badge ── */
+
+/* ── sem-open-questions — collection + generated answer chrome ── */
+:is(sem-open-questions, .sem-open-questions) {
+  display: block;
+  margin: 0.8rem 0;
+}
+:is(sem-open-question, .sem-open-question) {
+  display: block;
+  margin: 0.6rem 0;
+}
+.sem-open-questions-answer {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 3.5rem;
+  margin: 0.35rem 0 0;
+  font: inherit;
+  color: inherit;
+  background: var(--sem-surface);
+  border: 1px solid var(--sem-border);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+}
+.sem-open-questions-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.sem-open-questions-copy {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--sem-border);
+  border-radius: 6px;
+  background: var(--sem-surface);
+  color: inherit;
+}
+.sem-open-questions-status {
+  margin: 0;
+  color: var(--sem-muted);
+  min-height: 1.2em;
+}
+/* ── end sem-open-questions ── */

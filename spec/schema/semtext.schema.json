@@ -1197,6 +1197,35 @@
         "when"
       ]
     },
+    "sem-open-questions": {
+      "source": "spec/schema/sem-open-questions.md",
+      "record": true,
+      "extends": "container",
+      "attributes": {},
+      "children": [
+        "sem-open-question"
+      ]
+    },
+    "sem-open-question": {
+      "source": "spec/schema/sem-open-questions.md",
+      "record": true,
+      "extends": "container",
+      "partOf": [
+        "sem-open-questions"
+      ],
+      "attributes": {},
+      "children": [
+        "question"
+      ],
+      "childRules": [
+        {
+          "rule": "exactlyOne",
+          "selector": "question",
+          "severity": "error",
+          "requireText": true
+        }
+      ]
+    },
     "sem-faqs": {
       "source": "spec/schema/sem-faqs.md",
       "record": true,
