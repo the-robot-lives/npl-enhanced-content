@@ -20,6 +20,7 @@ import {
   findAuthoredElements,
   applySnapshot,
   parseOpenTagAttrs,
+  parseAttrString,
 } from '../../src/tools/cache-splicer.js';
 
 const KNOWN = new Set(['agent-kit-issue', 'semext-annotate']);
@@ -262,5 +263,88 @@ describe('applySnapshot + parseOpenTagAttrs', () => {
     const twice = applySnapshot(once, { threads: [] }, '2026-10-18T00:00:00Z');
     expect((twice.match(/<script/g) || []).length).toBe(1);
     expect(twice).toBe(once);
+  });
+});
+
+describe('matchOpenTag linear scan (CodeQL #80 js/redos fix)', () => {
+  // The former OPEN_TAG_RE — kept here verbatim as the oracle: the linear
+  // scanner in src/tools/cache-splicer.js must match it byte-for-byte.
+  const LEGACY = /^<([a-zA-Z][\w-]*)((?:\s+[\w:.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>/;
+
+  const legacyParse = (text) => {
+    const m = LEGACY.exec(text);
+    return m ? { matched: true, head: m[0], attrs: m[2] } : { matched: false };
+  };
+
+  const scannerParse = (text) => {
+    const attrs = parseOpenTagAttrs(text);
+    // parseOpenTagAttrs returns {} for both no-match and empty attr tail;
+    // re-derive matched/head from the public wrapper via a probe export.
+    return attrs;
+  };
+
+  it('agrees with the legacy regex on a hand-picked pathological corpus', () => {
+    const corpus = [
+      '<agent-kit-issue key="AKIT-001" last-refreshed="2026-01-01">',
+      '<a b="x"y>', // quoted value whose scan cannot continue past → unquoted fallback
+      '<a b=">">', // quoted value crossing '>'
+      "<a b='x>y'>",
+      '<a b=`x>', // backtick: unquoted value
+      '<a b= >', // '=' with no value → no match
+      '<a b=>',
+      '<a b=c d>', // value-less tail attribute
+      '<a b   c   >',
+      '<a b="x" c=3>', // unquoted digit value
+      '<a\tb=\nc>', // whitespace runs
+      '<a b:c.d-e=x>', // name charset
+      '<tag>', // no attrs
+      '<tag  >', // trailing space, no attrs
+      '<a>', // bare tag
+      'no tag at all',
+      '<1abc>', // invalid tag start
+      '<a b="unterminated', // no closing quote, end of string
+      '<a b="x" "y"=z>', // quote-started name position
+    ];
+    for (const text of corpus) {
+      const m = LEGACY.exec(text);
+      const legacy = m ? { matched: true, attrs: m[2] } : { matched: false };
+      const got = parseOpenTagAttrs(text);
+      if (!legacy.matched) {
+        expect(got).toEqual({});
+      } else {
+        expect(got).toEqual(parseAttrString(legacy.attrs));
+      }
+    }
+  });
+
+  it('agrees with the legacy regex on a seeded random corpus', () => {
+    // mulberry32 — deterministic
+    let s = 0x9e3779b9;
+    const rand = () => {
+      s |= 0; s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const alphabet = "<abcde \"'= >.:->\t".split('');
+    for (let iter = 0; iter < 5000; iter++) {
+      const len = 1 + Math.floor(rand() * 30);
+      let text = '';
+      for (let k = 0; k < len; k++) text += alphabet[Math.floor(rand() * alphabet.length)];
+      const m = LEGACY.exec(text);
+      const legacy = m ? { matched: true, attrs: m[2] } : { matched: false };
+      const got = parseOpenTagAttrs(text);
+      if (!legacy.matched) expect(got).toEqual({});
+      else expect(got).toEqual(parseAttrString(legacy.attrs));
+    }
+  });
+
+  it('stays linear on a pathological input (worst case for the legacy regex)', () => {
+    // Attribute tail with many unquoted values, no closing '>': the shape
+    // that drove super-linear backtracking in the legacy regex.
+    const text = '<a ' + 'b=c '.repeat(20000); // no '>' — the legacy regex's worst case
+    const t0 = Date.now();
+    expect(parseOpenTagAttrs(text)).toEqual({});
+    expect(Date.now() - t0).toBeLessThan(2000);
   });
 });

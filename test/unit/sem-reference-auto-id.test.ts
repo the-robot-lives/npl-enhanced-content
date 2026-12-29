@@ -25,6 +25,7 @@ const CASES: Array<[string, string]> = [
   ['  --Hello,  World!!--  ', 'hello-world'],
   ['Ünïcode §10.4', 'n-code-10-4'],
   ['!!!', ''],
+  ['\\server\\share\\file.md', 'server-share-file-md'],
 ];
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -50,6 +51,13 @@ describe('referenceSlug / referenceId (pure)', () => {
 
   it('the validator twin derives the identical slug', () => {
     for (const [cite] of CASES) expect(referenceSlugJs(cite)).toBe(referenceSlug(cite));
+  });
+
+  it('linear on a pathological separator run (CodeQL #81 js/polynomial-redos fix)', () => {
+    const cite = 'x' + '-/ \t:'.repeat(50000) + 'y';
+    const t0 = Date.now();
+    expect(referenceSlug(cite)).toBe('x-y');
+    expect(Date.now() - t0).toBeLessThan(2000);
   });
 
   it('defaults the block id to "refs" and refuses an empty slug', () => {
