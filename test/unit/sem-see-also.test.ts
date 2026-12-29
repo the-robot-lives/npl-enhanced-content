@@ -62,6 +62,30 @@ describe('sem-see-also link mode', () => {
     expect(a.querySelector('.sem-see-also-label')!.textContent).toContain('waitlist intake');
   });
 
+  it('a component target containing backslashes or quotes does not throw and still resolves', () => {
+    // CodeQL #79 (js/incomplete-sanitization): the old escaping covered `"`
+    // only — a lone `\` escaped the CLOSING quote, throwing or mis-matching.
+    // Both specials are escaped now; happy-dom's selector parser does not
+    // implement CSS string escapes, so pin the constructed selector string.
+    const calls: string[] = [];
+    const orig = document.querySelector.bind(document);
+    const spy: typeof document.querySelector = ((sel: string) => {
+      calls.push(sel);
+      return null; // fall through to the by-id resolution
+    }) as unknown as typeof document.querySelector;
+    document.querySelector = spy;
+    try {
+      document.body.innerHTML += `
+        <sem-see-also id="sa-esc" reference="component" target='w\\ait"list'>esc</sem-see-also>`;
+      expect(() => enhanceSeeAlsoElement(document.getElementById('sa-esc')!)).not.toThrow();
+    } finally {
+      document.querySelector = orig;
+    }
+    expect(calls).toEqual([
+      'sem-component[tag="w\\\\ait\\"list"], .sem-component[data-sem-component-tag="w\\\\ait\\"list"]',
+    ]);
+  });
+
   it('a file target uses the path as href', () => {
     enhanceSeeAlsoElement(sa('sa-file'));
     expect(sa('sa-file').querySelector('.sem-see-also-link')!.getAttribute('href')).toBe('src/reading/see-also.ts');

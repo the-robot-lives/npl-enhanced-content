@@ -70,7 +70,10 @@ function resolveTarget(el: Element): ResolvedTarget {
   }
   if (kind === 'component') {
     // A component card by tag, else any element carrying the id.
-    const q = target.replace(/"/g, '\\"');
+    // Inside a double-quoted CSS string only `\` and `"` are special —
+    // escape both (CodeQL js/incomplete-sanitization #79: an unescaped
+    // `\` escapes the closing quote, throwing or mis-matching).
+    const q = target.replace(/[\\"]/g, '\\$&');
     const card = target
       ? document.querySelector(`sem-component[tag="${q}"], .sem-component[data-sem-component-tag="${q}"]`)
       : null;

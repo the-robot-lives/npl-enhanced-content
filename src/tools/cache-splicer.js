@@ -139,8 +139,69 @@ export function applyCacheRegions(source, updates) {
   return out + source.slice(cursor);
 }
 
-/** The element open tag at the head of a region body, for attribute reads. */
-const OPEN_TAG_RE = /^<([a-zA-Z][\w-]*)((?:\s+[\w:.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*>/;
+/**
+ * The element open tag at the head of a region body, for attribute reads —
+ * a linear scan (CodeQL js/redos #80). Equivalent to the former
+ * `OPEN_TAG_RE` regex, whose nested quantifiers over overlapping value
+ * alternatives (`"[^"]*"` vs the quote-permeable `[^\s>]+`) had
+ * super-linear worst-case backtracking; this walks the same grammar once.
+ *
+ * Returns `{ head, attrs }` — `head` is the matched `<tag …>` text, `attrs`
+ * the attribute-string between the tag name and `>` — or null when `text`
+ * does not open with a well-formed tag.
+ */
+function matchOpenTag(text) {
+  const n = text.length;
+  if (text[0] !== '<' || !/[a-zA-Z]/.test(text[1] ?? '')) return null;
+  const isSpace = (ch) => ch !== undefined && /\s/.test(ch);
+  const isName = (ch) => /[\w:.-]/.test(ch);
+  // Tag name: `[a-zA-Z][\w-]*`
+  let i = 2;
+  while (i < n && /[\w-]/.test(text[i])) i++;
+  const attrsStart = i;
+  let attrsEnd = attrsStart;
+  // Attribute tail `(?:\s+[\w:.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)`
+  // then `\s*>`. Each iteration needs `\s+` + a name; a quoted value is
+  // taken only when its closing quote exists AND the scan can continue
+  // past it — otherwise the old regex's backtrack into the quote-permeable
+  // unquoted alternative (from the quote through the next space or `>`)
+  // is the outcome reproduced here.
+  for (;;) {
+    const wsStart = i;
+    while (i < n && isSpace(text[i])) i++;
+    const sawSpace = i > wsStart;
+    if (i >= n) return null; // no '>' — no match
+    const ch = text[i];
+    if (ch === '>') return { head: text.slice(0, i + 1), attrs: text.slice(attrsStart, attrsEnd) };
+    if (!sawSpace || !isName(ch)) return null;
+    while (i < n && isName(text[i])) i++; // attribute name
+    attrsEnd = i;
+    // Optional `\s*=\s*value`
+    let p = i;
+    while (p < n && isSpace(text[p])) p++;
+    if (text[p] !== '=') continue; // value-less attribute
+    p++;
+    while (p < n && isSpace(text[p])) p++;
+    const v = text[p];
+    if (v === undefined || v === '>') continue; // value fails → empty group, as the regex backtracked
+    if (v === '"' || v === "'") {
+      const close = text.indexOf(v, p + 1);
+      const after = close === -1 ? undefined : text[close + 1];
+      if (close !== -1 && (after === undefined || isSpace(after) || after === '>')) {
+        i = close + 1;
+        attrsEnd = i;
+        continue;
+      }
+      // No closing quote, or one the scan cannot continue past: the old
+      // regex backtracked into the unquoted alternative, which matches
+      // from the quote itself through the next space or `>`.
+    }
+    let q = p;
+    while (q < n && !isSpace(text[q]) && text[q] !== '>') q++;
+    i = q;
+    attrsEnd = q;
+  }
+}
 const ATTR_RE = /([\w:.-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 
 /**
@@ -151,8 +212,8 @@ const ATTR_RE = /([\w:.-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
  * @returns {Object<string,string>} attribute map
  */
 export function parseOpenTagAttrs(text) {
-  const m = OPEN_TAG_RE.exec(text);
-  return m ? parseAttrString(m[2]) : {};
+  const m = matchOpenTag(text);
+  return m ? parseAttrString(m.attrs) : {};
 }
 
 /** Parse an attribute-string (the tail of an open tag, `>` stripped). */
@@ -193,14 +254,14 @@ export function applySnapshot(body, json, nowIso) {
 
 /** Set or insert `last-refreshed="<iso>"` on the body's first open tag. */
 function stampLastRefreshed(body, nowIso) {
-  const open = OPEN_TAG_RE.exec(body);
+  const open = matchOpenTag(body);
   if (!open) return body;
-  const head = body.slice(0, open[0].length);
+  const head = body.slice(0, open.head.length);
   if (/\slast-refreshed\s*=/.test(head)) {
-    return head.replace(/(\slast-refreshed\s*=\s*)"[^"]*"/, `$1"${nowIso}"`) + body.slice(open[0].length);
+    return head.replace(/(\slast-refreshed\s*=\s*)"[^"]*"/, `$1"${nowIso}"`) + body.slice(open.head.length);
   }
   const injected = head.replace(/\s*>$/, ` last-refreshed="${nowIso}">`);
-  return injected + body.slice(open[0].length);
+  return injected + body.slice(open.head.length);
 }
 
 /**

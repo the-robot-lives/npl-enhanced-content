@@ -20,7 +20,21 @@ import { param } from './attr.js';
  *   `Projects/github-tools/docs/gh-wait.md` → `projects-github-tools-docs-gh-wait-md`
  */
 export function referenceSlug(cite: string): string {
-  return cite.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  // Linear scan (CodeQL js/polynomial-redos #81): one `-` per run of
+  // characters outside `[a-z0-9]`, leading/trailing runs trimmed — the
+  // same output the former regex chain produced, in O(n).
+  let out = '';
+  let pendingSep = false;
+  for (const ch of cite.toLowerCase()) {
+    if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
+      if (pendingSep && out.length > 0) out += '-';
+      out += ch;
+      pendingSep = false;
+    } else {
+      pendingSep = true;
+    }
+  }
+  return out;
 }
 
 /** `<blockId || "refs">-<slug(cite)>`; null when the slug is empty. */
