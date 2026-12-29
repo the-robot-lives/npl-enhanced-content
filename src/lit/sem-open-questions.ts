@@ -1,9 +1,22 @@
 import { SemElement } from './base.js';
-import { sel } from '../shared/sel.js';
+import { part, sel } from '../shared/sel.js';
 import { readLocal, writeLocal } from '../shared/state.js';
+import { copyText } from '../shared/clipboard.js';
+import { OPEN_QUESTIONS_CHROME } from '../shared/open-questions-chrome.js';
 
 const ENTRY = ':scope > ' + sel('open-question');
-const GENERATED = ':scope > .sem-open-questions-answer, :scope > .sem-open-questions-bar';
+// the generated-chrome purge selector, from the canonical class list —
+// the answer textarea carries its class, so no tag qualifier is needed
+const CHROME = OPEN_QUESTIONS_CHROME.map((c) => '.' + c).join(', ');
+
+/** FNV-1a, base-36 — stable content keys for collections without an id
+ *  and for entries (keyed by question TEXT, never by position or entry
+ *  id, so re-ordering and explicit numeric ids cannot cross answers). */
+const hash = (s: string): string => {
+  let h = 5381;
+  for (let i = 0; i < s.length; ) h = Math.imul(h, 33) ^ s.charCodeAt(i++);
+  return (h >>> 0).toString(36);
+};
 
 /**
  * sem-open-questions — the open-question answer form (SEMTEX-082).
@@ -21,8 +34,10 @@ const GENERATED = ':scope > .sem-open-questions-answer, :scope > .sem-open-quest
  *
  * Answers persist through the shared safe localStorage accessor
  * (src/shared/state.ts), keyed per collection in the src/lit/bind.ts
- * dotted-key convention: `semtext.open-questions.<element id>` —
- * per-origin, so it also works from file:// (no network, no fetches).
+ * dotted-key convention: `semtext.open-questions.<id>` (or a content
+ * hash when the collection carries no id) — per-origin, so it also
+ * works from file:// (no network, no fetches). Entries key their
+ * answers by question-text hash, never by position.
  */
 interface Entry {
   id: string;
@@ -30,63 +45,58 @@ interface Entry {
   ta: HTMLTextAreaElement;
 }
 
-const storageKey = (el: SemOpenQuestions): string =>
-  'semtext.open-questions.' + (el.getAttribute('id') || 'default');
-
 export class SemOpenQuestions extends SemElement {
   #wired = false;
   #awaiting = false;
   #entries: Entry[] = [];
+  #key = '';
 
   updated(): void {
     if (this.#wired) return;
-    const questions = Array.from(this.querySelectorAll<HTMLElement>(ENTRY));
-    if (questions.length === 0) {
+    const questions = this.querySelectorAll<HTMLElement>(ENTRY);
+    if (!questions.length) {
       this.#awaitEntries();
       return;
     }
     this.#wired = true;
-    // a host that copies wired DOM may carry stale generated chrome — purge it
-    this.querySelectorAll(GENERATED).forEach((stale) => stale.remove());
+    // stale generated chrome — a host that copies wired DOM carries it at
+    // BOTH levels — is purged BEFORE any text read, so re-wiring is
+    // idempotent: E(R(D)) equals E(D), and no copied answer ever leaks
+    // into a label.
+    this.querySelectorAll(CHROME).forEach((stale) => stale.remove());
 
-    const saved = this.#load();
     for (const q of questions) {
-      const child = q.querySelector('question, .sem-question') as HTMLElement | null;
-      let text = (child?.textContent || '').trim();
-      if (!text) {
-        // resilience fallback: no <question>/.sem-question child (or it
-        // trims empty) — label from the entry's OWN text. Generated chrome
-        // (the answer textarea; hosts that clone wired DOM carry it) must
-        // never leak into the label, so read a chrome-stripped clone.
-        const bare = q.cloneNode(true) as HTMLElement;
-        bare.querySelectorAll('textarea, [class^="sem-open-questions-"]').forEach((n) => n.remove());
-        text = (bare.textContent || '').trim();
-      }
+      const child = q.querySelector(part('question')) as HTMLElement | null;
+      const text = (child?.textContent || q.textContent || '').trim();
       if (!text) continue; // no question text anywhere — nothing to label or copy
-      const id = q.getAttribute('id') || String(this.#entries.length + 1);
       const ta = document.createElement('textarea');
-      ta.className = 'sem-open-questions-answer';
+      ta.className = OPEN_QUESTIONS_CHROME[3];
       ta.setAttribute('aria-label', text);
-      ta.value = saved[id] ?? '';
       ta.addEventListener('input', () => this.#save());
       q.appendChild(ta);
-      this.#entries.push({ id, text, ta });
+      this.#entries.push({ id: hash(text), text, ta });
     }
+    this.#key =
+      'semtext.open-questions.' +
+      (this.getAttribute('id') || 'h' + hash(this.#entries.map((e) => e.text).join('\n')));
+    const saved = this.#load();
+    for (const e of this.#entries) e.ta.value = saved[e.id] ?? '';
     this.#buildBar();
   }
 
   #buildBar(): void {
     const bar = document.createElement('div');
-    bar.className = 'sem-open-questions-bar';
+    bar.className = OPEN_QUESTIONS_CHROME[0];
     const copy = document.createElement('button');
     copy.type = 'button';
-    copy.className = 'sem-open-questions-copy';
+    copy.className = OPEN_QUESTIONS_CHROME[1];
     copy.textContent = 'Copy answers';
     const status = document.createElement('p');
-    status.className = 'sem-open-questions-status';
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-    copy.addEventListener('click', () => void this.#copy(status));
+    status.className = OPEN_QUESTIONS_CHROME[2];
+    status.setAttribute('role', 'status'); // implies aria-live=polite
+    // shared copy helper: Clipboard API first, execCommand fallback that
+    // carries the SAME full payload through a hidden textarea
+    copy.addEventListener('click', () => copyText(this.#text(), status));
     bar.append(copy, status);
     this.appendChild(bar);
   }
@@ -97,42 +107,25 @@ export class SemOpenQuestions extends SemElement {
       .join('\n\n');
   }
 
-  async #copy(status: HTMLElement): Promise<void> {
-    const out = this.#text();
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(out);
-      ok = true;
-    } catch {
-      // clipboard API unavailable/blocked — fall back to a selection copy
-      const first = this.#entries[0]?.ta;
-      first?.select();
-      ok = document.execCommand('copy');
-    }
-    status.textContent = ok ? 'Copied.' : 'Copy was blocked — select the text and copy it.';
-  }
 
   #load(): Record<string, string> {
+    // corrupt/empty payloads read as empty; #save only ever writes strings
     try {
-      const raw = readLocal(storageKey(this));
-      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+      const parsed: unknown = JSON.parse(readLocal(this.#key) || '{}');
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const out: Record<string, string> = {};
-        for (const [k, v] of Object.entries(parsed)) {
-          if (typeof v === 'string') out[k] = v;
-        }
-        return out;
+        return parsed as Record<string, string>;
       }
     } catch {
-      /* corrupt payload reads as empty */
+      /* fall through */
     }
     return {};
   }
 
   #save(): void {
-    const map: Record<string, string> = {};
-    for (const e of this.#entries) map[e.id] = e.ta.value;
-    writeLocal(storageKey(this), JSON.stringify(map));
+    writeLocal(
+      this.#key,
+      JSON.stringify(Object.fromEntries(this.#entries.map((e) => [e.id, e.ta.value]))),
+    );
   }
 
   #awaitEntries(): void {

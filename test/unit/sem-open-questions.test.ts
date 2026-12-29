@@ -78,7 +78,8 @@ describe('sem-open-questions', () => {
     expect(wrote).toContain('Question: Second probe?');
     expect(wrote).toContain('Answer: the second one');
     const status = el.querySelector('.sem-open-questions-status') as HTMLElement;
-    expect(status.getAttribute('aria-live')).toBe('polite');
+    // role="status" carries the implicit live-region semantics
+    expect(status.getAttribute('role')).toBe('status');
     expect(status.textContent).not.toBe('');
   });
 
@@ -110,25 +111,102 @@ describe('sem-open-questions', () => {
     expect(boxes[1].getAttribute('aria-label')).toBe('Empty-child probe?');
   });
 
-  it('a re-wired entry never echoes a typed answer into the label', async () => {
-    // A host that clones wired DOM carries the generated textarea inside
-    // the entry; the fallback read must strip chrome before labelling.
-    const el = document.createElement('sem-open-questions');
-    el.setAttribute('id', 'oq-spec');
-    el.innerHTML = `
-      <sem-open-question id="q1">Bare first probe?<textarea class="sem-open-questions-answer">typed answer</textarea></sem-open-question>`;
-    document.body.appendChild(el);
-    if (!(el instanceof SemOpenQuestions)) customElements.upgrade(el);
+  it('re-wiring a copied collection is idempotent — E(D)=E(R(D))', async () => {
+    // E(D)=E(R(D)): wiring must not change what the DOM means. A host that
+    // copies wired DOM carries stale chrome at BOTH levels (direct child
+    // bar and entry-level textareas); the purge must remove all of it so
+    // the re-wired element carries exactly one input per question, the
+    // same labels, and no stale copy status.
+    const el = await mount();
+    const copy = el.querySelector('.sem-open-questions-copy') as HTMLButtonElement;
+    copy.click(); // fabricate a stale copy-status bar
+    const twin = document.createElement('sem-open-questions');
+    twin.setAttribute('id', 'oq-spec');
+    twin.innerHTML = el.innerHTML; // copy of wired DOM, chrome included
+    document.body.appendChild(twin);
+    if (!(twin instanceof SemOpenQuestions)) customElements.upgrade(twin);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await el.updateComplete;
-    await el.updateComplete;
-    const boxes = Array.from(
-      el.querySelectorAll('.sem-open-questions-answer'),
-    ) as HTMLTextAreaElement[];
-    const fresh = boxes[boxes.length - 1];
-    expect(fresh.getAttribute('aria-label')).toBe('Bare first probe?');
-    expect(fresh.getAttribute('aria-label')).not.toContain('typed answer');
-    const stale = boxes[0];
-    expect(stale.getAttribute('aria-label')).toBeNull(); // chrome, not label text
+    await twin.updateComplete;
+    await twin.updateComplete;
+    const labels = Array.from(twin.querySelectorAll('.sem-open-questions-answer')).map(
+      (b) => b.getAttribute('aria-label'),
+    );
+    expect(labels).toEqual(['First probe?', 'Second probe?']); // no stale echo, no dupes
+    expect(twin.querySelectorAll('.sem-open-questions-bar')).toHaveLength(1); // exactly one fresh bar
+    expect(twin.querySelectorAll('.sem-open-questions-status')).toHaveLength(1);
+    expect(twin.textContent).not.toContain('Copied.'); // stale status text is gone
+  });
+
+  it('an id-less collection keys answers by question content, stably', async () => {
+    const mk = async (html: string): Promise<SemOpenQuestions> => {
+      const el = document.createElement('sem-open-questions'); // NO id
+      el.innerHTML = html;
+      document.body.appendChild(el);
+      if (!(el instanceof SemOpenQuestions)) customElements.upgrade(el);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await el.updateComplete;
+      await el.updateComplete;
+      return el;
+    };
+    const a = await mk('<sem-open-question><question>Solo probe?</question></sem-open-question>');
+    const box = a.querySelector('.sem-open-questions-answer') as HTMLTextAreaElement;
+    box.value = 'kept';
+    box.dispatchEvent(new Event('input'));
+    const b = await mk('<sem-open-question><question>Solo probe?</question></sem-open-question>');
+    const boxB = b.querySelector('.sem-open-questions-answer') as HTMLTextAreaElement;
+    expect(boxB.value).toBe('kept'); // same content, same stable key
+    const c = await mk('<sem-open-question><question>Other probe?</question></sem-open-question>');
+    const boxC = c.querySelector('.sem-open-questions-answer') as HTMLTextAreaElement;
+    expect(boxC.value).toBe(''); // different content, different key — no cross-talk
+  });
+
+  it('answers follow question TEXT, not position', async () => {
+    const el = await mount();
+    const boxes = Array.from(el.querySelectorAll('.sem-open-questions-answer')) as HTMLTextAreaElement[];
+    boxes[0].value = 'alpha';
+    boxes[1].value = 'beta';
+    boxes.forEach((b) => b.dispatchEvent(new Event('input')));
+    const twin = document.createElement('sem-open-questions');
+    twin.setAttribute('id', 'oq-spec');
+    // swap the entries' DOM order in the re-mounted clone
+    twin.innerHTML = el.querySelector('sem-open-question:nth-of-type(2)')!.outerHTML +
+      el.querySelector('sem-open-question:nth-of-type(1)')!.outerHTML;
+    document.body.appendChild(twin);
+    if (!(twin instanceof SemOpenQuestions)) customElements.upgrade(twin);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await twin.updateComplete;
+    await twin.updateComplete;
+    const tboxes = Array.from(twin.querySelectorAll('.sem-open-questions-answer')) as HTMLTextAreaElement[];
+    expect(tboxes[0].value).toBe('beta'); // Second probe? first now — its answer follows it
+    expect(tboxes[1].value).toBe('alpha');
+  });
+
+  it('the clipboard fallback copies the FULL payload, not just the first answer', async () => {
+    const el = await mount();
+    // happy-dom neither fills Selection.toString() nor focuses on
+    // select() — observe the fallback's temp textarea directly
+    let selected = '';
+    const realExec = document.execCommand;
+    document.execCommand = ((cmd: string) => {
+      if (cmd === 'copy') {
+        const tmp = document.querySelector(
+          'textarea[aria-hidden="true"]',
+        ) as HTMLTextAreaElement | null;
+        selected = tmp ? tmp.value : '';
+        return true;
+      }
+      return false;
+    }) as typeof document.execCommand;
+    const stub = { writeText: async () => { throw new Error('blocked'); } };
+    Object.defineProperty(navigator, 'clipboard', { value: stub, configurable: true });
+    const copy = el.querySelector('.sem-open-questions-copy') as HTMLButtonElement;
+    copy.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    document.execCommand = realExec;
+    expect(selected).toContain('Question: First probe?');
+    expect(selected).toContain('Question: Second probe?');
+    expect(selected).toContain('Answer: ');
+    const status = el.querySelector('.sem-open-questions-status') as HTMLElement;
+    expect(status.textContent).toBe('Copied'); // shared helper's announcement
   });
 });

@@ -1,6 +1,6 @@
 # Schema — `sem-open-questions` / `sem-open-question`
 
-A set of open questions the reader answers in free text. Family A —
+An open-question collection and its reader-answered entries. Family A —
 static knowledge/doc containers; display stub (no CSS-only elements:
 the Lit component exists and claims `data-sem-upgraded`; the generated
 answer chrome is vocabulary CSS).
