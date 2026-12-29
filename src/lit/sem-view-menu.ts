@@ -256,7 +256,7 @@ export class SemViewMenu extends SemElement {
         menu.dispatchEvent(new Event('sem-view-menu-sync'));
       }
     } else if (action === 'print') {
-      window.print();
+      this.ownerDocument.defaultView?.print();
     }
     this.#close();
   }

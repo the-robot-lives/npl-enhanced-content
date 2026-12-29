@@ -12,7 +12,7 @@
 //   Scenario: Enter on an already-open menu moves focus in; the next press activates
 //   Scenario: ArrowDown/ArrowUp move focus across the items and wrap cyclically
 //   Scenario: aria-expanded tracks the open state
-//   Scenario: the print action invokes the print hook and closes
+//   Scenario: the print action invokes the owning document print hook and closes
 //   Scenario: the full-width action toggles the view hook and closes
 //   Scenario: full-width persists to localStorage and restores on a fresh mount
 //   Scenario: toggling full-width off clears the persisted state
@@ -174,10 +174,13 @@ describe('sem-view-menu', () => {
     expect(document.activeElement).toBe(itemOf(el, 'full-width'));
   });
 
-  it('the print action invokes the print hook and closes', async () => {
+  it('the print action invokes the owning document print hook and closes', async () => {
     const el = await mount();
-    const print = vi.fn();
-    (window as any).print = print;
+    let globalPrintCalls = 0;
+    (window as any).print = () => { globalPrintCalls += 1; };
+    const print = vi
+      .spyOn(document.defaultView as Window, 'print')
+      .mockImplementation(() => {});
     const seen: string[] = [];
     el.addEventListener('sem-view-menu-action', (e: Event) =>
       seen.push((e as CustomEvent).detail.action),
@@ -185,6 +188,7 @@ describe('sem-view-menu', () => {
     triggerOf(el).click();
     itemOf(el, 'print').click();
     expect(print).toHaveBeenCalledTimes(1);
+    expect(globalPrintCalls).toBe(0);
     expect(seen).toContain('print');
     expect(menuOf(el).hidden).toBe(true);
   });
@@ -192,8 +196,11 @@ describe('sem-view-menu', () => {
   it('the action event dispatches before print and can cancel it', async () => {
     const el = await mount();
     const order: string[] = [];
-    const print = vi.fn(() => order.push('print'));
-    (window as any).print = print;
+    let globalPrintCalls = 0;
+    (window as any).print = () => { globalPrintCalls += 1; };
+    const print = vi
+      .spyOn(document.defaultView as Window, 'print')
+      .mockImplementation(() => order.push('print'));
     el.addEventListener('sem-view-menu-action', (e: Event) => {
       order.push('event');
       e.preventDefault(); // host replaces the built-in print behaviour
@@ -202,6 +209,7 @@ describe('sem-view-menu', () => {
     itemOf(el, 'print').click();
     expect(order).toEqual(['event']); // event first; print was cancelled
     expect(print).not.toHaveBeenCalled();
+    expect(globalPrintCalls).toBe(0);
     expect(menuOf(el).hidden).toBe(true);
   });
 
