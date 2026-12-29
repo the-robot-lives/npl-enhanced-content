@@ -53,6 +53,13 @@ export class SemOpenQuestions extends SemElement {
   #key = '';
   #onResize: () => void = () => {};
 
+  connectedCallback(): void {
+    super.connectedCallback(); // SemElement stamps the upgrade marker
+    // Lit will not re-run updated() on reconnect for an element whose
+    // initial update already completed — ask for one so re-wiring happens.
+    this.requestUpdate();
+  }
+
   updated(): void {
     if (this.#wired) return;
     const questions = this.querySelectorAll<HTMLElement>(ENTRY);
@@ -92,7 +99,10 @@ export class SemOpenQuestions extends SemElement {
   }
 
   disconnectedCallback(): void {
+    super.disconnectedCallback(); // SemElement clears its MutationObservers
     window.removeEventListener('resize', this.#onResize);
+    this.#wired = false; // a reconnected element must re-wire (purge + rebuild)
+    this.#entries = []; // stale Entry refs would duplicate listeners + copy output
   }
 
   #grow(ta: HTMLTextAreaElement): void {
@@ -102,8 +112,9 @@ export class SemOpenQuestions extends SemElement {
     // (field-sizing: content in the theme css) agree on the same measure.
     // Guarded: layout engines without real geometry (happy-dom) report 0
     // and must keep CSS sizing.
-    const h = ta.scrollHeight;
-    if (h > 0) ta.style.height = `${h}px`;
+    ta.style.height = 'auto'; // a browser never reports scrollHeight below
+    const h = ta.scrollHeight; // a fixed px height, so measuring while one
+    if (h > 0) ta.style.height = `${h}px`; // is set pins the box — no shrink
   }
 
   #buildBar(): void {
