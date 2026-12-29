@@ -51,8 +51,18 @@ export class SemOpenQuestions extends SemElement {
 
     const saved = this.#load();
     for (const q of questions) {
-      const text = (q.querySelector('question, .sem-question')?.textContent || '').trim();
-      if (!text) continue; // no question text — nothing to label or copy
+      const child = q.querySelector('question, .sem-question') as HTMLElement | null;
+      let text = (child?.textContent || '').trim();
+      if (!text) {
+        // resilience fallback: no <question>/.sem-question child (or it
+        // trims empty) — label from the entry's OWN text. Generated chrome
+        // (the answer textarea; hosts that clone wired DOM carry it) must
+        // never leak into the label, so read a chrome-stripped clone.
+        const bare = q.cloneNode(true) as HTMLElement;
+        bare.querySelectorAll('textarea, [class^="sem-open-questions-"]').forEach((n) => n.remove());
+        text = (bare.textContent || '').trim();
+      }
+      if (!text) continue; // no question text anywhere — nothing to label or copy
       const id = q.getAttribute('id') || String(this.#entries.length + 1);
       const ta = document.createElement('textarea');
       ta.className = 'sem-open-questions-answer';

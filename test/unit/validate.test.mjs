@@ -256,3 +256,50 @@ describe('sem-reference AUTO-ID (sem-references.md § Auto-id)', () => {
     expect(warningsOf(r).map((d) => d.rule)).toContain('reference-id');
   });
 });
+
+describe('sem-open-question authoring contract', () => {
+  const doc = (body) => `<!doctype html>
+<html lang="en"><body><sem-enhanced-document>${body}</sem-enhanced-document></body></html>`;
+
+  it('entries with <question> children validate clean (tag and class forms)', () => {
+    const r = validateSource(doc(`
+      <sem-open-questions id="oq">
+        <sem-open-question id="q1"><question>First?</question></sem-open-question>
+        <div class="sem-open-question" id="q2"><span class="sem-question">Second?</span></div>
+      </sem-open-questions>`), schema);
+    expect(errorsOf(r), JSON.stringify(r.diagnostics)).toEqual([]);
+    expect(warningsOf(r), JSON.stringify(r.diagnostics)).toEqual([]);
+  });
+
+  it('an entry without a <question> child is an error (fallback is resilience, not license)', () => {
+    const r = validateSource(doc(`
+      <sem-open-questions id="oq">
+        <sem-open-question id="q1">Bare entry text</sem-open-question>
+      </sem-open-questions>`), schema);
+    expect(errorsOf(r).map((d) => d.rule)).toEqual(['child-structure']);
+    expect(errorsOf(r)[0].message).toContain('<question>');
+  });
+
+  it('an EMPTY <question> child is an error too (requireText)', () => {
+    const r = validateSource(doc(`
+      <sem-open-questions id="oq">
+        <sem-open-question id="q1"><question></question></sem-open-question>
+      </sem-open-questions>`), schema);
+    expect(errorsOf(r).map((d) => d.rule)).toEqual(['child-structure']);
+    expect(errorsOf(r)[0].message).toContain('empty');
+  });
+
+  it('the legacy .sem-question class child satisfies the contract', () => {
+    const r = validateSource(doc(`
+      <sem-open-questions id="oq">
+        <sem-open-question id="q1"><span class="sem-question">Asked?</span></sem-open-question>
+      </sem-open-questions>`), schema);
+    expect(errorsOf(r), JSON.stringify(r.diagnostics)).toEqual([]);
+  });
+
+  it('an entry outside a collection is an orphan-part warning', () => {
+    const r = validateSource(doc('<sem-open-question id="q1"><question>Loose?</question></sem-open-question>'), schema);
+    expect(warningsOf(r).map((d) => d.rule)).toContain('orphan-part');
+    expect(errorsOf(r)).toEqual([]);
+  });
+});

@@ -42,7 +42,14 @@ every `sem-*` tier.
   collection's `id` also keys answer persistence
   (`semtext.open-questions.<id>`, per-origin — file:// safe).
 - `<question>` — required per entry; the asked question; its text
-  labels the answer input (aria-label).
+  labels the answer input (aria-label). The legacy `.sem-question`
+  class form is accepted at runtime and by the validator alike.
+  **Validator (semtext-validate):** an entry with no `<question>` child —
+  or an empty one — is an ERROR (`child-structure`): the child IS the
+  authoring form. **Runtime fallback:** an entry without the child (or
+  with an empty one) still renders, labelled from the entry's own text
+  (generated chrome excluded from the read — a typed answer never leaks
+  into the label); an entry with no text anywhere is skipped.
 
 ## Rendered form
 

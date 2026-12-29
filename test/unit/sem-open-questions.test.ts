@@ -89,4 +89,46 @@ describe('sem-open-questions', () => {
     expect(el.textContent).toContain('First probe?');
     expect(el.textContent).toContain('Second probe?');
   });
+
+  it('falls back to the entry text when the <question> child is missing', async () => {
+    const el = document.createElement('sem-open-questions');
+    el.setAttribute('id', 'oq-spec');
+    el.innerHTML = `
+      <sem-open-question id="q1">Bare entry probe?</sem-open-question>
+      <sem-open-question id="q2"><question></question>Empty-child probe?</sem-open-question>
+      <sem-open-question id="q3"></sem-open-question>`;
+    document.body.appendChild(el);
+    if (!(el instanceof SemOpenQuestions)) customElements.upgrade(el);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    await el.updateComplete;
+    const boxes = Array.from(
+      el.querySelectorAll('.sem-open-questions-answer'),
+    ) as HTMLTextAreaElement[];
+    expect(boxes).toHaveLength(2); // q3 (no text anywhere) is skipped
+    expect(boxes[0].getAttribute('aria-label')).toBe('Bare entry probe?');
+    expect(boxes[1].getAttribute('aria-label')).toBe('Empty-child probe?');
+  });
+
+  it('a re-wired entry never echoes a typed answer into the label', async () => {
+    // A host that clones wired DOM carries the generated textarea inside
+    // the entry; the fallback read must strip chrome before labelling.
+    const el = document.createElement('sem-open-questions');
+    el.setAttribute('id', 'oq-spec');
+    el.innerHTML = `
+      <sem-open-question id="q1">Bare first probe?<textarea class="sem-open-questions-answer">typed answer</textarea></sem-open-question>`;
+    document.body.appendChild(el);
+    if (!(el instanceof SemOpenQuestions)) customElements.upgrade(el);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    await el.updateComplete;
+    const boxes = Array.from(
+      el.querySelectorAll('.sem-open-questions-answer'),
+    ) as HTMLTextAreaElement[];
+    const fresh = boxes[boxes.length - 1];
+    expect(fresh.getAttribute('aria-label')).toBe('Bare first probe?');
+    expect(fresh.getAttribute('aria-label')).not.toContain('typed answer');
+    const stale = boxes[0];
+    expect(stale.getAttribute('aria-label')).toBeNull(); // chrome, not label text
+  });
 });

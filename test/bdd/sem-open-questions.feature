@@ -26,3 +26,14 @@ Feature: sem-open-questions — the open-question answer form
     Given the SemText bundle never loads
     Then every question is visible as ordinary text
     And no question text is hidden or duplicated
+
+  Scenario: An entry without a <question> child still renders its question
+    Given an entry carries its question as the entry's own text and no <question> child
+    When the page loads with the SemText bundle
+    Then the entry's own text labels the answer input
+    And the typed answer never leaks into the rendered question text
+
+  Scenario: Authoring without a <question> child is flagged
+    Given semtext-validate reads a document with a sem-open-question entry lacking a <question> child
+    Then the validator reports an error naming the <question> child requirement
+    And an empty <question> child is reported the same way
