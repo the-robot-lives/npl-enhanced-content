@@ -156,7 +156,17 @@ const targets = [
     // this same train — it never rode semtext.js. Budget raise is the
     // written-justification path; a sem-tui lazy-chunk split is the
     // follow-up candidate. Recorded in ROADMAP "Size budgets".
-    budgetKb: 196,
+    // 196 → 198 KB (2026-12-29, SEMTEX-082/083: sem-open-questions +
+    // sem-view-menu — two new reader-interaction elements + schema-driven
+    // validator rules. Trims applied first: 715 B on 082 (4 rounds:
+    // shared-clipboard reuse, canonical chrome-class module, purge-before-
+    // read collapse), 2.8 KB repo-wide mk()/up() dedupe on 083; what
+    // remained is the elements' irreducible code. Authorized by the
+    // coordinator (Selvage) 2026-12-29 — ONE-TIME raise, this PR only;
+    // further raises require an owner ask. Space to be won back via the
+    // await-children base-class refactor ticket (9 duplicated call sites).
+    // Recorded in ROADMAP "Size budgets".
+    budgetKb: 198,
     required: true,
   },
   {
