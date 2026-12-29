@@ -14,12 +14,13 @@
  */
 
 import { MD, enhanceMdElement } from './element.js';
+import { up } from '../shared/mkelem.js';
 
 export function enhanceMd(scope: ParentNode): void {
   scope.querySelectorAll(MD).forEach((el) => {
     if (el.hasAttribute('data-sem-upgraded')) return;
     enhanceMdElement(el);
-    if (el.querySelector(':scope > .sem-md-chrome')) el.setAttribute('data-sem-upgraded', '');
+    if (el.querySelector(':scope > .sem-md-chrome')) up(el);
   });
 }
 

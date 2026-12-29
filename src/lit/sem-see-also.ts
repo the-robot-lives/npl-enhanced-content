@@ -1,5 +1,6 @@
 import { SemElement } from './base.js';
 import { enhanceSeeAlsoElement } from '../reading/see-also.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * sem-see-also — thin Lit wrapper over src/reading/see-also.ts.
@@ -27,7 +28,7 @@ export class SemSeeAlso extends SemElement {
     if (this.#wired) return;
     this.#wired = true;
     enhanceSeeAlsoElement(this);
-    this.setAttribute('data-sem-upgraded', '');
+    up(this);
   }
 }
 

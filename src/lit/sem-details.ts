@@ -1,6 +1,7 @@
 import { SemElement } from './base.js';
 import { param } from '../shared/attr.js';
 import { part } from '../shared/sel.js';
+import { mk } from '../shared/mkelem.js';
 
 const HIGHLIGHT = part('highlight');
 
@@ -29,8 +30,7 @@ export class SemDetails extends SemElement {
     this.#wired = true;
 
     highlights.forEach((h) => {
-      const span = document.createElement('span');
-      span.className = 'sem-occluded';
+      const span = mk(document, 'span', 'sem-occluded');
       span.textContent = h.textContent;
       span.setAttribute('role', 'button');
       span.setAttribute('tabindex', '0');

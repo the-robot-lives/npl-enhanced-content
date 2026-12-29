@@ -1,4 +1,5 @@
 import { param } from '../shared/attr.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * Shared card internals for the reference-definition components
@@ -58,7 +59,7 @@ export function defTable(rows: Element[], prefix: string): HTMLTableElement {
 
 /** A row's chip container for a comma/space token list (`children`). */
 export function tokenChips(prefix: string, tokens: string[]): HTMLDivElement {
-  const wrap = document.createElement('div');
+  const wrap = mk(document, 'div');
   wrap.className = prefix + '-children';
   for (const token of tokens) {
     const chip = document.createElement('code');

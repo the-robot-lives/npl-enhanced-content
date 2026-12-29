@@ -1,6 +1,7 @@
 import { SemElement } from './base.js';
 import { randomFor, shuffle } from '../shared/rng.js';
 import { sel } from '../shared/sel.js';
+import { mk, up } from '../shared/mkelem.js';
 
 const OPTION = ':scope > ' + sel('option');
 
@@ -41,7 +42,7 @@ export class SemQuestion extends SemElement {
     }
     this.#wired = true;
     this.setAttribute('data-quiz', this.getAttribute('type') || 'mc');
-    this.setAttribute('data-sem-upgraded', '');
+    up(this);
 
     const rand = randomFor(this);
     const correct = options.find((o) => o.hasAttribute('correct') || o.hasAttribute('data-correct'));
@@ -49,8 +50,7 @@ export class SemQuestion extends SemElement {
     // a host that copies wired DOM (clone/innerHTML round-trip) may carry a
     // stale generated row — purge it so exactly one options row exists
     this.querySelectorAll(':scope > .sem-question-options').forEach((stale) => stale.remove());
-    const row = document.createElement('div');
-    row.className = 'sem-question-options';
+    const row = mk(document, 'div', 'sem-question-options');
     this.appendChild(row);
 
     let answered = false;
@@ -59,7 +59,7 @@ export class SemQuestion extends SemElement {
       answered = true;
       buttons.forEach((b) => (b.disabled = true));
       if (this.hasAttribute('retry')) {
-        const again = document.createElement('button');
+        const again = mk(document, 'button');
         again.type = 'button';
         again.className = 'sem-question-retry';
         again.textContent = 'Retry';
@@ -74,7 +74,7 @@ export class SemQuestion extends SemElement {
     };
     const build = (): void => {
       shuffle(options, rand).forEach((o) => {
-        const b = document.createElement('button');
+        const b = mk(document, 'button');
         b.type = 'button';
         b.className = 'sem-question-option';
         b.textContent = (o.textContent || '').trim();

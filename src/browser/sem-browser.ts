@@ -28,6 +28,7 @@
 
 import { SemElement } from '../lit/base.js';
 import { createWindowTitlebar, WINDOW_CHROME } from '../shared/window-chrome.js';
+import { mk } from '../shared/mkelem.js';
 
 /** A VFS path resolver: the host maps a relative path to document text. */
 export type SemBrowserResolver = (path: string) => string | null | Promise<string | null>;
@@ -83,13 +84,13 @@ export class SemBrowser extends SemElement {
     const doc = this.ownerDocument;
     if (doc === null) return;
 
-    const frame = doc.createElement('div');
+    const frame = mk(doc, 'div');
     frame.className = WINDOW_CHROME.frame;
 
     const titlebar = createWindowTitlebar({ title: this.#tabTitle() });
     frame.appendChild(titlebar);
 
-    const viewport = doc.createElement('div');
+    const viewport = mk(doc, 'div');
     viewport.className = WINDOW_CHROME.viewport;
     viewport.setAttribute('role', 'region');
     viewport.tabIndex = 0;
@@ -121,21 +122,18 @@ export class SemBrowser extends SemElement {
   #addressBar(frame: HTMLElement): void {
     const doc = this.ownerDocument;
     if (doc === null) return;
-    const bar = doc.createElement('div');
-    bar.className = 'sem-browser-address';
+    const bar = mk(doc, 'div', 'sem-browser-address');
 
-    const nav = doc.createElement('span');
-    nav.className = 'sem-browser-nav';
+    const nav = mk(doc, 'span', 'sem-browser-nav');
     nav.setAttribute('aria-hidden', 'true'); // inert chrome, not controls
     for (const glyph of NAV_GLYPHS) {
-      const span = doc.createElement('span');
+      const span = mk(doc, 'span');
       span.textContent = glyph;
       nav.appendChild(span);
     }
     bar.appendChild(nav);
 
-    const url = doc.createElement('span');
-    url.className = 'sem-browser-url';
+    const url = mk(doc, 'span', 'sem-browser-url');
     url.textContent = this.src;
     bar.appendChild(url);
 

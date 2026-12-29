@@ -1,4 +1,5 @@
 import { SemElement } from './base.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-note — Lit upgrade of the callout (tag form or class alias).
@@ -60,7 +61,7 @@ export class SemNote extends SemElement {
     }
     // a real button: click plus keyboard activation, with the UA control
     // chrome stripped by the theme so it still reads as the teaser it is
-    const sum = document.createElement('button');
+    const sum = mk(document, 'button');
     sum.type = 'button';
     sum.className = 'sem-note-summary';
     sum.setAttribute('aria-expanded', 'false');

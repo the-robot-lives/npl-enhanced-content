@@ -1,5 +1,6 @@
 import { SemElement } from '../base.js';
 import { defineNpl, nplParam } from './shared.js';
+import { mk } from '../../shared/mkelem.js';
 
 /**
  * npl-ref — display-only rendering of an NPL ref block: post-hoc
@@ -100,8 +101,7 @@ export class NplRef extends SemElement {
     for (const [el, section] of pairs) {
       el.classList.add('npl-ref-section');
       el.setAttribute('data-section', section.name);
-      const label = document.createElement('div');
-      label.className = 'npl-ref-label';
+      const label = mk(document, 'div', 'npl-ref-label');
       label.textContent = section.label;
       el.insertBefore(label, el.firstChild);
     }

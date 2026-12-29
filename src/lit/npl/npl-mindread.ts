@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit';
 import { SemElement } from '../base.js';
 import { defineNpl } from './shared.js';
+import { mk } from '../../shared/mkelem.js';
 
 /**
  * npl-mindread — display-only upgrade of an NPL mindread block (theory-of-mind
@@ -154,8 +155,7 @@ export class NplMindread extends SemElement {
       if (sig.querySelector(':scope > .npl-mindread-signal-type[data-npl-generated]')) continue;
       const type = sig.getAttribute('type');
       const known = type !== null && SIGNAL_TYPES.includes(type);
-      const chip = document.createElement('span');
-      chip.className = 'npl-mindread-signal-type';
+      const chip = mk(document, 'span', 'npl-mindread-signal-type');
       if (!known) {
         chip.classList.add('npl-mindread-signal-unknown');
         sig.setAttribute('data-unknown-signal-type', '');

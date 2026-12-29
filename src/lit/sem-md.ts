@@ -1,6 +1,7 @@
 import { SemElement } from './base.js';
 import { enhanceMdElement } from '../md/element.js';
 import { enhanceCodeElement } from '../reading/code.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * sem-md — thin Lit wrapper over the Markdown bundle's enhance function.
@@ -19,7 +20,7 @@ export class SemMd extends SemElement {
     // wait for, but writes must not land mid-parse (sem-source snapshots).
     this.afterParse('enhance', () => {
       enhanceMdElement(this, enhanceCodeElement);
-      this.setAttribute('data-sem-upgraded', '');
+      up(this);
     });
   }
 }

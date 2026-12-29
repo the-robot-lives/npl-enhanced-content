@@ -1,5 +1,6 @@
 import type { PropertyValues } from 'lit';
 import { SemElement } from './base.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-bind — the live-data runtime for sem-* elements.
@@ -445,13 +446,10 @@ export function hydrateProgress(el: HTMLElement, payload: Record<string, unknown
 
   const wrap = marked(document.createElement('div'));
   wrap.className = 'sem-bind-progress';
-  const caption = document.createElement('span');
-  caption.className = 'sem-bind-progress-label';
+  const caption = mk(document, 'span', 'sem-bind-progress-label');
   caption.textContent = label;
-  const track = document.createElement('span');
-  track.className = 'sem-progress-track';
-  const fill = document.createElement('span');
-  fill.className = 'sem-progress-fill';
+  const track = mk(document, 'span', 'sem-progress-track');
+  const fill = mk(document, 'span', 'sem-progress-fill');
   fill.style.width = pct + '%';
   track.appendChild(fill);
   wrap.appendChild(caption);
@@ -463,8 +461,7 @@ export function hydrateProgress(el: HTMLElement, payload: Record<string, unknown
 }
 
 function commentNode(text: string): HTMLElement {
-  const c = document.createElement('div');
-  c.className = 'sem-bind-comment';
+  const c = mk(document, 'div', 'sem-bind-comment');
   c.textContent = text;
   return marked(c);
 }
@@ -619,8 +616,7 @@ function applyStatusDictionary(el: HTMLElement, dict: Record<string, unknown>): 
  * JSON in the same chrome rather than dropping silently.
  */
 function choiceNode(choice: unknown): HTMLElement {
-  const box = document.createElement('div');
-  box.className = 'sem-bind-choice';
+  const box = mk(document, 'div', 'sem-bind-choice');
   marked(box);
   const isObj = (v: unknown): v is Record<string, unknown> =>
     v != null && typeof v === 'object' && !Array.isArray(v);
@@ -643,19 +639,15 @@ function choiceNode(choice: unknown): HTMLElement {
 }
 
 function choiceLine(entry: Record<string, unknown>): HTMLElement {
-  const line = document.createElement('span');
-  line.className = 'sem-bind-choice-line';
-  const label = document.createElement('span');
-  label.className = 'sem-bind-choice-label';
+  const line = mk(document, 'span', 'sem-bind-choice-line');
+  const label = mk(document, 'span', 'sem-bind-choice-label');
   label.textContent = 'choice';
-  const option = document.createElement('span');
-  option.className = 'sem-bind-choice-option';
+  const option = mk(document, 'span', 'sem-bind-choice-option');
   option.textContent = String(entry.option ?? '');
   line.appendChild(label);
   line.appendChild(option);
   if (typeof entry.reason === 'string' && entry.reason) {
-    const reason = document.createElement('span');
-    reason.className = 'sem-bind-choice-reason';
+    const reason = mk(document, 'span', 'sem-bind-choice-reason');
     reason.textContent = ' — ' + entry.reason;
     line.appendChild(reason);
   }

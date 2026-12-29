@@ -1,5 +1,6 @@
 import { SemElement } from './base.js';
 import { enhanceReferencesElement } from '../reading/references.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * sem-references — thin Lit wrapper over src/reading/references.ts.
@@ -14,7 +15,7 @@ export class SemReferences extends SemElement {
     this.#wired = true;
     void this.whenChildrenReady(':scope > :is(sem-reference, .sem-reference)').then(() => {
       enhanceReferencesElement(this);
-      this.setAttribute('data-sem-upgraded', '');
+      up(this);
     });
   }
 }

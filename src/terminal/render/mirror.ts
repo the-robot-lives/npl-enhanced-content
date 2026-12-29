@@ -30,6 +30,7 @@ import {
   type SelRange,
 } from './screen-shape.js';
 import type { DamageSet } from './types.js';
+import { mk } from '../../shared/mkelem.js';
 
 export interface MirrorOptions {
   /** Damage-sync throttle floor, ms (§8.1: ≥ 100). */
@@ -73,19 +74,16 @@ export class DOMMirror {
   attach(screen: PaintScreen, host: HTMLElement): void {
     this.#screen = screen;
     const doc = host.ownerDocument;
-    const root = doc.createElement('div');
-    root.className = 'sem-term-mirror';
+    const root = mk(doc, 'div', 'sem-term-mirror');
     root.setAttribute('data-visible', 'false');
     root.setAttribute('role', 'log');
     root.setAttribute('aria-live', 'polite');
     root.setAttribute('aria-label', 'Shell transcript');
     root.setAttribute('aria-hidden', 'false');
-    const live = doc.createElement('div');
-    live.className = 'sem-term-mirror-live';
+    const live = mk(doc, 'div', 'sem-term-mirror-live');
     // NO aria-live here: the root log already announces appended output —
     // a nested live region made screen readers speak every line twice.
-    const body = doc.createElement('div');
-    body.className = 'sem-term-mirror-body';
+    const body = mk(doc, 'div', 'sem-term-mirror-body');
     root.append(live, body);
     host.prepend(root);
     this.#root = root;
@@ -298,7 +296,7 @@ export function spansForLine(doc: Document, screen: PaintScreen, line: NonNullab
     if (classes.length === 0 && style === '') {
       out.push(doc.createTextNode(runText));
     } else {
-      const el = doc.createElement('span');
+      const el = mk(doc, 'span');
       el.setAttribute('class', classes.join(' '));
       if (style !== '') el.setAttribute('style', style);
       el.textContent = runText;

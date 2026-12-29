@@ -1,5 +1,6 @@
 import { SemElement } from '../base.js';
 import { defineNpl, nplParam } from './shared.js';
+import { mk } from '../../shared/mkelem.js';
 
 /**
  * npl-directive — inline directive chip: the element form of an NPL inline
@@ -78,8 +79,7 @@ export class NplDirective extends SemElement {
         this.#awaitBody();
         return;
       }
-      const body = document.createElement('span');
-      body.className = 'npl-directive-body';
+      const body = mk(document, 'span', 'npl-directive-body');
       while (this.firstChild) body.appendChild(this.firstChild);
       this.appendChild(body);
     }

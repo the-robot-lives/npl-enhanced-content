@@ -2,6 +2,7 @@ import { SemElement } from './base.js';
 import { part, sel } from '../shared/sel.js';
 import { readLocal, writeLocal } from '../shared/state.js';
 import { copyText } from '../shared/clipboard.js';
+import { mk } from '../shared/mkelem.js';
 import { OPEN_QUESTIONS_CHROME } from '../shared/open-questions-chrome.js';
 
 const ENTRY = ':scope > ' + sel('open-question');
@@ -69,8 +70,7 @@ export class SemOpenQuestions extends SemElement {
       const child = q.querySelector(part('question')) as HTMLElement | null;
       const text = (child?.textContent || q.textContent || '').trim();
       if (!text) continue; // no question text anywhere — nothing to label or copy
-      const ta = document.createElement('textarea');
-      ta.className = OPEN_QUESTIONS_CHROME[3];
+      const ta = mk(document, 'textarea', OPEN_QUESTIONS_CHROME[3]);
       ta.setAttribute('aria-label', text);
       ta.addEventListener('input', () => this.#save());
       q.appendChild(ta);
@@ -85,14 +85,11 @@ export class SemOpenQuestions extends SemElement {
   }
 
   #buildBar(): void {
-    const bar = document.createElement('div');
-    bar.className = OPEN_QUESTIONS_CHROME[0];
-    const copy = document.createElement('button');
+    const bar = mk(document, 'div', OPEN_QUESTIONS_CHROME[0]);
+    const copy = mk(document, 'button', OPEN_QUESTIONS_CHROME[1]);
     copy.type = 'button';
-    copy.className = OPEN_QUESTIONS_CHROME[1];
     copy.textContent = 'Copy answers';
-    const status = document.createElement('p');
-    status.className = OPEN_QUESTIONS_CHROME[2];
+    const status = mk(document, 'p', OPEN_QUESTIONS_CHROME[2]);
     status.setAttribute('role', 'status'); // implies aria-live=polite
     // shared copy helper: Clipboard API first, execCommand fallback that
     // carries the SAME full payload through a hidden textarea

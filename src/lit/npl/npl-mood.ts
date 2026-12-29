@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit';
 import { SemElement } from '../base.js';
 import { defineNpl, nplParam } from './shared.js';
+import { mk } from '../../shared/mkelem.js';
 
 /** Detail children (spec/schema/npl/npl-mood.md): all optional; when any
  *  is authored it is grouped, once, into a generated `.npl-mood-detail`
@@ -80,8 +81,7 @@ export class NplMood extends SemElement {
       }
       return;
     }
-    const panel = document.createElement('div');
-    panel.className = 'npl-mood-detail';
+    const panel = mk(document, 'div', 'npl-mood-detail');
     this.appendChild(panel);
     for (const part of parts) panel.appendChild(part);
   }

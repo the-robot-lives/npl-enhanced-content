@@ -48,6 +48,7 @@
     "spec/schema/sem-tldr.md",
     "spec/schema/sem-tsgs.md",
     "spec/schema/sem-tui.md",
+    "spec/schema/sem-view-menu.md",
     "spec/schema/sem-views.md",
     "spec/schema/sem-workflow.md",
     "spec/schema/npl/cot.md",
@@ -95,7 +96,7 @@
     "spec/schema/agent-kit/ticket-ref.md",
     "spec/schema/agent-kit/tickets.md"
   ],
-  "tagCount": 117,
+  "tagCount": 118,
   "tags": [
     {
       "name": "agent-kit-acceptance-criteria",
@@ -5177,6 +5178,16 @@
       "optionsIn": "sem-views"
     },
     {
+      "name": "sem-view-menu",
+      "family": "sem",
+      "source": "spec/schema/sem-view-menu.md",
+      "summary": "A small floating header control that opens a menu of view actions.",
+      "description": "A small floating header control that opens a menu of view actions. The closed state is exactly one trigger — the menu is hidden/absent until opened, so nothing covers page content. The element renders nothing without JavaScript: trigger and panel are generated light-DOM chrome, so a JS-off page shows no chrome at all (progressive enhancement — the menu decorates the view, it never gates content).",
+      "attributes": [],
+      "children": [],
+      "example": "<sem-view-menu></sem-view-menu>"
+    },
+    {
       "name": "sem-views",
       "family": "sem",
       "source": "spec/schema/sem-views.md",
@@ -5810,6 +5821,12 @@
     },
     {
       "tag": "sem-see-also",
+      "missing": [
+        "attributes"
+      ]
+    },
+    {
+      "tag": "sem-view-menu",
       "missing": [
         "attributes"
       ]

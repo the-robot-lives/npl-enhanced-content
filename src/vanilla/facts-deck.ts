@@ -29,6 +29,7 @@
 
 import { randomFor, shuffle } from '../shared/rng.js';
 import { sel, part } from '../shared/sel.js';
+import { mk } from '../shared/mkelem.js';
 
 const CONCLUSION = part('conclusion');
 const ADVANCE_DELAY_MS = 500;
@@ -57,8 +58,7 @@ export function wireFactsDeck(
   const results: (Verdict | undefined)[] = new Array(n).fill(undefined);
   let timer = 0;
 
-  const chrome = document.createElement('div');
-  chrome.className = 'sem-facts-chrome';
+  const chrome = mk(document, 'div', 'sem-facts-chrome');
   chrome.innerHTML =
     '<button type="button" data-act="prev" aria-label="previous">←</button>' +
     '<span class="sem-facts-meter" role="list"></span>' +
@@ -84,7 +84,7 @@ export function wireFactsDeck(
   const chips: HTMLButtonElement[] = [];
   if (view === 'flashcards') {
     for (let k = 0; k < n; k++) {
-      const chip = document.createElement('button');
+      const chip = mk(document, 'button');
       chip.type = 'button';
       chip.setAttribute('role', 'listitem');
       chip.textContent = String(k + 1);
@@ -100,12 +100,10 @@ export function wireFactsDeck(
   }
 
   /* ── summary (flashcards end state) ── */
-  const summary = document.createElement('div');
-  summary.className = 'sem-facts-summary';
+  const summary = mk(document, 'div', 'sem-facts-summary');
   summary.hidden = true;
-  const summaryText = document.createElement('span');
-  summaryText.className = 'sem-facts-score-text';
-  const restart = document.createElement('button');
+  const summaryText = mk(document, 'span', 'sem-facts-score-text');
+  const restart = mk(document, 'button');
   restart.type = 'button';
   restart.textContent = 'Restart';
   restart.setAttribute('data-act', 'restart');
@@ -116,10 +114,9 @@ export function wireFactsDeck(
   /* ── flashcard verdict buttons ── */
   if (view === 'flashcards') {
     items.forEach((f) => {
-      const verdict = document.createElement('div');
-      verdict.className = 'sem-facts-verdict';
+      const verdict = mk(document, 'div', 'sem-facts-verdict');
       (['got', 'miss'] as const).forEach((kind) => {
-        const b = document.createElement('button');
+        const b = mk(document, 'button');
         b.type = 'button';
         b.setAttribute('data-verdict', kind);
         b.textContent = kind === 'got' ? '✓ Got it' : '✗ Wrong';
@@ -175,7 +172,7 @@ export function wireFactsDeck(
     target.removeAttribute('data-answered');
     let misses = 0;
     optionsFor(item).forEach((o) => {
-      const b = document.createElement('button');
+      const b = mk(document, 'button');
       b.type = 'button';
       b.textContent = o.text;
       b.setAttribute('data-correct', String(o.correct));

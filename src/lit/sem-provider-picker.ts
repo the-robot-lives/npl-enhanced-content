@@ -1,4 +1,5 @@
 import { SemElement } from './base.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-provider-picker — radio group for choosing an AI provider.
@@ -86,12 +87,10 @@ export class SemProviderPicker extends SemElement {
       input.value = p.id;
       input.className = 'sem-provider-input';
 
-      const label = document.createElement('span');
-      label.className = 'sem-provider-label';
+      const label = mk(document, 'span', 'sem-provider-label');
       label.textContent = p.label;
 
-      const note = document.createElement('span');
-      note.className = 'sem-provider-note';
+      const note = mk(document, 'span', 'sem-provider-note');
       note.textContent = p.note;
 
       const option = document.createElement('label');

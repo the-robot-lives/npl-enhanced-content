@@ -1,3 +1,4 @@
+import { mk } from './mkelem.js';
 /**
  * shared/modal — the one full-page modal shell (factored 0.9.5).
  *
@@ -77,19 +78,19 @@ function focusables(panel: HTMLElement): HTMLElement[] {
 export function openModalShell(container: Element, options: ModalShellOptions): ModalShell {
   if (openState) closeModalShell();
   const opts = { flagAttr: MODAL_FLAG_DEFAULT, ...options };
-  const backdrop = document.createElement('div');
+  const backdrop = mk(document, 'div');
   backdrop.className = opts.backdropClass ?? 'sem-modal';
-  const panel = document.createElement('div');
+  const panel = mk(document, 'div');
   panel.className = opts.panelClass ?? 'sem-modal-panel';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
   panel.setAttribute('aria-label', opts.label);
-  const close = document.createElement('button');
+  const close = mk(document, 'button');
   close.type = 'button';
   close.className = opts.closeClass ?? 'sem-modal-close';
   close.textContent = opts.closeLabel ?? 'Close';
   panel.appendChild(close);
-  const content = document.createElement('div');
+  const content = mk(document, 'div');
   content.className = opts.contentClass ?? 'sem-modal-content';
   panel.appendChild(content);
   backdrop.appendChild(panel);

@@ -5,6 +5,7 @@
  */
 
 import type { ColumnSchema, ColumnType } from '../data/table.js';
+import { mk } from '../shared/mkelem.js';
 
 export const STAMP = 'data-sem-source-index';
 
@@ -105,7 +106,7 @@ export function wireSort(table: HTMLTableElement, schema: ColumnSchema[]): void 
     table.querySelectorAll<HTMLTableCellElement>(':scope > thead > tr:first-of-type > th'),
   );
   heads.forEach((th, col) => {
-    const b = document.createElement('button');
+    const b = mk(document, 'button');
     b.type = 'button';
     b.className = 'sem-data-sort';
     while (th.firstChild) b.appendChild(th.firstChild);

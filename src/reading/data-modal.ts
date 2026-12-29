@@ -26,6 +26,7 @@ import { activeViewName, parseDataDeepLink } from '../data/deeplink.js';
 import { normalizeRef } from '../data/names.js';
 import { applyView } from './data-tableview.js';
 import { currentQueryEdit, setQueryText } from './data-query.js';
+import { mk } from '../shared/mkelem.js';
 
 const VISUALIZER = 'sem-data-visualizer, .sem-data-visualizer';
 const SOURCE = 'sem-data-source, .sem-data-source';
@@ -104,12 +105,11 @@ export function wireDataTools(container: Element): void {
   // skips the visualizer entirely (no stamp binding, no controller) and the
   // authored index of every following sibling drifts. Only the GENERATED
   // bar/buttons below are chrome.
-  const bar = document.createElement('div');
-  bar.className = 'sem-data-tools';
+  const bar = mk(document, 'div', 'sem-data-tools');
   // Runtime chrome (§2.4): positional mapping must skip it.
   bar.setAttribute('data-sem-chrome', '');
 
-  const expand = document.createElement('button');
+  const expand = mk(document, 'button');
   expand.type = 'button';
   expand.className = 'sem-data-expand';
   // Runtime chrome (§2.4): positional mapping must skip it.
@@ -125,12 +125,11 @@ export function wireDataTools(container: Element): void {
 
   const target = linkTarget(container);
   if (target && canCopy()) {
-    const copy = document.createElement('button');
+    const copy = mk(document, 'button');
     copy.type = 'button';
     copy.className = 'sem-data-copy';
     copy.textContent = 'Copy link';
-    const status = document.createElement('span');
-    status.className = 'sem-data-copy-status';
+    const status = mk(document, 'span', 'sem-data-copy-status');
     status.setAttribute('role', 'status');
     copy.addEventListener('click', () => {
       // Mint from live state through setParam, so every other hash segment —
