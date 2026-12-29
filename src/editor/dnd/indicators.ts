@@ -8,6 +8,7 @@
 
 import { INDICATOR_CLASS } from './types.js';
 import type { RectLike } from './geometry.js';
+import { mk } from '../../shared/mkelem.js';
 
 interface IndicatorHandle {
   el: HTMLElement;
@@ -20,7 +21,7 @@ let active: IndicatorHandle | null = null;
 export function showDropIndicator(doc: Document, rect: RectLike): void {
   if (active === null || !active.el.isConnected) {
     if (active !== null) active.el.remove();
-    const el = doc.createElement('div');
+    const el = mk(doc, 'div');
     el.className = INDICATOR_CLASS;
     el.setAttribute('data-sem-chrome', '');
     doc.body.appendChild(el);

@@ -35,6 +35,7 @@ import { enhanceReveal } from './reveal.js';
 import { enhanceProgress } from './progress.js';
 import { enhanceAudience } from './audience.js';
 import { enhanceTarget, settleTarget } from './target.js';
+import { up } from '../shared/mkelem.js';
 
 export type VanillaHandler = (scope: ParentNode) => void;
 
@@ -63,7 +64,7 @@ export const handlers: VanillaHandler[] = [
 
 /** Run every handler over a scope. Exported so a host can re-run on new DOM. */
 export function enhance(scope: ParentNode = document): void {
-  if (scope === document) document.documentElement.setAttribute('data-sem-upgraded', '');
+  if (scope === document) up(document.documentElement);
   for (const handler of handlers) handler(scope);
 }
 

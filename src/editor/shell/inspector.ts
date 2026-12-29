@@ -17,6 +17,7 @@
 
 import type { ElementNode } from '../model/types.js';
 import { type AttrSpec, type EditorContext } from './context.js';
+import { mk } from '../../shared/mkelem.js';
 
 const CUSTOM = '__sem-ed-custom__';
 
@@ -46,8 +47,7 @@ export class InspectorPanel {
     this.root.className = 'sem-ed-inspector';
     this.root.setAttribute('aria-label', 'Properties inspector');
 
-    const head = document.createElement('div');
-    head.className = 'sem-ed-inspector-head';
+    const head = mk(document, 'div', 'sem-ed-inspector-head');
     const title = document.createElement('h2');
     title.className = 'sem-ed-inspector-title';
     title.textContent = 'Properties';
@@ -125,8 +125,7 @@ export class InspectorPanel {
       sum.textContent = `Advanced (${unknown.length})`;
       details.appendChild(sum);
       for (const attr of unknown) {
-        const wrap = doc.createElement('div');
-        wrap.className = 'sem-ed-field sem-ed-field-advanced';
+        const wrap = mk(doc, 'div', 'sem-ed-field sem-ed-field-advanced');
         const label = doc.createElement('label');
         label.textContent = attr.name;
         label.htmlFor = `sem-ed-ins-adv-${attr.name.toLowerCase()}`;
@@ -140,7 +139,7 @@ export class InspectorPanel {
           this.#apply(ctx, host, attr.name.toLowerCase(), input.value === '' ? null : input.value);
         });
         wrap.appendChild(input);
-        const remove = doc.createElement('button');
+        const remove = mk(doc, 'button');
         remove.type = 'button';
         remove.className = 'sem-ed-btn sem-ed-btn-danger';
         remove.textContent = 'Remove';
@@ -152,7 +151,7 @@ export class InspectorPanel {
       this.#body.appendChild(details);
     }
 
-    const all = doc.createElement('button');
+    const all = mk(doc, 'button');
     all.type = 'button';
     all.className = 'sem-ed-btn sem-ed-btn-add';
     all.textContent = 'All properties…';
@@ -167,8 +166,7 @@ export class InspectorPanel {
     const name = spec.name.toLowerCase();
     const had = host.attrs.some((a) => a.name.toLowerCase() === name);
 
-    const wrap = doc.createElement('div');
-    wrap.className = 'sem-ed-field';
+    const wrap = mk(doc, 'div', 'sem-ed-field');
     const label = doc.createElement('label');
     label.className = 'sem-ed-field-label';
     label.textContent = spec.name + (spec.required === true ? ' *' : '');

@@ -16,6 +16,7 @@ import { param, hasParam } from '../shared/attr.js';
 import { trimTrailingWs } from '../shared/trim.js';
 import { parseMarks } from '../shared/marks.js';
 import { copyText, canCopy } from '../shared/clipboard.js';
+import { mk } from '../shared/mkelem.js';
 
 export const CODE = ':is(sem-code, .sem-code)';
 
@@ -70,11 +71,10 @@ export function enhanceCodeElement(el: Element): void {
 
   wrapLines(code, parseMarks(param(el, 'mark'), (code.textContent || '').split('\n').length));
 
-  const chrome = document.createElement('div');
-  chrome.className = 'sem-code-chrome';
+  const chrome = mk(document, 'div', 'sem-code-chrome');
   const label = (cls: string, text: string): void => {
     if (!text) return;
-    const s = document.createElement('span');
+    const s = mk(document, 'span');
     s.className = cls;
     s.textContent = text;
     chrome.appendChild(s);
@@ -82,14 +82,13 @@ export function enhanceCodeElement(el: Element): void {
   label('sem-code-filename', filename);
   label('sem-code-lang', lang);
 
-  const status = document.createElement('span');
-  status.className = 'sem-code-status';
+  const status = mk(document, 'span', 'sem-code-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
   const copyOk = canCopy();
   const button = (act: string, text: string): HTMLButtonElement => {
-    const b = document.createElement('button');
+    const b = mk(document, 'button');
     b.type = 'button';
     b.setAttribute('data-act', act);
     b.textContent = text;

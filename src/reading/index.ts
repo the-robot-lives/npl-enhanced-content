@@ -22,6 +22,7 @@ import { TABLE, enhanceTableElement } from './table.js';
 import { SOURCE, enhanceSourceElement } from './source.js';
 import { DATA_SOURCE, DATA_VISUALIZER, enhanceDataVisualizerElement } from './data.js';
 import { SEE_ALSO, applySeeAlsoDeepLink, enhanceSeeAlsoElement } from './see-also.js';
+import { up } from '../shared/mkelem.js';
 
 const upgraded = (el: Element): boolean => el.hasAttribute('data-sem-upgraded');
 
@@ -29,7 +30,7 @@ export function enhanceCode(scope: ParentNode): void {
   scope.querySelectorAll(CODE).forEach((el) => {
     if (upgraded(el)) return;
     enhanceCodeElement(el);
-    if (el.querySelector(':scope > .sem-code-chrome')) el.setAttribute('data-sem-upgraded', '');
+    if (el.querySelector(':scope > .sem-code-chrome')) up(el);
   });
 }
 
@@ -37,14 +38,14 @@ export function enhanceReferences(scope: ParentNode): void {
   scope.querySelectorAll(REFERENCES).forEach((el) => {
     if (upgraded(el)) return;
     enhanceReferencesElement(el);
-    el.setAttribute('data-sem-upgraded', '');
+    up(el);
   });
 }
 
 export function enhanceGlossary(scope: ParentNode): void {
   scope.querySelectorAll(PROPERTIES).forEach((el) => {
     if (upgraded(el)) return;
-    if (enhanceGlossaryElement(el)) el.setAttribute('data-sem-upgraded', '');
+    if (enhanceGlossaryElement(el)) up(el);
   });
 }
 
@@ -52,7 +53,7 @@ export function enhanceTable(scope: ParentNode): void {
   scope.querySelectorAll(TABLE).forEach((el) => {
     if (upgraded(el)) return;
     enhanceTableElement(el);
-    if (el.querySelector(':scope > .sem-table-chrome')) el.setAttribute('data-sem-upgraded', '');
+    if (el.querySelector(':scope > .sem-table-chrome')) up(el);
   });
 }
 
@@ -60,7 +61,7 @@ export function enhanceSource(scope: ParentNode): void {
   scope.querySelectorAll(SOURCE).forEach((el) => {
     if (upgraded(el)) return;
     enhanceSourceElement(el);
-    if (el.querySelector(':scope > .sem-source-chrome')) el.setAttribute('data-sem-upgraded', '');
+    if (el.querySelector(':scope > .sem-source-chrome')) up(el);
   });
 }
 
@@ -69,7 +70,7 @@ export function enhanceData(scope: ParentNode): void {
     if (upgraded(el)) return;
     enhanceDataVisualizerElement(el);
     if (el.querySelector(':scope > ' + DATA_SOURCE + ' > :is(.sem-data-body, .sem-data-error, .sem-data-pending)')) {
-      el.setAttribute('data-sem-upgraded', '');
+      up(el);
     }
   });
 }
@@ -79,7 +80,7 @@ export function enhanceSeeAlso(scope: ParentNode): void {
   scope.querySelectorAll(SEE_ALSO).forEach((el) => {
     if (upgraded(el)) return;
     enhanceSeeAlsoElement(el);
-    el.setAttribute('data-sem-upgraded', '');
+    up(el);
   });
   if (scope === document) applySeeAlsoDeepLink();
 }
@@ -89,7 +90,7 @@ export function enhanceReader(scope: ParentNode): void {
   scope.querySelectorAll(READER).forEach((el) => {
     if (upgraded(el)) return;
     enhanceReaderElement(el);
-    if (el.querySelector(':scope > .sem-reader-chrome')) el.setAttribute('data-sem-upgraded', '');
+    if (el.querySelector(':scope > .sem-reader-chrome')) up(el);
   });
 }
 
@@ -97,7 +98,7 @@ export const handlers = [enhanceCode, enhanceReferences, enhanceGlossary, enhanc
 
 /** Run every reading handler over a scope. */
 export function enhance(scope: ParentNode = document): void {
-  if (scope === document) document.documentElement.setAttribute('data-sem-upgraded', '');
+  if (scope === document) up(document.documentElement);
   for (const handler of handlers) handler(scope);
 }
 

@@ -29,6 +29,7 @@
 
 import { bareSegments, setBare } from '../shared/state.js';
 import { sel } from '../shared/sel.js';
+import { mk, up } from '../shared/mkelem.js';
 
 const VIEW = sel('view');
 
@@ -42,7 +43,7 @@ export function enhanceViews(scope: ParentNode): void {
     // built once per container — a second build would duplicate the bar
     // and stack stale closures over the same views.
     if (root.querySelector(':scope > .sem-views-tabs')) return;
-    root.setAttribute('data-sem-upgraded', '');
+    up(root);
     if (!root.hasAttribute('role')) root.setAttribute('role', 'region');
     if (!root.hasAttribute('aria-label')) root.setAttribute('aria-label', root.id);
 
@@ -59,8 +60,7 @@ export function enhanceViews(scope: ParentNode): void {
     // `#<container>/<id-or-name>` form, never `<container>-view-<n>`.
     const deepIds = views.map((v) => v.id || (v.getAttribute('data-name') || '').toLowerCase());
 
-    const bar = document.createElement('div');
-    bar.className = 'sem-views-tabs';
+    const bar = mk(document, 'div', 'sem-views-tabs');
     bar.setAttribute('role', 'tablist');
     const tabs: HTMLButtonElement[] = [];
     const tabId = (k: number): string => `${root.id}-tab-${k + 1}`;
@@ -74,7 +74,7 @@ export function enhanceViews(scope: ParentNode): void {
       }
       v.setAttribute('role', 'tabpanel');
       v.setAttribute('aria-labelledby', tabId(k));
-      const b = document.createElement('button');
+      const b = mk(document, 'button');
       b.type = 'button';
       b.id = tabId(k);
       b.setAttribute('role', 'tab');

@@ -1,5 +1,6 @@
 import { SemElement } from '../base.js';
 import { defineNpl, nplParam } from './shared.js';
+import { mk } from '../../shared/mkelem.js';
 
 /**
  * npl-poa — the NPL plan-of-action block: a decision tree with weighted
@@ -93,11 +94,9 @@ export class NplPoa extends SemElement {
         const choice = document.createElement('p');
         choice.className = 'npl-poa-choice';
         choice.setAttribute('data-direction', direction);
-        const label = document.createElement('span');
-        label.className = 'npl-poa-choice-label';
+        const label = mk(document, 'span', 'npl-poa-choice-label');
         label.textContent = 'selected';
-        const value = document.createElement('span');
-        value.className = 'npl-poa-choice-text';
+        const value = mk(document, 'span', 'npl-poa-choice-text');
         value.textContent = text;
         choice.append(label, value);
         selected.insertAdjacentElement('afterend', choice);

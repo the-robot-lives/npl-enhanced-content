@@ -22,6 +22,7 @@
 
 import { buildMenuItems } from './actions.js';
 import type { MenuHost, MenuItemSpec } from './types.js';
+import { mk } from '../../shared/mkelem.js';
 
 const MENU_CLASS = 'sem-term-menu';
 const ITEM_CLASS = 'sem-term-menu-item';
@@ -124,7 +125,7 @@ export class ContextMenuController {
     const surface = this.#host.surface();
 
     this.#items = [...this.#itemsBuilder(this.#host)];
-    const menu = doc.createElement('div');
+    const menu = mk(doc, 'div');
     menu.className = MENU_CLASS;
     menu.setAttribute('role', 'menu');
     menu.setAttribute('aria-label', 'Terminal menu');
@@ -166,19 +167,19 @@ export class ContextMenuController {
    * ------------------------------------------------------------------ */
 
   #renderItem(doc: Document, item: MenuItemSpec): HTMLButtonElement {
-    const button = doc.createElement('button');
+    const button = mk(doc, 'button');
     button.type = 'button';
     button.className = ITEM_CLASS;
     button.setAttribute('role', 'menuitem');
     button.setAttribute('tabindex', '-1');
     button.setAttribute('data-menu-id', item.id);
     if (item.disabled) button.setAttribute('aria-disabled', 'true');
-    const label = doc.createElement('span');
+    const label = mk(doc, 'span');
     label.textContent = item.label; // textContent — labels are data, never HTML
     button.appendChild(label);
     if (item.hint !== undefined) {
       button.title = item.disabled ? item.hint : '';
-      const hint = doc.createElement('span');
+      const hint = mk(doc, 'span');
       hint.className = HINT_CLASS;
       hint.setAttribute('aria-hidden', 'true'); // the accessible name stays the label
       hint.textContent = item.hint;

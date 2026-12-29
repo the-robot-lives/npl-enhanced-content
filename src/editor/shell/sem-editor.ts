@@ -49,6 +49,7 @@ import { OutlineList } from './outline.js';
 import { InspectorPanel } from './inspector.js';
 import { openPropertiesModal } from './property-modal.js';
 import { SHELL_CSS } from './shell-css.js';
+import { mk } from '../../shared/mkelem.js';
 
 export const EDITOR_TAG = 'sem-editor';
 
@@ -270,7 +271,7 @@ export class SemEditor extends SemElement {
     if (doc === null) return;
     for (const issue of this.#issues) {
       const li = doc.createElement('li');
-      const jump = doc.createElement('button');
+      const jump = mk(doc, 'button');
       jump.type = 'button';
       jump.className = 'sem-ed-problem-jump';
       jump.textContent = issue.message;
@@ -375,8 +376,7 @@ export class SemEditor extends SemElement {
     this.#outlineOpen = !narrow;
     this.#inspectorOpen = !narrow;
 
-    const frame = doc.createElement('div');
-    frame.className = 'sem-ed-frame';
+    const frame = mk(doc, 'div', 'sem-ed-frame');
     this.#frame = frame;
 
     frame.appendChild(this.#buildToolbar(doc));
@@ -385,8 +385,7 @@ export class SemEditor extends SemElement {
     frame.appendChild(this.#buildProblems(doc));
     frame.appendChild(this.#buildStatusBar(doc));
 
-    const live = doc.createElement('div');
-    live.className = 'sem-ed-live';
+    const live = mk(doc, 'div', 'sem-ed-live');
     live.setAttribute('role', 'status');
     live.setAttribute('aria-live', 'polite');
     this.#live = live;
@@ -426,16 +425,14 @@ export class SemEditor extends SemElement {
   // ── top bar (role=toolbar: one rover over its buttons) ────────────────────
 
   #buildToolbar(doc: Document): HTMLElement {
-    const bar = doc.createElement('div');
-    bar.className = 'sem-ed-topbar';
+    const bar = mk(doc, 'div', 'sem-ed-topbar');
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Editor toolbar');
     bar.addEventListener('keydown', (e) => this.#onToolbarKey(e));
     this.#toolbar = bar;
 
     const iconSpan = (name: string): HTMLElement => {
-      const span = doc.createElement('span');
-      span.className = 'sem-ed-ico';
+      const span = mk(doc, 'span', 'sem-ed-ico');
       span.setAttribute('aria-hidden', 'true');
       span.innerHTML = ICONS[name] ?? ''; // static trusted markup only
       return span;
@@ -447,13 +444,12 @@ export class SemEditor extends SemElement {
       hint?: string;
       shortcuts?: string;
     }): HTMLButtonElement => {
-      const b = doc.createElement('button');
+      const b = mk(doc, 'button');
       b.type = 'button';
       b.className = 'sem-ed-btn';
       b.tabIndex = -1;
       b.appendChild(iconSpan(opts.icon));
-      const text = doc.createElement('span');
-      text.className = 'sem-ed-btn-label';
+      const text = mk(doc, 'span', 'sem-ed-btn-label');
       text.textContent = opts.label;
       b.appendChild(text);
       b.title = opts.hint ? `${opts.label} (${opts.hint})` : opts.label;
@@ -464,17 +460,14 @@ export class SemEditor extends SemElement {
       return b;
     };
     const sep = (): void => {
-      const s = doc.createElement('span');
-      s.className = 'sem-ed-sep';
+      const s = mk(doc, 'span', 'sem-ed-sep');
       s.setAttribute('aria-hidden', 'true');
       bar.appendChild(s);
     };
 
     // left: dirty dot + editable document name
-    const docGroup = doc.createElement('div');
-    docGroup.className = 'sem-ed-doc';
-    const dot = doc.createElement('span');
-    dot.className = 'sem-ed-dot';
+    const docGroup = mk(doc, 'div', 'sem-ed-doc');
+    const dot = mk(doc, 'span', 'sem-ed-dot');
     dot.setAttribute('aria-hidden', 'true');
     dot.title = 'Unsaved changes';
     this.#dirtyDot = dot;
@@ -492,8 +485,7 @@ export class SemEditor extends SemElement {
     sep();
 
     // center: mode segmented control
-    const group = doc.createElement('div');
-    group.className = 'sem-ed-mode-group';
+    const group = mk(doc, 'div', 'sem-ed-mode-group');
     group.setAttribute('role', 'radiogroup');
     group.setAttribute('aria-label', 'View mode');
     group.tabIndex = 0; // the toolbar's single stop for the whole group
@@ -508,7 +500,7 @@ export class SemEditor extends SemElement {
     });
     const MODE_ICONS: Record<EditorMode, string> = { wysiwyg: 'visual', code: 'code', split: 'split' };
     for (const mode of MODES) {
-      const radio = doc.createElement('button');
+      const radio = mk(doc, 'button');
       radio.type = 'button';
       radio.className = 'sem-ed-mode';
       radio.setAttribute('role', 'radio');
@@ -517,8 +509,7 @@ export class SemEditor extends SemElement {
       radio.setAttribute('aria-label', MODE_LABELS[mode]);
       radio.title = `${MODE_LABELS[mode]} view (Ctrl+Shift+E)`;
       radio.appendChild(iconSpan(MODE_ICONS[mode]));
-      const text = doc.createElement('span');
-      text.className = 'sem-ed-btn-label';
+      const text = mk(doc, 'span', 'sem-ed-btn-label');
       text.textContent = MODE_LABELS[mode];
       radio.appendChild(text);
       radio.addEventListener('click', () => {
@@ -755,37 +746,30 @@ export class SemEditor extends SemElement {
   }
 
   #buildBody(doc: Document): HTMLElement {
-    const body = doc.createElement('div');
-    body.className = 'sem-ed-main';
+    const body = mk(doc, 'div', 'sem-ed-main');
 
-    const outlineHost = doc.createElement('div');
-    outlineHost.className = 'sem-ed-outline-host';
+    const outlineHost = mk(doc, 'div', 'sem-ed-outline-host');
     outlineHost.id = 'sem-ed-outline-host';
     this.#outlineHost = outlineHost;
     body.appendChild(outlineHost);
 
-    const resizer = doc.createElement('div');
-    resizer.className = 'sem-ed-outline-resizer';
+    const resizer = mk(doc, 'div', 'sem-ed-outline-resizer');
     this.#outlineResizer = resizer;
     body.appendChild(resizer);
     this.#bindOutlineResizer();
 
-    const viewport = doc.createElement('div');
-    viewport.className = 'sem-ed-panes';
+    const viewport = mk(doc, 'div', 'sem-ed-panes');
     viewport.tabIndex = 0;
     viewport.setAttribute('role', 'region');
     viewport.setAttribute('aria-label', 'Document canvas');
 
-    const wysiwyg = doc.createElement('div');
-    wysiwyg.className = 'sem-ed-pane sem-ed-pane-wysiwyg';
-    const canvas = doc.createElement('div');
-    canvas.className = 'sem-ed-canvas';
+    const wysiwyg = mk(doc, 'div', 'sem-ed-pane sem-ed-pane-wysiwyg');
+    const canvas = mk(doc, 'div', 'sem-ed-canvas');
     canvas.setAttribute('aria-label', 'Visual view');
     wysiwyg.appendChild(canvas);
     this.#canvas = canvas;
 
-    const codePane = doc.createElement('div');
-    codePane.className = 'sem-ed-pane sem-ed-pane-code';
+    const codePane = mk(doc, 'div', 'sem-ed-pane sem-ed-pane-code');
     const slot = doc.createElement('slot') as HTMLSlotElement;
     slot.name = 'code-view';
     slot.addEventListener('slotchange', () => this.#syncCodeFallback());
@@ -799,8 +783,7 @@ export class SemEditor extends SemElement {
     viewport.append(wysiwyg, codePane);
     body.appendChild(viewport);
 
-    const inspectorHost = doc.createElement('div');
-    inspectorHost.className = 'sem-ed-inspector-host';
+    const inspectorHost = mk(doc, 'div', 'sem-ed-inspector-host');
     inspectorHost.id = 'sem-ed-inspector-host';
     this.#inspectorHost = inspectorHost;
     body.appendChild(inspectorHost);
@@ -808,8 +791,7 @@ export class SemEditor extends SemElement {
   }
 
   #buildProblems(doc: Document): HTMLElement {
-    const panel = doc.createElement('div');
-    panel.className = 'sem-ed-problems';
+    const panel = mk(doc, 'div', 'sem-ed-problems');
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-label', 'Problems');
     panel.hidden = true;
@@ -825,23 +807,20 @@ export class SemEditor extends SemElement {
   }
 
   #buildStatusBar(doc: Document): HTMLElement {
-    const bar = doc.createElement('div');
-    bar.className = 'sem-ed-statusbar';
+    const bar = mk(doc, 'div', 'sem-ed-statusbar');
     bar.setAttribute('role', 'status');
     bar.setAttribute('aria-label', 'Editor status');
 
-    const mode = doc.createElement('span');
-    mode.className = 'sem-ed-status-mode';
+    const mode = mk(doc, 'span', 'sem-ed-status-mode');
     mode.textContent = MODE_LABELS[this.mode];
     this.#statusMode = mode;
     bar.appendChild(mode);
 
-    const counts = doc.createElement('span');
-    counts.className = 'sem-ed-status-counts';
+    const counts = mk(doc, 'span', 'sem-ed-status-counts');
     this.#statusCounts = counts;
     bar.appendChild(counts);
 
-    const problems = doc.createElement('button');
+    const problems = mk(doc, 'button');
     problems.type = 'button';
     problems.className = 'sem-ed-status-problems';
     problems.textContent = 'parsed OK';
@@ -854,19 +833,16 @@ export class SemEditor extends SemElement {
     this.#problemsBtn = problems;
     bar.appendChild(problems);
 
-    const spacer = doc.createElement('span');
-    spacer.className = 'sem-ed-status-spacer';
+    const spacer = mk(doc, 'span', 'sem-ed-status-spacer');
     bar.appendChild(spacer);
 
-    const roChip = doc.createElement('span');
-    roChip.className = 'sem-ed-status-ro';
+    const roChip = mk(doc, 'span', 'sem-ed-status-ro');
     roChip.textContent = 'Read-only';
     roChip.hidden = true;
     this.#statusReadonly = roChip;
     bar.appendChild(roChip);
 
-    const saved = doc.createElement('span');
-    saved.className = 'sem-ed-status-saved';
+    const saved = mk(doc, 'span', 'sem-ed-status-saved');
     this.#statusSaved = saved;
     bar.appendChild(saved);
     return bar;
@@ -884,8 +860,7 @@ export class SemEditor extends SemElement {
     const doc = this.ownerDocument;
     if (canvas === null || doc === null) return;
     canvas.textContent = '';
-    const note = doc.createElement('div');
-    note.className = 'sem-ed-empty';
+    const note = mk(doc, 'div', 'sem-ed-empty');
     const p = doc.createElement('p');
     p.textContent = message;
     note.appendChild(p);
@@ -965,7 +940,7 @@ export class SemEditor extends SemElement {
     const doc = crumbs.ownerDocument;
     crumbs.textContent = '';
 
-    const docCrumb = doc.createElement('button');
+    const docCrumb = mk(doc, 'button');
     docCrumb.type = 'button';
     docCrumb.className = 'sem-ed-crumb';
     docCrumb.textContent = 'Document';

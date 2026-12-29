@@ -16,6 +16,7 @@
 import { param } from '../shared/attr.js';
 import { warn } from '../shared/audience.js';
 import { enhanceCodeElement } from './code.js';
+import { mk, up } from '../shared/mkelem.js';
 
 export const SOURCE = ':is(sem-source, .sem-source)';
 
@@ -88,19 +89,17 @@ export function enhanceSourceElement(el: Element): void {
     el.childNodes.forEach((n) => raw.appendChild(n.cloneNode(true)));
   }
 
-  const chrome = document.createElement('div');
-  chrome.className = 'sem-source-chrome';
+  const chrome = mk(document, 'div', 'sem-source-chrome');
   chrome.setAttribute('role', 'group');
   chrome.setAttribute('aria-label', 'View as');
   const label = param(el, 'label');
   if (label) {
-    const s = document.createElement('span');
-    s.className = 'sem-source-label';
+    const s = mk(document, 'span', 'sem-source-label');
     s.textContent = label;
     chrome.appendChild(s);
   }
   const button = (act: string, text: string): HTMLButtonElement => {
-    const b = document.createElement('button');
+    const b = mk(document, 'button');
     b.type = 'button';
     b.setAttribute('data-act', act);
     b.textContent = text;
@@ -116,8 +115,7 @@ export function enhanceSourceElement(el: Element): void {
     if (fence) return;
     fence = document.createElement('div');
     fence.className = 'sem-source-fence';
-    const code = document.createElement('div');
-    code.className = 'sem-code';
+    const code = mk(document, 'div', 'sem-code');
     code.setAttribute('data-lang', 'html');
     code.setAttribute('data-controls', 'copy,wrap');
     const pre = document.createElement('pre');
@@ -128,7 +126,7 @@ export function enhanceSourceElement(el: Element): void {
     fence.appendChild(code);
     el.appendChild(fence);
     enhanceCodeElement(code);
-    code.setAttribute('data-sem-upgraded', '');
+    up(code);
   };
   const mode = (m: string): void => {
     if (m == 'source') build();

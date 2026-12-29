@@ -18,6 +18,7 @@
 import type { EditorContext } from '../controller/types.js';
 import type { InsertTarget } from './types.js';
 import { allowedTagsAt } from './placement.js';
+import { mk } from '../../shared/mkelem.js';
 
 export interface PlusZoneOptions {
   /** The projected canvas whose top-level children get the gaps. */
@@ -44,19 +45,16 @@ export function attachPlusZones(opts: PlusZoneOptions): () => void {
     const document = container.ownerDocument;
     const boundaries = authored.length + 1;
     for (let i = 0; i < boundaries; i++) {
-      const zone = document.createElement('span');
-      zone.className = 'sem-ed-ins-plus-zone';
+      const zone = mk(document, 'span', 'sem-ed-ins-plus-zone');
       zone.setAttribute('data-sem-chrome', '');
-      const button = document.createElement('button');
+      const button = mk(document, 'button');
       button.type = 'button';
       button.className = 'sem-ed-ins-plus';
       button.tabIndex = 0; // keyboard parity: the zones are tab stops (§7)
-      const glyph = document.createElement('span');
-      glyph.className = 'sem-ed-ins-plus-glyph';
+      const glyph = mk(document, 'span', 'sem-ed-ins-plus-glyph');
       glyph.setAttribute('aria-hidden', 'true');
       glyph.textContent = '+';
-      const label = document.createElement('span');
-      label.className = 'sem-ed-ins-plus-label';
+      const label = mk(document, 'span', 'sem-ed-ins-plus-label');
       // Instrument: the "+" is never unexplained — a visible "Add block"
       // label rides with the glyph (always on touch widths, on hover/focus
       // elsewhere) and the accessible name carries the boundary.

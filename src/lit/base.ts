@@ -2,6 +2,7 @@ import { LitElement } from 'lit';
 import { parseTokens } from '../shared/tokens.js';
 import { closureFor, matches, warn as semWarn, type AudienceClosure } from '../shared/audience.js';
 import { queueEdit } from './edit-hook.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * SemElement — the shared base for every SemText custom element.
@@ -40,7 +41,7 @@ export class SemElement extends LitElement {
    */
   connectedCallback(): void {
     super.connectedCallback();
-    this.setAttribute('data-sem-upgraded', '');
+    up(this);
     // Document-level marker: hide rules that have no per-element host
     // (`.incorrect-statement` in a list-view deck) gate on the root instead.
     this.ownerDocument?.documentElement?.setAttribute('data-sem-upgraded', '');

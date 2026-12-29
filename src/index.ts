@@ -68,6 +68,9 @@ export { SemDetails } from './lit/sem-details.js';
 import './lit/sem-details.js';
 export { SemReveal } from './lit/sem-reveal.js';
 import './lit/sem-reveal.js';
+/* sem-view-menu — the floating header view controls (SEMTEX-083) */
+export { SemViewMenu } from './lit/sem-view-menu.js';
+import './lit/sem-view-menu.js';
 /* component inventory + related references (spec/schema/sem-component.md,
  * sem-see-also.md, 0.9.5) */
 export { SemComponent } from './lit/sem-component.js';

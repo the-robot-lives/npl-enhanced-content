@@ -1,6 +1,7 @@
 import { SemElement } from './base.js';
 import { parseMediaPrompt, type MediaPromptFields } from '../shared/media-prompt.js';
 import { box, wrapLine, meter, type TextRenderOptions } from '../shared/text-render/index.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-media-prompt — the ACTIVE media-generation prompt record
@@ -116,8 +117,7 @@ export class SemMediaPrompt extends SemElement {
   // ── Chrome ─────────────────────────────────────────────────────
 
   #buildChrome(): void {
-    const chrome = document.createElement('div');
-    chrome.className = 'sem-media-prompt-chrome';
+    const chrome = mk(document, 'div', 'sem-media-prompt-chrome');
     // Runtime chrome (§2.4): extraction and positional mapping skip it.
     chrome.setAttribute('data-sem-chrome', '');
     this.#chrome = chrome;
@@ -138,15 +138,14 @@ export class SemMediaPrompt extends SemElement {
       chrome.append(editor);
     }
 
-    const error = document.createElement('div');
-    error.className = 'sem-media-prompt-error';
+    const error = mk(document, 'div', 'sem-media-prompt-error');
     error.setAttribute('role', 'alert');
     error.hidden = true;
     this.#error = error;
     chrome.append(error);
 
     if (this.#param('endpoint') && !this.#param('fixtures')) {
-      const button = document.createElement('button');
+      const button = mk(document, 'button');
       button.type = 'button';
       button.className = 'sem-media-prompt-generate';
       button.textContent = 'Generate';
@@ -358,8 +357,7 @@ export class SemMediaPrompt extends SemElement {
       return;
     }
     if (!this.#evalsBox) {
-      const wrap = document.createElement('div');
-      wrap.className = 'sem-media-prompt-evals';
+      const wrap = mk(document, 'div', 'sem-media-prompt-evals');
       this.#evalsBox = wrap;
       this.#chrome?.append(wrap);
     }

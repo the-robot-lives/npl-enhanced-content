@@ -1,6 +1,7 @@
 import { SemElement } from './base.js';
 import { param } from '../shared/attr.js';
 import { defTable, tokenChips } from './def-card.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-tag-def — the Lit upgrade of the markup-tag definition card
@@ -41,7 +42,7 @@ export class SemTagDef extends SemElement {
     );
     this.#wired = true;
 
-    const head = document.createElement('div');
+    const head = mk(document, 'div');
     head.className = PREFIX + '-head';
     const tag = document.createElement('code');
     tag.className = PREFIX + '-tag';
@@ -49,20 +50,20 @@ export class SemTagDef extends SemElement {
     head.appendChild(tag);
     const name = param(this, 'name');
     if (name) {
-      const span = document.createElement('span');
+      const span = mk(document, 'span');
       span.className = PREFIX + '-name';
       span.textContent = name;
       head.appendChild(span);
     }
     const group = param(this, 'group');
     if (group) {
-      const chip = document.createElement('span');
+      const chip = mk(document, 'span');
       chip.className = PREFIX + '-group';
       chip.textContent = group;
       head.appendChild(chip);
     }
 
-    const desc = document.createElement('div');
+    const desc = mk(document, 'div');
     desc.className = PREFIX + '-desc';
     for (const node of Array.from(this.childNodes)) {
       if (node.nodeType === 1 && (node as Element).matches(ROWS)) continue;

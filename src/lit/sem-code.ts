@@ -1,5 +1,6 @@
 import { SemElement } from './base.js';
 import { enhanceCodeElement } from '../reading/code.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * sem-code — thin Lit wrapper over the reading bundle's enhance function.
@@ -34,7 +35,7 @@ export class SemCode extends SemElement {
       (this.textContent ?? '').trim() !== ''
     ) {
       enhanceCodeElement(this);
-      this.setAttribute('data-sem-upgraded', '');
+      up(this);
       return;
     }
     const settle = this.firstElementChild
@@ -50,7 +51,7 @@ export class SemCode extends SemElement {
         });
     void settle.then(() => {
       enhanceCodeElement(this);
-      this.setAttribute('data-sem-upgraded', '');
+      up(this);
     });
   }
 }

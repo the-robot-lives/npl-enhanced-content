@@ -14,6 +14,7 @@
  */
 
 import { param } from '../shared/attr.js';
+import { mk } from '../shared/mkelem.js';
 
 export const TABLE = ':is(sem-table, .sem-table)';
 const STAMP = 'data-sem-source-index';
@@ -45,10 +46,8 @@ export function enhanceTableElement(el: Element): void {
     if (!r.hasAttribute(STAMP)) r.setAttribute(STAMP, String(i));
   });
 
-  const chrome = document.createElement('div');
-  chrome.className = 'sem-table-chrome';
-  const status = document.createElement('span');
-  status.className = 'sem-table-status';
+  const chrome = mk(document, 'div', 'sem-table-chrome');
+  const status = mk(document, 'span', 'sem-table-status');
   status.setAttribute('role', 'status');
   // One region, two facts: "2 of 4 rows, sorted by Lifetime, ascending".
   let filterMsg = '';
@@ -89,7 +88,7 @@ export function enhanceTableElement(el: Element): void {
   // Same header cells extraction reads: th or td in the first thead row.
   const heads = Array.from(table.querySelectorAll<HTMLTableCellElement>(':scope > thead > tr:first-of-type > :is(th, td)'));
   heads.forEach((th, col) => {
-    const b = document.createElement('button');
+    const b = mk(document, 'button');
     b.type = 'button';
     b.className = 'sem-table-sort';
     while (th.firstChild) b.appendChild(th.firstChild);

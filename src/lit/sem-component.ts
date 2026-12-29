@@ -1,5 +1,6 @@
 import { SemElement } from './base.js';
 import { param } from '../shared/attr.js';
+import { mk, up } from '../shared/mkelem.js';
 
 /**
  * sem-component — a component-inventory card (spec/schema/sem-component.md).
@@ -44,8 +45,7 @@ export class SemComponent extends SemElement {
     }
 
     if (tag || name || status) {
-      const head = document.createElement('div');
-      head.className = 'sem-component-head';
+      const head = mk(document, 'div', 'sem-component-head');
       head.setAttribute('data-sem-chrome', '');
       if (tag) {
         const code = document.createElement('code');
@@ -54,14 +54,12 @@ export class SemComponent extends SemElement {
         head.appendChild(code);
       }
       if (name) {
-        const n = document.createElement('span');
-        n.className = 'sem-component-name';
+        const n = mk(document, 'span', 'sem-component-name');
         n.textContent = name;
         head.appendChild(n);
       }
       if (status) {
-        const s = document.createElement('span');
-        s.className = 'sem-component-status';
+        const s = mk(document, 'span', 'sem-component-status');
         s.setAttribute('data-status', status);
         s.textContent = status;
         head.appendChild(s);
@@ -70,12 +68,10 @@ export class SemComponent extends SemElement {
     }
 
     if (type || source || labels.length > 0) {
-      const meta = document.createElement('div');
-      meta.className = 'sem-component-meta';
+      const meta = mk(document, 'div', 'sem-component-meta');
       meta.setAttribute('data-sem-chrome', '');
       if (type) {
-        const t = document.createElement('span');
-        t.className = 'sem-component-type';
+        const t = mk(document, 'span', 'sem-component-type');
         t.textContent = type;
         meta.appendChild(t);
       }
@@ -99,7 +95,7 @@ export class SemComponent extends SemElement {
       this.appendChild(meta);
     }
 
-    this.setAttribute('data-sem-upgraded', '');
+    up(this);
   }
 }
 
