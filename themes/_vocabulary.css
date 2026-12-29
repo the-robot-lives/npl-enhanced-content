@@ -4403,3 +4403,70 @@ sem-badge::before, .sem-badge::before { content: "•"; content: "•" / "neutra
   min-height: 1.2em;
 }
 /* ── end sem-open-questions ── */
+
+/* ── sem-view-menu — floating view-options chrome (spec/schema/sem-view-menu.md).
+   The element carries no layout of its own; the theme pins the host at the
+   top of the viewport — clear of the sticky reader bar via the bar's own
+   measured offset (reader.ts writes --sem-reader-offset on the root; 0 when
+   no bar is present) — and drops the panel beneath the trigger. The trigger
+   and panel (.sem-view-menu-trigger / .sem-view-menu-panel) are generated
+   into the light DOM by src/lit/sem-view-menu.ts; the closed panel hides
+   through the vocabulary's global [hidden] rule. Every colour comes from
+   the theme tokens, so the chrome stays readable in every theme. */
+:is(sem-view-menu, .sem-view-menu) {
+  position: fixed;
+  top: calc(var(--sem-reader-offset, 0px) + 0.5rem);
+  right: 0.5rem;
+  z-index: 45;
+}
+.sem-view-menu-trigger {
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--sem-fg);
+  background: var(--sem-surface);
+  border: 1px solid var(--sem-border);
+  border-radius: 6px;
+  padding: 0.2rem 0.55rem;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.sem-view-menu-trigger[aria-expanded="true"] {
+  border-color: var(--sem-accent); color: var(--sem-accent);
+}
+.sem-view-menu-trigger:focus-visible,
+.sem-view-menu-item:focus-visible {
+  outline: 2px solid var(--sem-accent); outline-offset: 2px; border-radius: 6px;
+}
+.sem-view-menu-panel {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  right: 0;
+  min-width: 9rem;
+  margin: 0;
+  padding: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  background: var(--sem-surface);
+  border: 1px solid var(--sem-border);
+  border-radius: 8px;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+  z-index: 45;
+}
+.sem-view-menu-item {
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  color: var(--sem-fg);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sem-view-menu-item:hover { background: color-mix(in srgb, var(--sem-accent) 12%, transparent); }
+@media print {
+  :is(sem-view-menu, .sem-view-menu) { display: none; }
+}
+/* ── end sem-view-menu ── */
