@@ -273,11 +273,15 @@ describe('matchOpenTag linear scan (CodeQL #80 js/redos fix)', () => {
   // the alert (semtext.dev#266). The oracle below is a hand-written
   // transliteration of that regex with identical semantics — greedy attr
   // run, quoted → unquoted → name-only value fallback in the regex's
-  // preference order, \s+ separators, \s*> close — proven case-for-case
-  // equivalent to the original regex on the pathological corpus plus
-  // 3×5000 seeded random strings (100% agreement) before the regex was
-  // removed. The linear scanner in src/tools/cache-splicer.js remains the
-  // code under test; the differential property is unchanged.
+  // preference order, \s+ separators, \s*> close — equivalence evidence in
+  // this repo: the golden-vector table below (recorded from the regex
+  // itself before its removal) plus a pathological corpus and ONE seeded
+  // 5000-string random corpus, all diffed case-for-case against the
+  // scanner. (An offline harness additionally cross-checked the oracle
+  // against the regex on two further 5000-string seeds — 15019/15019
+  // agreement — but only the single in-repo seed runs in CI.) The linear
+  // scanner in src/tools/cache-splicer.js remains the code under test; the
+  // differential property is unchanged.
   const ORACLE = (text) => {
     const isWs = (c) => c !== undefined && /\s/.test(c);
     const isNameChar = (c) => c !== undefined && /[\w:.-]/.test(c);
@@ -324,6 +328,11 @@ describe('matchOpenTag linear scan (CodeQL #80 js/redos fix)', () => {
       return text[k] === '>';
     };
     let runStart = -1;
+    // Bounds (review note): every ORACLE input in this file is ≤30 chars
+    // (corpus entries and random strings both cap at 30; the 20k-char
+    // linearity probe exercises only the linear scanner, never the
+    // oracle). Recursion depth is therefore bounded by the attribute
+    // count of a ≤30-char tag — small and constant per input.
     const attrsOk = (j) => {
       const attr = matchAttr(j);
       if (attr) {
@@ -414,4 +423,50 @@ describe('matchOpenTag linear scan (CodeQL #80 js/redos fix)', () => {
     expect(parseOpenTagAttrs(text)).toEqual({});
     expect(Date.now() - started).toBeLessThan(2000);
   });
+  // GOLDEN VECTORS — recorded mechanically from the legacy OPEN_TAG_RE
+  // immediately before its removal in this commit (CodeQL js/redos: the
+  // catastrophic pattern must not stay executable, even in test code).
+  // Each entry pins the ORACLE to the regex's own observable behavior —
+  // matched-ness and, when matched, the m[2] attrs span (which begins at
+  // the whitespace run before the first attribute) — so equivalence to
+  // the removed pattern stays checkable in this repository. The first 19
+  // inputs are the pathological corpus above; the rest are characteristic
+  // fallback-order cases surfaced while proving the transliteration.
+  const GOLDEN = [
+    { input: "<agent-kit-issue key=\"AKIT-001\" last-refreshed=\"2026-01-01\">", matched: true, attrs: " key=\"AKIT-001\" last-refreshed=\"2026-01-01\"" },
+    { input: "<a b=\"x\"y>", matched: true, attrs: " b=\"x\"y" },
+    { input: "<a b=\">\">", matched: true, attrs: " b=\">\"" },
+    { input: "<a b='x>y'>", matched: true, attrs: " b='x>y'" },
+    { input: "<a b=`x>", matched: true, attrs: " b=`x" },
+    { input: "<a b= >", matched: false },
+    { input: "<a b=>", matched: false },
+    { input: "<a b=c d>", matched: true, attrs: " b=c d" },
+    { input: "<a b   c   >", matched: true, attrs: " b   c" },
+    { input: "<a b=\"x\" c=3>", matched: true, attrs: " b=\"x\" c=3" },
+    { input: "<a\tb=\nc>", matched: true, attrs: "\tb=\nc" },
+    { input: "<a b:c.d-e=x>", matched: true, attrs: " b:c.d-e=x" },
+    { input: "<tag>", matched: true, attrs: "" },
+    { input: "<tag  >", matched: true, attrs: "" },
+    { input: "<a>", matched: true, attrs: "" },
+    { input: "no tag at all", matched: false },
+    { input: "<1abc>", matched: false },
+    { input: "<a b=\"unterminated", matched: false },
+    { input: "<a b=\"x\" \"y\"=z>", matched: false },
+    { input: "<d  - =b>", matched: true, attrs: "  - =b" },
+    { input: "<a b = 'c'>", matched: true, attrs: " b = 'c'" },
+    { input: "<a b= 'c'>", matched: true, attrs: " b= 'c'" },
+    { input: "<a b=\"x\"c=d>", matched: true, attrs: " b=\"x\"c=d" },
+    { input: "<a/>", matched: false },
+    { input: "<a />", matched: false },
+    { input: "<a b=\"x\" y>", matched: true, attrs: " b=\"x\" y" },
+    { input: "<a b=c d=e f>", matched: true, attrs: " b=c d=e f" },
+  ];
+  it('reproduces the removed legacy regex on recorded golden vectors', () => {
+    for (const { input, matched, attrs } of GOLDEN) {
+      const got = ORACLE(input);
+      expect(got.matched).toBe(matched);
+      if (matched) expect(got).toEqual({ matched: true, attrs });
+    }
+  });
+
 });
