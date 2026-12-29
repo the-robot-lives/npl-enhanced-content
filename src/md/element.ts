@@ -22,6 +22,7 @@ import { param } from '../shared/attr.js';
 import { normalizeMd } from '../shared/mdsource.js';
 import { parseBlocks } from './parse.js';
 import { copyText, canCopy } from '../shared/clipboard.js';
+import { mk } from '../shared/mkelem.js';
 
 export const MD = ':is(sem-md, .sem-md)';
 
@@ -77,24 +78,22 @@ function build(el: Element, source: string, enhanceFence?: (fence: Element) => v
   }
 
   const div = (cls: string): HTMLDivElement => {
-    const d = document.createElement('div');
+    const d = mk(document, 'div');
     d.className = cls;
     return d;
   };
   const chrome = div('sem-md-chrome');
   if (label) {
-    const s = document.createElement('span');
-    s.className = 'sem-md-label';
+    const s = mk(document, 'span', 'sem-md-label');
     s.textContent = label;
     chrome.appendChild(s);
   }
-  const status = document.createElement('span');
-  status.className = 'sem-md-status';
+  const status = mk(document, 'span', 'sem-md-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
   const button = (act: string, text: string): HTMLButtonElement => {
-    const b = document.createElement('button');
+    const b = mk(document, 'button');
     b.type = 'button';
     b.setAttribute('data-act', act);
     b.textContent = text;

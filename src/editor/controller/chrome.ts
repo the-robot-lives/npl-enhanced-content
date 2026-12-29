@@ -10,6 +10,7 @@
 import type { EditorContext, ElementBinding } from './types.js';
 import { addItem, removeItem, setLink } from './actions.js';
 import { itemListItems } from './map.js';
+import { mk } from '../../shared/mkelem.js';
 
 const CHROME = 'data-sem-chrome';
 
@@ -45,14 +46,13 @@ export function showOutline(binding: ElementBinding, target: Element): void {
   hideOutline(binding);
   const hostRect = binding.el.getBoundingClientRect();
   const rect = target.getBoundingClientRect();
-  const outline = binding.el.ownerDocument.createElement('div');
-  outline.className = 'sem-ed-outline';
+  const outline = mk(binding.el.ownerDocument, 'div', 'sem-ed-outline');
   outline.setAttribute(CHROME, '');
   outline.style.left = `${rect.left - hostRect.left}px`;
   outline.style.top = `${rect.top - hostRect.top}px`;
   outline.style.width = `${rect.width}px`;
   outline.style.height = `${rect.height}px`;
-  const chip = binding.el.ownerDocument.createElement('button');
+  const chip = mk(binding.el.ownerDocument, 'button');
   chip.type = 'button';
   chip.className = 'sem-ed-chip';
   chip.setAttribute(CHROME, '');
@@ -61,10 +61,9 @@ export function showOutline(binding: ElementBinding, target: Element): void {
   chip.dataset.semEdChip = '1';
   const title = binding.descriptor?.title ?? target.tagName.toLowerCase();
   chip.setAttribute('aria-label', `Edit ${title} (${target.tagName.toLowerCase()})`);
-  const name = binding.el.ownerDocument.createElement('span');
+  const name = mk(binding.el.ownerDocument, 'span');
   name.textContent = title;
-  const tag = binding.el.ownerDocument.createElement('span');
-  tag.className = 'sem-ed-chip-tag';
+  const tag = mk(binding.el.ownerDocument, 'span', 'sem-ed-chip-tag');
   tag.textContent = target.tagName.toLowerCase();
   chip.append(name, tag);
   chip.addEventListener('click', () => {
@@ -88,7 +87,7 @@ export function stampGlyphs(ctx: EditorContext, binding: ElementBinding): void {
   items.forEach((item, i) => {
     if (item.querySelector(`:scope > .sem-ed-glyph[data-glyph="minus"]`)) return;
     item.classList.add('sem-ed-item');
-    const minus = binding.el.ownerDocument.createElement('button');
+    const minus = mk(binding.el.ownerDocument, 'button');
     minus.type = 'button';
     minus.className = 'sem-ed-glyph';
     minus.setAttribute(CHROME, '');
@@ -101,7 +100,7 @@ export function stampGlyphs(ctx: EditorContext, binding: ElementBinding): void {
   if (items.length > 0 && (list.max === undefined || items.length < list.max)) {
     const parent = items[0].parentElement ?? binding.el;
     if (parent.querySelector(':scope > .sem-ed-glyph[data-glyph="plus"]')) return;
-    const plus = binding.el.ownerDocument.createElement('button');
+    const plus = mk(binding.el.ownerDocument, 'button');
     plus.type = 'button';
     plus.className = 'sem-ed-glyph';
     plus.setAttribute(CHROME, '');
@@ -122,10 +121,9 @@ export function openLinkPopover(
 ): void {
   closeLinkPopover(binding);
   const doc = binding.el.ownerDocument;
-  const pop = doc.createElement('div');
-  pop.className = 'sem-ed-popover';
+  const pop = mk(doc, 'div', 'sem-ed-popover');
   pop.setAttribute(CHROME, '');
-  const label = doc.createElement('span');
+  const label = mk(doc, 'span');
   label.textContent = field.label;
   const input = doc.createElement('input');
   input.type = 'text';
@@ -135,12 +133,11 @@ export function openLinkPopover(
       ? binding.el.getAttribute(field.attr)
       : binding.el.querySelector(field.slotSelector ?? '')?.textContent ?? '';
   input.value = current ?? '';
-  const err = doc.createElement('span');
-  err.className = 'sem-ed-popover-err';
-  const apply = doc.createElement('button');
+  const err = mk(doc, 'span', 'sem-ed-popover-err');
+  const apply = mk(doc, 'button');
   apply.type = 'button';
   apply.textContent = 'Apply';
-  const remove = doc.createElement('button');
+  const remove = mk(doc, 'button');
   remove.type = 'button';
   remove.textContent = 'Remove link';
   const close = (): void => closeLinkPopover(binding);

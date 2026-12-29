@@ -1,5 +1,6 @@
 import { SemElement } from './base.js';
 import { deriveSummary, normalize } from '../shared/summary.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-reveal — the Lit upgrade of the Q→A disclosure (tag form; the
@@ -71,14 +72,12 @@ export class SemReveal extends SemElement {
       deriveSummary(normalize(this.textContent ?? ''));
     if (label) this.setAttribute('data-summary', label);
 
-    const body = document.createElement('div');
-    body.className = 'sem-reveal-body';
+    const body = mk(document, 'div', 'sem-reveal-body');
     while (this.firstChild) body.appendChild(this.firstChild);
 
     if (this.hasAttribute('open')) {
       // Author pinned the revealed state: no control, no hiding at all.
-      const head = document.createElement('div');
-      head.className = 'sem-reveal-head';
+      const head = mk(document, 'div', 'sem-reveal-head');
       head.textContent = label ?? '';
       this.appendChild(head);
       this.appendChild(body);
@@ -91,16 +90,14 @@ export class SemReveal extends SemElement {
     body.setAttribute('inert', '');
     body.setAttribute('aria-hidden', 'true');
 
-    const control = document.createElement('button');
+    const control = mk(document, 'button');
     control.type = 'button';
     control.className = 'sem-reveal-control';
     control.setAttribute('aria-expanded', 'false');
     control.setAttribute('aria-controls', bodyId);
-    const name = document.createElement('span');
-    name.className = 'sem-reveal-label';
+    const name = mk(document, 'span', 'sem-reveal-label');
     name.textContent = label ?? '';
-    const hint = document.createElement('span');
-    hint.className = 'sem-reveal-hint';
+    const hint = mk(document, 'span', 'sem-reveal-hint');
     hint.setAttribute('aria-hidden', 'true');
     hint.textContent = 'Reveal';
     control.appendChild(name);
@@ -114,8 +111,7 @@ export class SemReveal extends SemElement {
   /** One-way: the control becomes a heading; the body joins the tree. */
   #reveal(control: HTMLButtonElement, body: HTMLElement): void {
     control.setAttribute('aria-expanded', 'true');
-    const head = document.createElement('div');
-    head.className = 'sem-reveal-head';
+    const head = mk(document, 'div', 'sem-reveal-head');
     head.textContent = this.getAttribute('data-summary') ?? '';
     control.replaceWith(head);
     body.removeAttribute('inert');

@@ -28,6 +28,7 @@ import {
 import { canInsertTagAt } from './placement.js';
 import { documentMovedSince } from './apply.js';
 import type { InsertEntry, InsertOpenOptions, InsertTarget } from './types.js';
+import { mk } from '../../shared/mkelem.js';
 
 export interface WizardOptions extends InsertOpenOptions {}
 
@@ -76,8 +77,7 @@ export function openWizard(
   stepsLine.className = 'sem-ed-ins-steps';
   dialog.appendChild(stepsLine);
 
-  const body = document.createElement('div');
-  body.className = 'sem-ed-modal-body';
+  const body = mk(document, 'div', 'sem-ed-modal-body');
   dialog.appendChild(body);
 
   const status = document.createElement('p');
@@ -92,17 +92,16 @@ export function openWizard(
   preview.className = 'sem-ed-ins-preview';
   dialog.append(previewLabel, preview);
 
-  const actions = document.createElement('div');
-  actions.className = 'sem-ed-modal-actions';
-  const cancelBtn = document.createElement('button');
+  const actions = mk(document, 'div', 'sem-ed-modal-actions');
+  const cancelBtn = mk(document, 'button');
   cancelBtn.type = 'button';
   cancelBtn.className = 'sem-ed-btn';
   cancelBtn.textContent = 'Cancel';
-  const backBtn = document.createElement('button');
+  const backBtn = mk(document, 'button');
   backBtn.type = 'button';
   backBtn.className = 'sem-ed-btn';
   backBtn.textContent = 'Back';
-  const nextBtn = document.createElement('button');
+  const nextBtn = mk(document, 'button');
   nextBtn.type = 'button';
   nextBtn.className = 'sem-ed-btn sem-ed-btn-primary';
   nextBtn.textContent = 'Next';
@@ -112,8 +111,7 @@ export function openWizard(
   const fieldRef = (field: WizardField): string => `sem-ed-w-${field.name}`;
 
   const buildField = (field: WizardField): HTMLElement => {
-    const wrap = document.createElement('div');
-    wrap.className = 'sem-ed-field';
+    const wrap = mk(document, 'div', 'sem-ed-field');
     const label = document.createElement('label');
     label.className = 'sem-ed-field-label';
     label.textContent = field.label + (field.required === true ? ' *' : '');

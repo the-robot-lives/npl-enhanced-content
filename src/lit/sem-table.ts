@@ -1,5 +1,6 @@
 import { SemElement } from './base.js';
 import { enhanceTableElement } from '../reading/table.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * sem-table — thin Lit wrapper over src/reading/table.ts. Lifecycle only:
@@ -14,7 +15,7 @@ export class SemTable extends SemElement {
     this.#wired = true;
     void this.whenChildrenReady(':scope > table').then(() => {
       enhanceTableElement(this);
-      this.setAttribute('data-sem-upgraded', '');
+      up(this);
     });
   }
 }

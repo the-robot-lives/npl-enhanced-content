@@ -1,4 +1,5 @@
 import { SemElement } from './base.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-tui — the terminal-frame wrapper (render-mode context provider).
@@ -76,7 +77,7 @@ export class SemTui extends SemElement {
     if (!header) {
       header = document.createElement('div');
       header.className = 'sem-tui-header';
-      const btn = document.createElement('button');
+      const btn = mk(document, 'button');
       btn.type = 'button';
       btn.className = 'sem-tui-toggle';
       btn.addEventListener('click', () => this.flip());

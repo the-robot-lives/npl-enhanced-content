@@ -29,6 +29,7 @@ import { bindingFor } from '../editor/controller/attach.js';
 import { isRuntimeChrome } from '../editor/controller/map.js';
 import { createWindowTitlebar, WINDOW_CHROME } from '../shared/window-chrome.js';
 import type { RegionMap } from '../editor/schema/types.js';
+import { mk } from '../shared/mkelem.js';
 
 /** The wired frame maps to the host's model subtree (fallback children
  *  live inside the viewport; chrome maps to the host, never to content). */
@@ -73,7 +74,7 @@ registerDescriptor({
       frame = doc.createElement('div');
       frame.className = WINDOW_CHROME.frame;
       frame.appendChild(createWindowTitlebar({ title: fallbackTabTitle(el) }));
-      const viewport = doc.createElement('div');
+      const viewport = mk(doc, 'div');
       viewport.className = WINDOW_CHROME.viewport;
       viewport.setAttribute('role', 'region');
       viewport.tabIndex = 0;

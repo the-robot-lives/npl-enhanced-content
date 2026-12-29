@@ -13,6 +13,7 @@
 import { lineColForOffset, lineIndexOf } from './highlight.js';
 import type { CodeToken, HighlightResult } from './types.js';
 import type { ParseIssue } from '../model/types.js';
+import { mk } from '../../shared/mkelem.js';
 
 /** Upper bound of rendered strip entries (perf guard for pathological
  *  documents; the count line always reports the true total). */
@@ -44,7 +45,7 @@ export function renderHighlight(
       if (first.kind === 'text' && !first.err) {
         frag.appendChild(document.createTextNode(text));
       } else {
-        const span = document.createElement('span');
+        const span = mk(document, 'span');
         span.className = first.err ? `sem-ed-tok-${first.kind} sem-ed-err` : `sem-ed-tok-${first.kind}`;
         span.textContent = text;
         frag.appendChild(span);
@@ -74,7 +75,7 @@ export function renderGutter(
   }
   const frag = document.createDocumentFragment();
   for (let li = 0; li < result.lines.length; li++) {
-    const row = document.createElement('div');
+    const row = mk(document, 'div');
     row.className = marked.has(li) ? 'sem-ed-code-ln sem-ed-code-ln-err' : 'sem-ed-code-ln';
     row.textContent = String(li + 1);
     if (marked.has(li)) {
@@ -103,8 +104,7 @@ export function renderStrip(
     return;
   }
   const frag = document.createDocumentFragment();
-  const head = document.createElement('span');
-  head.className = 'sem-ed-code-strip-head';
+  const head = mk(document, 'span', 'sem-ed-code-strip-head');
   head.textContent =
     `${issues.length} parse ${issues.length === 1 ? 'issue' : 'issues'} — last good tree stays active` +
     (announceText ? ` · ${announceText}` : '');
@@ -112,7 +112,7 @@ export function renderStrip(
   const shown = issues.slice(0, STRIP_LIMIT);
   for (const issue of shown) {
     const { line, col } = lineColForOffset(result, issue.range.start);
-    const btn = document.createElement('button');
+    const btn = mk(document, 'button');
     btn.type = 'button';
     btn.className = 'sem-ed-code-jump';
     btn.dataset.offset = String(issue.range.start);
@@ -120,8 +120,7 @@ export function renderStrip(
     frag.appendChild(btn);
   }
   if (issues.length > shown.length) {
-    const more = document.createElement('span');
-    more.className = 'sem-ed-code-strip-more';
+    const more = mk(document, 'span', 'sem-ed-code-strip-more');
     more.textContent = `… and ${issues.length - shown.length} more`;
     frag.appendChild(more);
   }

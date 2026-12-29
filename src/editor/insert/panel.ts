@@ -19,6 +19,7 @@ import { containerTagAt } from './placement.js';
 import { documentMovedSince, insertEntryAt } from './apply.js';
 import { openWizard } from './wizard.js';
 import type { InsertEntry, InsertOpenOptions, InsertTarget } from './types.js';
+import { mk } from '../../shared/mkelem.js';
 
 export interface InsertPanelOptions extends InsertOpenOptions {}
 
@@ -78,13 +79,11 @@ export function openInsertPanel(
   search.className = 'sem-ed-input';
   search.placeholder = 'Filter blocks…';
   search.setAttribute('aria-label', 'Filter blocks');
-  const searchWrap = document.createElement('div');
-  searchWrap.className = 'sem-ed-ins-search';
+  const searchWrap = mk(document, 'div', 'sem-ed-ins-search');
   searchWrap.appendChild(search);
   dialog.appendChild(searchWrap);
 
-  const body = document.createElement('div');
-  body.className = 'sem-ed-ins-body';
+  const body = mk(document, 'div', 'sem-ed-ins-body');
   dialog.appendChild(body);
 
   let active = 0;
@@ -130,20 +129,16 @@ export function openInsertPanel(
       label.className = 'sem-ed-ins-group-label';
       label.id = `sem-ed-ins-g-${group.bucket}`;
       label.textContent = group.label; // textContent — never HTML
-      const tiles = document.createElement('div');
-      tiles.className = 'sem-ed-ins-tiles';
+      const tiles = mk(document, 'div', 'sem-ed-ins-tiles');
       for (const entry of group.entries) {
-        const tile = document.createElement('button');
+        const tile = mk(document, 'button');
         tile.type = 'button';
         tile.className = 'sem-ed-ins-tile';
-        const title = document.createElement('span');
-        title.className = 'sem-ed-ins-tile-title';
+        const title = mk(document, 'span', 'sem-ed-ins-tile-title');
         title.textContent = entry.wizard !== null ? `${entry.title}…` : entry.title;
-        const tag = document.createElement('span');
-        tag.className = 'sem-ed-ins-tile-tag';
+        const tag = mk(document, 'span', 'sem-ed-ins-tile-tag');
         tag.textContent = `<${entry.tag}>`;
-        const summary = document.createElement('span');
-        summary.className = 'sem-ed-ins-tile-summary';
+        const summary = mk(document, 'span', 'sem-ed-ins-tile-summary');
         summary.textContent = entry.summary;
         tile.append(title, tag, summary);
         tile.addEventListener('click', () => pick(entry));

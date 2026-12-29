@@ -1,6 +1,7 @@
 import { SemElement } from './base.js';
 import { param } from '../shared/attr.js';
 import { defTable } from './def-card.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-api-call — the Lit upgrade of the API-call definition card
@@ -44,9 +45,9 @@ export class SemApiCall extends SemElement {
     );
     this.#wired = true;
 
-    const head = document.createElement('div');
+    const head = mk(document, 'div');
     head.className = PREFIX + '-head';
-    const method = document.createElement('span');
+    const method = mk(document, 'span');
     method.className = PREFIX + '-method';
     method.textContent = (param(this, 'method') || 'GET').toUpperCase();
     head.appendChild(method);
@@ -56,20 +57,20 @@ export class SemApiCall extends SemElement {
     head.appendChild(endpoint);
     const name = param(this, 'name');
     if (name) {
-      const span = document.createElement('span');
+      const span = mk(document, 'span');
       span.className = PREFIX + '-name';
       span.textContent = name;
       head.appendChild(span);
     }
     const status = param(this, 'status');
     if (status) {
-      const chip = document.createElement('span');
+      const chip = mk(document, 'span');
       chip.className = PREFIX + '-status';
       chip.textContent = status;
       head.appendChild(chip);
     }
 
-    const desc = document.createElement('div');
+    const desc = mk(document, 'div');
     desc.className = PREFIX + '-desc';
     for (const node of Array.from(this.childNodes)) {
       if (node.nodeType === 1 && (node as Element).matches(ROWS)) continue;
@@ -89,7 +90,7 @@ export class SemApiCall extends SemElement {
     }
 
     if (rows.length === 0) return;
-    const groups = document.createElement('div');
+    const groups = mk(document, 'div');
     groups.className = PREFIX + '-groups';
     const buckets = new Map<string, Element[]>();
     for (const row of rows) {
@@ -103,9 +104,9 @@ export class SemApiCall extends SemElement {
       ...Array.from(buckets.keys()).filter((g) => !GROUPS.includes(g)),
     ];
     for (const where of ordered) {
-      const section = document.createElement('div');
+      const section = mk(document, 'div');
       section.className = PREFIX + '-group ' + PREFIX + '-group-' + where;
-      const label = document.createElement('div');
+      const label = mk(document, 'div');
       label.className = PREFIX + '-group-label';
       label.textContent = where;
       section.appendChild(label);

@@ -21,6 +21,7 @@
  */
 
 import { collectVocabularyElements, VOCABULARY_TAG } from './scan.js';
+import { mk } from '../shared/mkelem.js';
 
 /** tag → chunk path, relative to the built script's directory (dist/). */
 export type Manifest = Record<string, string>;
@@ -92,8 +93,7 @@ export function reportFailure(el: Element, tag: string): void {
   el.setAttribute('data-sem-lazy-error', tag);
   const doc = el.ownerDocument;
   if (!doc) return;
-  const note = doc.createElement('div');
-  note.className = 'sem-lazy-error';
+  const note = mk(doc, 'div', 'sem-lazy-error');
   note.setAttribute('role', 'alert');
   note.textContent = `SemText: the "${tag}" component failed to load; this block stays plain text.`;
   el.appendChild(note);

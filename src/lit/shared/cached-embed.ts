@@ -7,6 +7,7 @@ import {
 } from 'lit';
 import { SemElement } from '../base.js';
 import { resolveSource } from '../../data/load.js';
+import { mk } from '../../shared/mkelem.js';
 
 /**
  * lit/shared/cached-embed — the cached-embed base for service-backed
@@ -358,8 +359,7 @@ export abstract class CachedEmbedElement extends SemElement {
       return;
     }
     if (!this.#chrome) {
-      const chrome = document.createElement('div');
-      chrome.className = 'sem-cached-embed-chrome';
+      const chrome = mk(document, 'div', 'sem-cached-embed-chrome');
       chrome.setAttribute('data-sem-chrome', '');
       this.#chrome = chrome;
       this.append(chrome);

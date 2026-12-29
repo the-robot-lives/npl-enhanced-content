@@ -188,6 +188,22 @@ describe('sem-view-menu', () => {
     expect(menuOf(el).hidden).toBe(true);
   });
 
+  it('the action event dispatches before print and can cancel it', async () => {
+    const el = await mount();
+    const order: string[] = [];
+    const print = vi.fn(() => order.push('print'));
+    (window as any).print = print;
+    el.addEventListener('sem-view-menu-action', (e: Event) => {
+      order.push('event');
+      e.preventDefault(); // host replaces the built-in print behaviour
+    });
+    triggerOf(el).click();
+    itemOf(el, 'print').click();
+    expect(order).toEqual(['event']); // event first; print was cancelled
+    expect(print).not.toHaveBeenCalled();
+    expect(menuOf(el).hidden).toBe(true);
+  });
+
   it('the full-width action toggles the view hook and closes', async () => {
     const el = await mount();
     triggerOf(el).click();
@@ -221,6 +237,29 @@ describe('sem-view-menu', () => {
     expect(itemOf(el, 'full-width').getAttribute('aria-checked')).toBe('false');
   });
 
+  it('a full-width toggle syncs aria-checked on sibling instances', async () => {
+    const first = await mount();
+    const second = await mount();
+    triggerOf(first).click();
+    itemOf(first, 'full-width').click();
+    expect(itemOf(second, 'full-width').getAttribute('aria-checked')).toBe('true');
+    itemOf(second, 'full-width').click();
+    expect(itemOf(first, 'full-width').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('disconnect clears the widened page but keeps the preference', async () => {
+    const el = await mount();
+    triggerOf(el).click();
+    itemOf(el, 'full-width').click();
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(true);
+    el.remove();
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(false);
+    // the user preference survives; restore-on-connect re-applies it
+    expect(window.localStorage.getItem('semtext.view.full-width')).toBe('1');
+    const back = await mount();
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(true);
+  });
+
   it('ships one widening stylesheet with table/code rules and print exempt', async () => {
     const el = await mount();
     const sheets = document.head.querySelectorAll('style[data-sem-view-menu-css]');
@@ -229,6 +268,10 @@ describe('sem-view-menu', () => {
     expect(css).toContain('sem-view-menu full-width');
     expect(css).toContain('@media screen');
     expect(css).toContain(':root[data-full-width]');
+    // widening targets the page containers ONLY while active: scoped
+    // under the attribute, no !important overrides of host layout
+    expect(css).toContain('body > main');
+    expect(css).not.toContain('!important');
     expect(css).toMatch(/table/);
     expect(css).toMatch(/:is\(pre, sem-code, \.sem-code\)/);
     // the whole widening block is screen-only: print keeps normal width

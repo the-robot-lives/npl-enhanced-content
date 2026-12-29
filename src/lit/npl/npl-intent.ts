@@ -1,5 +1,6 @@
 import { SemElement } from '../base.js';
 import { defineNpl, nplParam } from './shared.js';
+import { mk } from '../../shared/mkelem.js';
 
 /**
  * npl-intent — display-only render of an NPL intent block: its goal
@@ -73,8 +74,7 @@ export class NplIntent extends SemElement {
     for (const [name, label] of SECTIONS) {
       const section = this.querySelector(nplChild(name));
       if (!section || section.querySelector(':scope > .npl-intent-label')) continue;
-      const chrome = document.createElement('span');
-      chrome.className = 'npl-intent-label';
+      const chrome = mk(document, 'span', 'npl-intent-label');
       chrome.textContent = label;
       section.insertBefore(chrome, section.firstChild);
       if (name === 'assumptions') this.#buildGrid(section);

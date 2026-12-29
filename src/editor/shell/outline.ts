@@ -18,6 +18,7 @@
 
 import type { EditorNode, ElementNode } from '../model/types.js';
 import type { EditorContext } from './context.js';
+import { mk } from '../../shared/mkelem.js';
 
 export interface OutlineEntry {
   id: string;
@@ -185,8 +186,7 @@ export class OutlineList {
     }
 
     for (const entry of visible) {
-      const row = document.createElement('div');
-      row.className = 'sem-ed-outline-item';
+      const row = mk(document, 'div', 'sem-ed-outline-item');
       row.setAttribute('role', 'treeitem');
       row.setAttribute('aria-level', String(entry.depth));
       row.style.setProperty('--sem-ed-depth', String(entry.depth - 1));
@@ -195,7 +195,7 @@ export class OutlineList {
 
       if (entry.hasChildren) {
         row.setAttribute('aria-expanded', this.#collapsed.has(entry.id) ? 'false' : 'true');
-        const twisty = document.createElement('button');
+        const twisty = mk(document, 'button');
         twisty.type = 'button';
         twisty.className = 'sem-ed-outline-twisty';
         twisty.setAttribute('aria-hidden', 'true');
@@ -203,14 +203,12 @@ export class OutlineList {
         twisty.textContent = this.#collapsed.has(entry.id) ? '▸' : '▾';
         row.appendChild(twisty);
       } else {
-        const spacer = document.createElement('span');
-        spacer.className = 'sem-ed-outline-twisty';
+        const spacer = mk(document, 'span', 'sem-ed-outline-twisty');
         spacer.setAttribute('aria-hidden', 'true');
         row.appendChild(spacer);
       }
 
-      const title = document.createElement('span');
-      title.className = 'sem-ed-outline-title';
+      const title = mk(document, 'span', 'sem-ed-outline-title');
       title.textContent = entry.title; // textContent — titles are never HTML
       row.appendChild(title);
 
@@ -373,7 +371,7 @@ export function renderBreadcrumb(ctx: EditorContext, host: HTMLElement): void {
   host.textContent = '';
   host.setAttribute('aria-label', 'Breadcrumb');
 
-  const docCrumb = document.createElement('button');
+  const docCrumb = mk(document, 'button');
   docCrumb.type = 'button';
   docCrumb.className = 'sem-ed-crumb';
   docCrumb.textContent = 'Document';

@@ -1,4 +1,5 @@
 import { SemElement } from './base.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-quota-meter — a rolling usage window (e.g. a provider's 5-hour cap).
@@ -96,21 +97,17 @@ export class SemQuotaMeter extends SemElement {
     }
     box.innerHTML = '';
 
-    const label = document.createElement('span');
-    label.className = 'sem-quota-meter-label';
+    const label = mk(document, 'span', 'sem-quota-meter-label');
     label.textContent = this.label;
     box.appendChild(label);
 
-    const value = document.createElement('span');
-    value.className = 'sem-quota-meter-value';
+    const value = mk(document, 'span', 'sem-quota-meter-value');
     value.textContent = hasLimit ? used + ' of ' + limit : 'no limit set';
     box.appendChild(value);
 
     if (hasLimit) {
-      const track = document.createElement('span');
-      track.className = 'sem-quota-meter-track';
-      const fill = document.createElement('span');
-      fill.className = 'sem-quota-meter-fill';
+      const track = mk(document, 'span', 'sem-quota-meter-track');
+      const fill = mk(document, 'span', 'sem-quota-meter-fill');
       fill.style.width = pct + '%';
       track.appendChild(fill);
       box.appendChild(track);
@@ -126,8 +123,7 @@ export class SemQuotaMeter extends SemElement {
   }
 
   #resetSpan(): HTMLSpanElement {
-    const span = document.createElement('span');
-    span.className = 'sem-quota-meter-reset';
+    const span = mk(document, 'span', 'sem-quota-meter-reset');
     span.textContent = SemQuotaMeter.#formatReset(this.#resetTime() as number - Date.now());
     return span;
   }

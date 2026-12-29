@@ -9,6 +9,7 @@
  */
 
 import { sel } from '../shared/sel.js';
+import { mk, up } from '../shared/mkelem.js';
 
 export function enhanceNote(scope: ParentNode): void {
   scope.querySelectorAll(sel('note') + '[collapsed]:not([data-sem-upgraded])').forEach((n) => {
@@ -20,9 +21,8 @@ export function enhanceNote(scope: ParentNode): void {
       while (n.firstChild) body.appendChild(n.firstChild);
       n.appendChild(body);
     }
-    n.setAttribute('data-sem-upgraded', '');
-    const sum = document.createElement('div');
-    sum.className = 'sem-note-summary';
+    up(n);
+    const sum = mk(document, 'div', 'sem-note-summary');
     sum.textContent = (body.textContent || '').trim().split(/\s+/).slice(0, 10).join(' ') + ' …';
     n.insertBefore(sum, body);
     sum.addEventListener('click', () => {

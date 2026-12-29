@@ -26,6 +26,7 @@
 import type { ElementNode, TextNode } from '../model/types.js';
 import { getTemplateCompiler, type AttrSpec, type EditorContext } from './context.js';
 import { matchChildren, selectorSupports } from './selector.js';
+import { mk } from '../../shared/mkelem.js';
 
 /** Select sentinel for "a hand-authored value outside the enum". */
 const CUSTOM = '__sem-ed-custom__';
@@ -114,8 +115,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
   heading.textContent = `Properties — ${descriptor?.title ?? schema?.title ?? tag}`;
   dialog.appendChild(heading);
 
-  const body = document.createElement('div');
-  body.className = 'sem-ed-modal-body';
+  const body = mk(document, 'div', 'sem-ed-modal-body');
   dialog.appendChild(body);
 
   const summary = document.createElement('p');
@@ -123,13 +123,12 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
   summary.setAttribute('role', 'status');
   dialog.appendChild(summary);
 
-  const actions = document.createElement('div');
-  actions.className = 'sem-ed-modal-actions';
-  const cancelBtn = document.createElement('button');
+  const actions = mk(document, 'div', 'sem-ed-modal-actions');
+  const cancelBtn = mk(document, 'button');
   cancelBtn.type = 'button';
   cancelBtn.className = 'sem-ed-btn';
   cancelBtn.textContent = 'Cancel';
-  const saveBtn = document.createElement('button');
+  const saveBtn = mk(document, 'button');
   saveBtn.type = 'button';
   saveBtn.className = 'sem-ed-btn sem-ed-btn-primary';
   saveBtn.textContent = 'Save';
@@ -154,8 +153,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
 
   const buildAttrField = (spec: AttrSpec): void => {
     const name = spec.name.toLowerCase();
-    const wrap = document.createElement('div');
-    wrap.className = 'sem-ed-field';
+    const wrap = mk(document, 'div', 'sem-ed-field');
 
     const label = document.createElement('label');
     label.className = 'sem-ed-field-label';
@@ -286,8 +284,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
     advanced.appendChild(sum);
     for (const attr of unknownAttrs) {
       const name = attr.name.toLowerCase();
-      const wrap = document.createElement('div');
-      wrap.className = 'sem-ed-field sem-ed-field-advanced';
+      const wrap = mk(document, 'div', 'sem-ed-field sem-ed-field-advanced');
       const label = document.createElement('label');
       label.textContent = attr.name;
       label.htmlFor = `sem-ed-adv-${name}`;
@@ -301,7 +298,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
         pending.set(name, input.value === '' ? { op: 'remove' } : { op: 'set', value: input.value });
       });
       wrap.appendChild(input);
-      const remove = document.createElement('button');
+      const remove = mk(document, 'button');
       remove.type = 'button';
       remove.className = 'sem-ed-btn sem-ed-btn-danger';
       remove.textContent = 'Remove';
@@ -322,8 +319,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
   const itemsBoxLegend = document.createElement('legend');
   itemsBoxLegend.textContent = itemList !== null ? `Items — ${itemList.label}` : 'Items';
   itemsBox.appendChild(itemsBoxLegend);
-  const rowsHost = document.createElement('div');
-  rowsHost.className = 'sem-ed-items';
+  const rowsHost = mk(document, 'div', 'sem-ed-items');
   itemsBox.appendChild(rowsHost);
 
   const visibleRows = (): ItemRow[] => items.filter((r) => !r.removed);
@@ -345,15 +341,13 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
     const visible = visibleRows();
     for (let i = 0; i < visible.length; i++) {
       const row = visible[i];
-      const line = document.createElement('div');
-      line.className = 'sem-ed-item-row';
+      const line = mk(document, 'div', 'sem-ed-item-row');
 
-      const label = document.createElement('span');
-      label.className = 'sem-ed-item-label';
+      const label = mk(document, 'span', 'sem-ed-item-label');
       label.textContent = `${itemList.label} ${i + 1} — ${previewOf(row)}`;
       line.appendChild(label);
 
-      const up = document.createElement('button');
+      const up = mk(document, 'button');
       up.type = 'button';
       up.className = 'sem-ed-btn';
       up.textContent = '↑';
@@ -362,7 +356,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
       up.addEventListener('click', () => swapRows(row, visible[i - 1]));
       line.appendChild(up);
 
-      const down = document.createElement('button');
+      const down = mk(document, 'button');
       down.type = 'button';
       down.className = 'sem-ed-btn';
       down.textContent = '↓';
@@ -371,7 +365,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
       down.addEventListener('click', () => swapRows(row, visible[i + 1]));
       line.appendChild(down);
 
-      const remove = document.createElement('button');
+      const remove = mk(document, 'button');
       remove.type = 'button';
       remove.className = 'sem-ed-btn sem-ed-btn-danger';
       remove.textContent = '−';
@@ -384,7 +378,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
       rowsHost.appendChild(line);
     }
     if (visible.length < (itemList.max ?? Infinity)) {
-      const add = document.createElement('button');
+      const add = mk(document, 'button');
       add.type = 'button';
       add.className = 'sem-ed-btn sem-ed-btn-add';
       add.textContent = `+ Add ${itemList.label}`;

@@ -23,6 +23,7 @@
  */
 
 import { SemElement } from './base.js';
+import { mk } from '../shared/mkelem.js';
 
 /** One tree entry. `label`/`kind` are optional author-facing refinements
  *  of `path`; `el` links a structured node to its authored element (null
@@ -216,11 +217,9 @@ export class TreeHost extends SemElement {
     // Text mode: the authored <pre> stays the record (CSS hides it only
     // under the upgrade marker); the interactive view is generated rows.
     if (mode === 'text') {
-      const view = document.createElement('div');
-      view.className = 'sem-file-tree-view';
+      const view = mk(document, 'div', 'sem-file-tree-view');
       for (const f of flat) {
-        const row = document.createElement('div');
-        row.className = 'sem-tree-view-row';
+        const row = mk(document, 'div', 'sem-tree-view-row');
         row.setAttribute('data-depth', String(f.depth));
         row.style.paddingLeft = `calc(${f.depth} * 1.1rem + .25rem)`;
         f.node.el = row;
@@ -255,7 +254,7 @@ export class TreeHost extends SemElement {
       el.setAttribute('data-node-id', String(f.id));
       const name = f.node.label ?? f.node.path;
       if (f.node.children.length > 0) {
-        const btn = document.createElement('button');
+        const btn = mk(document, 'button');
         btn.type = 'button';
         btn.className = 'sem-tree-toggle';
         const collapsed = el.hasAttribute('collapsed');
@@ -271,16 +270,14 @@ export class TreeHost extends SemElement {
           applyTextCollapse();
         });
       } else {
-        const labelSpan = document.createElement('span');
-        labelSpan.className = 'sem-tree-label';
+        const labelSpan = mk(document, 'span', 'sem-tree-label');
         labelSpan.textContent = name;
         el.insertBefore(labelSpan, el.firstChild);
       }
     }
 
     // Chrome: filter + find + count. Generated chrome, classed, gated.
-    const chrome = document.createElement('div');
-    chrome.className = 'sem-tree-chrome';
+    const chrome = mk(document, 'div', 'sem-tree-chrome');
     const filter = document.createElement('input');
     filter.type = 'search';
     filter.className = 'sem-tree-filter';
@@ -291,8 +288,7 @@ export class TreeHost extends SemElement {
     find.className = 'sem-tree-find';
     find.setAttribute('aria-label', `Find in ${this.localName}`);
     find.placeholder = 'Find… (Enter cycles matches)';
-    const count = document.createElement('span');
-    count.className = 'sem-tree-count';
+    const count = mk(document, 'span', 'sem-tree-count');
     count.setAttribute('role', 'status');
     chrome.appendChild(filter);
     chrome.appendChild(find);

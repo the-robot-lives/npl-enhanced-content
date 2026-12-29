@@ -25,6 +25,7 @@
 import type { PropertyValues } from 'lit';
 import { SemElement } from './base.js';
 import { BindableElement } from './bind.js';
+import { mk } from '../shared/mkelem.js';
 
 /** One authored step, read off the DOM. Attr spelling is dual: the
  *  component reads `data-x` first, then the bare `x` (conventions.md §2).
@@ -94,22 +95,19 @@ export class SemWorkflow extends BindableElement {
       const ifNo = attrLoose(step, 'if-no');
       if (!ifNo) continue;
       const branchId = `sem-step-branch-${++seq}`;
-      const toggle = document.createElement('button');
+      const toggle = mk(document, 'button');
       toggle.type = 'button';
       toggle.className = 'sem-step-branch-toggle';
       toggle.setAttribute('aria-expanded', 'false');
       toggle.setAttribute('aria-controls', branchId);
       toggle.setAttribute('aria-label', 'If the check fails');
-      const branch = document.createElement('div');
-      branch.className = 'sem-step-branch';
+      const branch = mk(document, 'div', 'sem-step-branch');
       branch.id = branchId;
       branch.hidden = true;
       branch.inert = true;
-      const label = document.createElement('span');
-      label.className = 'sem-step-branch-label';
+      const label = mk(document, 'span', 'sem-step-branch-label');
       label.textContent = 'if the check fails';
-      const body = document.createElement('span');
-      body.className = 'sem-step-branch-body';
+      const body = mk(document, 'span', 'sem-step-branch-body');
       body.textContent = ifNo;
       branch.appendChild(label);
       branch.appendChild(body);

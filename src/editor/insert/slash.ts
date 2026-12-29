@@ -24,6 +24,7 @@ import { entriesForTarget, filterEntries } from './catalog.js';
 import { allowedTagsAt, indexAmongChildren } from './placement.js';
 import { insertEntryAt } from './apply.js';
 import type { InsertEntry, InsertTarget } from './types.js';
+import { mk } from '../../shared/mkelem.js';
 
 export interface SlashOptions {
   /** Where keydown/input is observed (the canvas, or document.body). */
@@ -127,8 +128,7 @@ function openSlashMenu(
   const ownerDoc = opts.anchor.ownerDocument ?? globalThis.document;
   injectCss(ownerDoc);
 
-  const menu = ownerDoc.createElement('div');
-  menu.className = 'sem-ed-ins-menu';
+  const menu = mk(ownerDoc, 'div', 'sem-ed-ins-menu');
   menu.setAttribute('role', 'listbox');
   menu.setAttribute('aria-label', 'Insert block');
 
@@ -138,7 +138,7 @@ function openSlashMenu(
   filter.setAttribute('aria-label', 'Filter blocks');
   menu.appendChild(filter);
 
-  const list = ownerDoc.createElement('div');
+  const list = mk(ownerDoc, 'div');
   menu.appendChild(list);
 
   let active = 0;
@@ -160,21 +160,19 @@ function openSlashMenu(
     list.textContent = '';
     const filtered = filterEntries(available, query);
     if (filtered.length === 0) {
-      const none = ownerDoc.createElement('div');
-      none.className = 'sem-ed-ins-empty';
+      const none = mk(ownerDoc, 'div', 'sem-ed-ins-empty');
       none.textContent = 'No blocks match.';
       list.appendChild(none);
       return;
     }
     for (const entry of filtered) {
-      const item = ownerDoc.createElement('button');
+      const item = mk(ownerDoc, 'button');
       item.type = 'button';
       item.className = 'sem-ed-ins-menu-item';
       item.setAttribute('role', 'option');
-      const title = ownerDoc.createElement('span');
+      const title = mk(ownerDoc, 'span');
       title.textContent = entry.title;
-      const tag = ownerDoc.createElement('span');
-      tag.className = 'sem-ed-ins-tile-tag';
+      const tag = mk(ownerDoc, 'span', 'sem-ed-ins-tile-tag');
       tag.textContent = `<${entry.tag}>`;
       item.append(title, tag);
       item.addEventListener('click', () => pick(entry));

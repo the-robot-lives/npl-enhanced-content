@@ -1,5 +1,6 @@
 import { SemElement } from './base.js';
 import { DATA_SOURCE, enhanceDataVisualizerElement } from '../reading/data.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * sem-data-visualizer — thin Lit wrapper over src/reading/data.ts.
@@ -15,7 +16,7 @@ export class SemDataVisualizer extends SemElement {
     this.#wired = true;
     void this.whenChildrenReady(DATA_SOURCE).then(() => {
       enhanceDataVisualizerElement(this);
-      this.setAttribute('data-sem-upgraded', '');
+      up(this);
     });
   }
 }

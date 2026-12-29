@@ -21,6 +21,7 @@
  */
 
 import type { CameraMotion, CameraPreset, ViewerInstance } from './draftamo-diagram-3d-adapter.js';
+import { mk } from '../../shared/mkelem.js';
 
 /** Preset menu entries — rendered only when the bundle exports `setCameraPose`. */
 export const CAM_PRESETS: { id: CameraPreset; label: string }[] = [
@@ -43,8 +44,7 @@ export function reducedMotion(): boolean {
  * the instance exposes no camera surface at all (no dead chrome).
  */
 export function buildCameraToolbar(viewer: ViewerInstance): HTMLElement | null {
-  const bar = document.createElement('div');
-  bar.className = 'semext-draftamo-diagram-cameras';
+  const bar = mk(document, 'div', 'semext-draftamo-diagram-cameras');
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'Diagram camera controls');
   bar.style.cssText = 'position:absolute;top:6px;left:6px;z-index:10;display:flex;gap:4px;align-items:center;'
@@ -57,7 +57,7 @@ export function buildCameraToolbar(viewer: ViewerInstance): HTMLElement | null {
   };
   const button = (label: string, title: string, show: boolean, on: () => void): HTMLButtonElement | null => {
     if (!show) return null;
-    const b = document.createElement('button');
+    const b = mk(document, 'button');
     b.type = 'button';
     b.className = 'semext-draftamo-diagram-cam';
     b.textContent = label;
@@ -114,8 +114,7 @@ export function buildCameraToolbar(viewer: ViewerInstance): HTMLElement | null {
   }
 
   if (bar.children.length > 0) {
-    const help = document.createElement('div');
-    help.className = 'semext-draftamo-diagram-cam-help';
+    const help = mk(document, 'div', 'semext-draftamo-diagram-cam-help');
     const helpId = `semext-dd-help-${++helpSeq}`;
     help.id = helpId;
     help.hidden = true;

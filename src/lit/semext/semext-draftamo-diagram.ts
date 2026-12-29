@@ -24,6 +24,7 @@ import { defineSemext, semextParam } from './shared.js';
 import { describe, layout, parseDiagram, graphToJson, graphFromJson, type DiagramModel } from './draftamo-diagram-model.js';
 import { importViewerModule, toViewerDocument, type ViewerInstance } from './draftamo-diagram-3d-adapter.js';
 import { buildCameraToolbar } from './draftamo-diagram-camera-ui.js';
+import { mk } from '../../shared/mkelem.js';
 
 /**
  * Where the 3D view comes from when `viewer-src` is unset: the release-published
@@ -130,8 +131,7 @@ export class SemextDraftamoDiagram extends SemElement {
       return;
     }
     if (!this.#chrome) {
-      const chrome = document.createElement('div');
-      chrome.className = 'semext-draftamo-diagram-chrome';
+      const chrome = mk(document, 'div', 'semext-draftamo-diagram-chrome');
       chrome.setAttribute('data-sem-chrome', '');
       this.#chrome = chrome;
       this.append(chrome);
@@ -194,8 +194,7 @@ export class SemextDraftamoDiagram extends SemElement {
     try {
       const { createViewer } = await importViewerModule(src);
       if (token !== this.#mountToken || !this.#chrome || !this.isConnected) return;
-      const host = document.createElement('div');
-      host.className = 'semext-draftamo-diagram-viewer';
+      const host = mk(document, 'div', 'semext-draftamo-diagram-viewer');
       // Attach the host BEFORE construction: the viewer measures the host box,
       // and a detached host means a zero-size canvas. The fallback stays
       // intact until construction + setDocument + start have all succeeded —

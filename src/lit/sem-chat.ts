@@ -1,4 +1,5 @@
 import { SemElement } from './base.js';
+import { mk } from '../shared/mkelem.js';
 
 /**
  * sem-chat — endpoint-driven chat transcript + composer (Lit, light DOM).
@@ -160,8 +161,7 @@ export class SemChat extends SemElement {
   #wire(): void {
     this.#wired = true;
 
-    const log = document.createElement('div');
-    log.className = 'sem-chat-log';
+    const log = mk(document, 'div', 'sem-chat-log');
     // Runtime chrome (§2.4): positional mapping must skip it.
     log.setAttribute('data-sem-chrome', '');
     log.setAttribute('role', 'log');
@@ -169,8 +169,7 @@ export class SemChat extends SemElement {
     log.setAttribute('aria-label', 'Conversation');
     this.#log = log;
 
-    const error = document.createElement('div');
-    error.className = 'sem-chat-error';
+    const error = mk(document, 'div', 'sem-chat-error');
     // Runtime chrome (§2.4): positional mapping must skip it.
     error.setAttribute('data-sem-chrome', '');
     error.setAttribute('role', 'alert');
@@ -189,7 +188,7 @@ export class SemChat extends SemElement {
     input.addEventListener('keydown', this.#onKeydown);
     this.#input = input;
 
-    const send = document.createElement('button');
+    const send = mk(document, 'button');
     send.type = 'submit';
     send.className = 'sem-chat-send';
     send.textContent = 'Send';
@@ -417,7 +416,7 @@ export class SemChat extends SemElement {
     }
     row.replaceChildren(
       ...Array.from(state.entries()).map(([emoji, s]) => {
-        const pill = document.createElement('button');
+        const pill = mk(document, 'button');
         pill.type = 'button';
         pill.className = 'sem-chat-reaction';
         pill.setAttribute('data-emoji', emoji);
@@ -447,8 +446,7 @@ export class SemChat extends SemElement {
       return;
     }
     if (!this.#roomsRail) {
-      const rail = document.createElement('div');
-      rail.className = 'sem-chat-rooms';
+      const rail = mk(document, 'div', 'sem-chat-rooms');
       rail.setAttribute('role', 'tablist');
       rail.setAttribute('aria-label', 'Rooms');
       this.#roomsRail = rail;
@@ -457,7 +455,7 @@ export class SemChat extends SemElement {
     const active = this.#effectiveRoom();
     this.#roomsRail.replaceChildren(
       ...this.#roomsList.map((room) => {
-        const button = document.createElement('button');
+        const button = mk(document, 'button');
         button.type = 'button';
         button.className = 'sem-chat-room';
         button.setAttribute('role', 'tab');
@@ -537,18 +535,16 @@ export class SemChat extends SemElement {
 
   #messageNode(msg: ChatMessage): HTMLDivElement {
     if (msg.el?.isConnected) return msg.el;
-    const el = document.createElement('div');
+    const el = mk(document, 'div');
     el.className = `sem-chat-msg sem-chat-${msg.sender}`;
     el.setAttribute('data-role', msg.sender);
     el.setAttribute('data-id', msg.id);
     if (msg.room_id) el.setAttribute('data-room', msg.room_id);
 
-    const label = document.createElement('span');
-    label.className = 'sem-chat-role';
+    const label = mk(document, 'span', 'sem-chat-role');
     label.textContent = msg.sender;
 
-    const text = document.createElement('span');
-    text.className = 'sem-chat-content';
+    const text = mk(document, 'span', 'sem-chat-content');
     text.textContent = msg.content;
 
     el.append(label, text);
@@ -667,16 +663,14 @@ export class SemChat extends SemElement {
   }
 
   #appendMessage(role: string, content: string): HTMLDivElement {
-    const msg = document.createElement('div');
+    const msg = mk(document, 'div');
     msg.className = `sem-chat-msg sem-chat-${role}`;
     msg.setAttribute('data-role', role);
 
-    const label = document.createElement('span');
-    label.className = 'sem-chat-role';
+    const label = mk(document, 'span', 'sem-chat-role');
     label.textContent = role;
 
-    const text = document.createElement('span');
-    text.className = 'sem-chat-content';
+    const text = mk(document, 'span', 'sem-chat-content');
     text.textContent = content;
 
     msg.append(label, text);

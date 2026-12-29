@@ -10,6 +10,7 @@
 
 import { wireFactsDeck } from './facts-deck.js';
 import { sel } from '../shared/sel.js';
+import { up } from '../shared/mkelem.js';
 
 export function enhanceFacts(scope: ParentNode): void {
   scope.querySelectorAll<HTMLElement>(sel('facts') + ':not([data-sem-upgraded])').forEach((root) => {
@@ -17,7 +18,7 @@ export function enhanceFacts(scope: ParentNode): void {
     if (view !== 'flashcards' && view !== 'quiz') return;
     const items = Array.from(root.querySelectorAll<HTMLElement>(sel('fact')));
     if (items.length === 0) return;
-    root.setAttribute('data-sem-upgraded', '');
+    up(root);
     wireFactsDeck(root, items, view);
   });
 }

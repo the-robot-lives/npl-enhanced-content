@@ -8,6 +8,7 @@
  */
 
 import { sel } from '../shared/sel.js';
+import { mk, up } from '../shared/mkelem.js';
 
 export function enhanceProgress(scope: ParentNode): void {
   scope.querySelectorAll(sel('progress') + '[data-value]').forEach((p) => {
@@ -24,11 +25,9 @@ export function enhanceProgress(scope: ParentNode): void {
     // Mark what was wired (tier handoff): the JS-off attr() caption in the
     // vocabulary is gated on the element marker, so without it the meter
     // would read twice — caption + fallback text.
-    p.setAttribute('data-sem-upgraded', '');
-    const track = document.createElement('span');
-    track.className = 'sem-progress-track';
-    const fill = document.createElement('span');
-    fill.className = 'sem-progress-fill';
+    up(p);
+    const track = mk(document, 'span', 'sem-progress-track');
+    const fill = mk(document, 'span', 'sem-progress-fill');
     fill.style.width = pct + '%';
     track.appendChild(fill);
     p.appendChild(track);

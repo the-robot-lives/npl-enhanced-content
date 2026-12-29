@@ -41,6 +41,7 @@
 
 import { html, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
+import { mk } from './mkelem.js';
 
 /** The class-name contract. Keep in one place; the CSS keys off these. */
 export const WINDOW_CHROME = {
@@ -132,17 +133,17 @@ export function createWindowTitlebar(options: WindowTitlebarOptions): HTMLElemen
   const doc = typeof document === 'undefined' ? null : document;
   if (doc === null) throw new Error('createWindowTitlebar needs a document');
 
-  const bar = doc.createElement('div');
+  const bar = mk(doc, 'div');
   bar.className = WINDOW_CHROME.titlebar;
 
-  const dot = doc.createElement('span');
+  const dot = mk(doc, 'span');
   dot.className = dotClasses(tone);
   dot.setAttribute('aria-hidden', 'true');
   bar.appendChild(dot);
 
-  const tab = doc.createElement('div');
+  const tab = mk(doc, 'div');
   tab.className = `${WINDOW_CHROME.tab}${active ? ` ${WINDOW_CHROME.tabActive}` : ''}`;
-  const label = doc.createElement('span');
+  const label = mk(doc, 'span');
   label.className = WINDOW_CHROME.tabTitle;
   label.textContent = title; // textContent — the title is never HTML
   tab.appendChild(label);
@@ -150,7 +151,7 @@ export function createWindowTitlebar(options: WindowTitlebarOptions): HTMLElemen
 
   // The actions container always exists, hidden while empty — hosts un-hide
   // it by appending controls (the imperative builder's fill-in point).
-  const slot = doc.createElement('div');
+  const slot = mk(doc, 'div');
   slot.className = WINDOW_CHROME.actions;
   slot.setAttribute('hidden', '');
   bar.appendChild(slot);
@@ -246,16 +247,16 @@ export function createTabStrip(options: WindowTabStripOptions): HTMLElement {
   const doc = typeof document === 'undefined' ? null : document;
   if (doc === null) throw new Error('createTabStrip needs a document');
 
-  const strip = doc.createElement('div');
+  const strip = mk(doc, 'div');
   strip.className = WINDOW_CHROME.tabs;
   strip.setAttribute('role', 'tablist');
   strip.setAttribute('aria-label', label);
 
   for (const tab of tabs) {
-    const group = doc.createElement('div');
+    const group = mk(doc, 'div');
     group.className = WINDOW_CHROME.tabCell;
     group.setAttribute('role', 'presentation');
-    const cell = doc.createElement('div');
+    const cell = mk(doc, 'div');
     cell.className = tabClasses(tab);
     cell.setAttribute('role', 'tab');
     cell.id = tabDomId(idPrefix, tab.id);
@@ -264,14 +265,14 @@ export function createTabStrip(options: WindowTabStripOptions): HTMLElement {
     cell.setAttribute('tabindex', tab.active === true ? '0' : '-1');
     cell.setAttribute('data-tab-id', tab.id);
 
-    const cellTitle = doc.createElement('span');
+    const cellTitle = mk(doc, 'span');
     cellTitle.className = WINDOW_CHROME.tabTitle;
     cellTitle.textContent = tab.title; // textContent — the title is never HTML
     cell.appendChild(cellTitle);
     group.appendChild(cell);
 
     if (closable) {
-      const close = doc.createElement('button');
+      const close = mk(doc, 'button');
       close.type = 'button';
       close.className = WINDOW_CHROME.tabClose;
       close.setAttribute('aria-label', `Close ${tab.title}`);

@@ -14,6 +14,7 @@ import { inferSchema, parseViews, resolveView, visibleColumns, type TableData } 
 import { joinBuckets, parseQuery, runQuery, type Bucket, type BucketSet } from '../data/query.js';
 import { normalizeRef } from '../data/names.js';
 import { buildTable, wireSort, applyView } from './data-tableview.js';
+import { mk } from '../shared/mkelem.js';
 
 const VISUALIZER = 'sem-data-visualizer, .sem-data-visualizer';
 const SOURCE = 'sem-data-source, .sem-data-source';
@@ -196,8 +197,7 @@ function runQueryChrome(chrome: Chrome, container: Element): void {
     return;
   }
   const schema = inferSchema(result.table);
-  const body = document.createElement('div');
-  body.className = 'sem-data-body';
+  const body = mk(document, 'div', 'sem-data-body');
   // Runtime chrome (§2.4): positional mapping must skip it.
   body.setAttribute('data-sem-chrome', '');
   const table = buildTable(result.table, schema, result.table.columns.map(() => true), '');
@@ -224,8 +224,7 @@ function wireQuery(q: Element, container: Element): void {
   q.setAttribute('data-sem-query-wired', '');
 
   const text = (q.textContent ?? '').trim();
-  const chromeEl = document.createElement('div');
-  chromeEl.className = 'sem-data-query-chrome';
+  const chromeEl = mk(document, 'div', 'sem-data-query-chrome');
   // Runtime chrome (§2.4): positional mapping must skip it.
   chromeEl.setAttribute('data-sem-chrome', '');
 
@@ -246,27 +245,24 @@ function wireQuery(q: Element, container: Element): void {
   textarea.value = text;
   chromeEl.appendChild(textarea);
 
-  const controls = document.createElement('div');
-  controls.className = 'sem-data-query-controls';
+  const controls = mk(document, 'div', 'sem-data-query-controls');
   // Runtime chrome (§2.4): positional mapping must skip it.
   controls.setAttribute('data-sem-chrome', '');
-  const runBtn = document.createElement('button');
+  const runBtn = mk(document, 'button');
   runBtn.type = 'button';
   runBtn.className = 'sem-data-query-run';
   // Runtime chrome (§2.4): positional mapping must skip it.
   runBtn.setAttribute('data-sem-chrome', '');
   runBtn.textContent = 'Run';
   controls.appendChild(runBtn);
-  const status = document.createElement('span');
-  status.className = 'sem-data-query-status';
+  const status = mk(document, 'span', 'sem-data-query-status');
   // Runtime chrome (§2.4): positional mapping must skip it.
   status.setAttribute('data-sem-chrome', '');
   status.setAttribute('role', 'status');
   controls.appendChild(status);
   chromeEl.appendChild(controls);
 
-  const results = document.createElement('div');
-  results.className = 'sem-data-query-results';
+  const results = mk(document, 'div', 'sem-data-query-results');
   chromeEl.appendChild(results);
 
   const rerun = (): void => runQueryChrome(chrome, container);
@@ -320,12 +316,11 @@ export function wireViewButtons(src: Element, table: HTMLTableElement, columns: 
   const views = parseViews(param(src, 'views'));
   if (views.length < 2 || !table) return;
   const current = resolveView(views, param(src, 'view'));
-  const nav = document.createElement('div');
-  nav.className = 'sem-data-views';
+  const nav = mk(document, 'div', 'sem-data-views');
   nav.setAttribute('role', 'group');
   nav.setAttribute('aria-label', 'Views');
   views.forEach((v) => {
-    const b = document.createElement('button');
+    const b = mk(document, 'button');
     b.type = 'button';
     b.className = 'sem-data-view';
     b.textContent = v.name;

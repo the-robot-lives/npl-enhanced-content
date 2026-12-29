@@ -1,6 +1,7 @@
 import { SemElement } from './base.js';
 import { enhanceSourceElement } from '../reading/source.js';
 import { snapshotSourceElement } from '../vanilla/source.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * sem-source — thin Lit wrapper over src/reading/source.ts.
@@ -35,7 +36,7 @@ export class SemSource extends SemElement {
     const go = (): void => {
       this.#snapshot();
       enhanceSourceElement(this);
-      this.setAttribute('data-sem-upgraded', '');
+      up(this);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true });
     else go();

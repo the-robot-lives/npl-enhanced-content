@@ -18,6 +18,7 @@
 
 import { deriveSummary, normalize } from '../shared/summary.js';
 import { sel } from '../shared/sel.js';
+import { mk, up } from '../shared/mkelem.js';
 
 export function enhanceReveal(scope: ParentNode): void {
   scope.querySelectorAll(sel('reveal') + ':not([data-sem-upgraded])').forEach((r) => {
@@ -26,14 +27,13 @@ export function enhanceReveal(scope: ParentNode): void {
     const s = document.createElement('summary');
     s.textContent = r.getAttribute('data-summary') || deriveSummary(normalize(r.textContent));
     d.appendChild(s);
-    const body = document.createElement('div');
-    body.className = 'sem-reveal-body';
+    const body = mk(document, 'div', 'sem-reveal-body');
     while (r.firstChild) body.appendChild(r.firstChild);
     d.appendChild(body);
     r.appendChild(d);
     // Mark what was wired (tier handoff): the vocabulary suppresses the
     // JS-off `data-summary` ::before caption once a script built the
     // <details>, whose <summary> carries the same string.
-    r.setAttribute('data-sem-upgraded', '');
+    up(r);
   });
 }

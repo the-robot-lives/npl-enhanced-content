@@ -1,5 +1,6 @@
 import { SemElement } from './base.js';
 import { enhanceGlossaryElement } from '../reading/glossary.js';
+import { up } from '../shared/mkelem.js';
 
 /**
  * sem-properties — thin Lit wrapper. The definition list is CSS-only in
@@ -15,7 +16,7 @@ export class SemProperties extends SemElement {
     this.#wired = true;
     void this.whenChildrenReady(':scope > :is(sem-property, .sem-property)').then(() => {
       enhanceGlossaryElement(this);
-      this.setAttribute('data-sem-upgraded', '');
+      up(this);
     });
   }
 }

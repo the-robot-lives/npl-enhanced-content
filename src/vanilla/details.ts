@@ -8,12 +8,12 @@
  */
 
 import { sel, part } from '../shared/sel.js';
+import { mk, up } from '../shared/mkelem.js';
 
 export function enhanceDetails(scope: ParentNode): void {
   scope.querySelectorAll(sel('details') + '[data-view-as="quiz"]:not([data-sem-upgraded])').forEach((root) => {
     root.querySelectorAll(part('highlight')).forEach((h) => {
-      const span = document.createElement('span');
-      span.className = 'sem-occluded';
+      const span = mk(document, 'span', 'sem-occluded');
       span.textContent = h.textContent;
       span.setAttribute('role', 'button');
       span.setAttribute('tabindex', '0');
@@ -36,6 +36,6 @@ export function enhanceDetails(scope: ParentNode): void {
     // which still matches this pass's own input selector — an unclaimed
     // root would let the rescan replace just-revealed spans back to
     // `.sem-occluded` on the tick after every reveal
-    root.setAttribute('data-sem-upgraded', '');
+    up(root);
   });
 }

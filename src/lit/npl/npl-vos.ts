@@ -1,5 +1,6 @@
 import { SemElement } from '../base.js';
 import { defineNpl, nplParam } from './shared.js';
+import { mk } from '../../shared/mkelem.js';
 
 /**
  * npl-vos — display-only bracket for an NPL vector-of-self block: the
@@ -101,14 +102,11 @@ export class NplVos extends SemElement {
   #assemble(): void {
     for (const part of this.#parts()) {
       const name = nplParam(part, 'vos') ?? '';
-      const row = document.createElement('div');
-      row.className = 'npl-vos-row';
+      const row = mk(document, 'div', 'npl-vos-row');
       row.setAttribute('data-vos-row', name);
-      const label = document.createElement('span');
-      label.className = 'npl-vos-row-label';
+      const label = mk(document, 'span', 'npl-vos-row-label');
       label.textContent = name;
-      const body = document.createElement('div');
-      body.className = 'npl-vos-row-body';
+      const body = mk(document, 'div', 'npl-vos-row-body');
       body.appendChild(part);
       row.append(label, body);
       this.appendChild(row);
