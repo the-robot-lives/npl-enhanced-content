@@ -51,6 +51,7 @@ export class SemOpenQuestions extends SemElement {
   #awaiting = false;
   #entries: Entry[] = [];
   #key = '';
+  #onResize: () => void = () => {};
 
   updated(): void {
     if (this.#wired) return;
@@ -72,7 +73,7 @@ export class SemOpenQuestions extends SemElement {
       if (!text) continue; // no question text anywhere — nothing to label or copy
       const ta = mk(document, 'textarea', OPEN_QUESTIONS_CHROME[3]);
       ta.setAttribute('aria-label', text);
-      ta.addEventListener('input', () => this.#save());
+      ta.addEventListener('input', () => { this.#save(); this.#grow(ta); });
       q.appendChild(ta);
       this.#entries.push({ id: hash(text), text, ta });
     }
@@ -81,7 +82,28 @@ export class SemOpenQuestions extends SemElement {
       (this.getAttribute('id') || 'h' + hash(this.#entries.map((e) => e.text).join('\n')));
     const saved = this.#load();
     for (const e of this.#entries) e.ta.value = saved[e.id] ?? '';
+    for (const e of this.#entries) this.#grow(e.ta); // restored answers arrive pre-grown
+    // a px height is a snapshot of ONE width: when the viewport narrows the
+    // same text re-wraps taller and the stale height clips it (seen live in
+    // the 2026-12-30 Chrome display audit at 1280→768). Re-grow on resize.
+    this.#onResize = () => { for (const e of this.#entries) this.#grow(e.ta); };
+    window.addEventListener('resize', this.#onResize);
     this.#buildBar();
+  }
+
+  disconnectedCallback(): void {
+    window.removeEventListener('resize', this.#onResize);
+  }
+
+  #grow(ta: HTMLTextAreaElement): void {
+    // auto-grow: match the box to its content (typed or restored) so the
+    // user never scrolls inside a squat textarea. The explicit height
+    // re-measure handles engines without field-sizing; engines WITH it
+    // (field-sizing: content in the theme css) agree on the same measure.
+    // Guarded: layout engines without real geometry (happy-dom) report 0
+    // and must keep CSS sizing.
+    const h = ta.scrollHeight;
+    if (h > 0) ta.style.height = `${h}px`;
   }
 
   #buildBar(): void {
