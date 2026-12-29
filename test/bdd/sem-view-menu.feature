@@ -41,6 +41,18 @@ Feature: sem-view-menu — the floating view controls menu
     Then the reading area returns to its normal width
     And the stored choice is cleared
 
+  Scenario: The keyboard reopens the menu after Escape
+    Given the menu was opened and closed again by the keyboard
+    When the reader presses Enter or Space on the focused trigger
+    Then the menu reopens with focus on the first action
+    And no view action runs and no preference changes
+
+  Scenario: Arrow keys move focus between the menu actions
+    Given the menu is open with focus on one of its actions
+    When the reader presses ArrowDown or ArrowUp
+    Then focus moves to the neighbouring action, wrapping around at both ends
+    And no action runs until the reader activates it
+
   Scenario: The page reads without JavaScript
     Given the SemText bundle never loads
     Then the element renders nothing that covers or obscures page content

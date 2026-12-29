@@ -8,6 +8,9 @@
 //   Scenario: focus opens the menu; blur closes it
 //   Scenario: tap (click) opens the menu; outside click closes it
 //   Scenario: keyboard open moves focus into the menu; Esc closes and refocuses the trigger
+//   Scenario: Enter/Space reopen a keyboard-closed menu without running an action
+//   Scenario: Enter on an already-open menu moves focus in; the next press activates
+//   Scenario: ArrowDown/ArrowUp move focus across the items and wrap cyclically
 //   Scenario: aria-expanded tracks the open state
 //   Scenario: the print action invokes the print hook and closes
 //   Scenario: the full-width action toggles the view hook and closes
@@ -98,6 +101,76 @@ describe('sem-view-menu', () => {
     );
     expect(menuOf(el).hidden).toBe(true);
     expect(document.activeElement).toBe(triggerOf(el));
+  });
+
+  it('Enter reopens a keyboard-closed menu without running an action', async () => {
+    const el = await mount();
+    triggerOf(el).focus();
+    triggerOf(el).dispatchEvent(new FocusEvent('focus'));
+    itemOf(el, 'full-width').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    expect(menuOf(el).hidden).toBe(true);
+    const seen: string[] = [];
+    el.addEventListener('sem-view-menu-action', (e: Event) =>
+      seen.push((e as CustomEvent).detail.action),
+    );
+    triggerOf(el).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    expect(menuOf(el).hidden).toBe(false);
+    expect(document.activeElement).toBe(itemOf(el, 'full-width'));
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(false);
+    expect(window.localStorage.getItem('semtext.view.full-width')).toBeNull();
+    expect(seen).toEqual([]);
+  });
+
+  it('Enter on an open menu moves focus in; the next press activates', async () => {
+    const el = await mount();
+    triggerOf(el).focus();
+    triggerOf(el).dispatchEvent(new FocusEvent('focus'));
+    expect(menuOf(el).hidden).toBe(false);
+    triggerOf(el).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(itemOf(el, 'full-width'));
+    expect(menuOf(el).hidden).toBe(false);
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(false);
+    // focus sits on the item: a real activation (click/Enter) then toggles
+    itemOf(el, 'full-width').click();
+    expect(document.documentElement.hasAttribute('data-full-width')).toBe(true);
+  });
+
+  it('ArrowDown/ArrowUp move focus across items and wrap cyclically', async () => {
+    const el = await mount();
+    triggerOf(el).focus();
+    triggerOf(el).dispatchEvent(new FocusEvent('focus'));
+    triggerOf(el).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    const full = itemOf(el, 'full-width');
+    const print = itemOf(el, 'print');
+    expect(document.activeElement).toBe(full);
+    triggerOf(el).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(print);
+    triggerOf(el).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(full);
+  });
+
+  it('ArrowDown on the last item wraps to the first', async () => {
+    const el = await mount();
+    triggerOf(el).focus();
+    triggerOf(el).dispatchEvent(new FocusEvent('focus'));
+    itemOf(el, 'print').focus();
+    expect(document.activeElement).toBe(itemOf(el, 'print'));
+    itemOf(el, 'print').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(itemOf(el, 'full-width'));
   });
 
   it('the print action invokes the print hook and closes', async () => {

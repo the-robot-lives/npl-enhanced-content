@@ -104,12 +104,18 @@ export class SemViewMenu extends SemElement {
     trigger.textContent = 'View';
     trigger.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return;
+      // preventDefault suppresses the browser's synthesized trigger click:
+      // the keyboard path opens and focuses itself, never double-fires.
+      e.preventDefault();
       this.#keyboardOpen = true;
-      // already open via hover/focus: keyboard activation moves focus in
       const panel = this.#panel;
       if (panel && !panel.hidden) {
+        // focus-opened: first press moves focus in, the next one activates
         panel.querySelector<HTMLButtonElement>('.sem-view-menu-item')?.focus();
+        return;
       }
+      // closed after Esc or an activation: Enter/Space must reopen it
+      this.#open(true);
     });
     trigger.addEventListener('click', () => {
       if (this.#keyboardOpen) {
@@ -132,6 +138,17 @@ export class SemViewMenu extends SemElement {
     });
     this.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.#close(true);
+      const panel = this.#panel;
+      if (!panel || panel.hidden) return;
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const items = [...panel.querySelectorAll<HTMLButtonElement>('.sem-view-menu-item')];
+      if (items.length === 0) return;
+      const dir = e.key === 'ArrowDown' ? 1 : -1;
+      const current = items.indexOf(document.activeElement as HTMLButtonElement);
+      const next =
+        current === -1 ? (dir === 1 ? 0 : items.length - 1) : (current + dir + items.length) % items.length;
+      e.preventDefault();
+      items[next]!.focus();
     });
     document.addEventListener('click', this.#onDocClick, true);
 
