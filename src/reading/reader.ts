@@ -236,14 +236,20 @@ export function enhanceReaderElement(reader: Element): void {
 
   // The bar's measured height feeds `scroll-margin-top` and sticky table
   // headers (`--sem-reader-offset`), so nothing lands underneath it.
-  const measure = (): void => root().style.setProperty('--sem-reader-offset', chrome.offsetHeight + 8 + 'px');
+  const measure = (): void => {
+    root().style.setProperty('--sem-reader-offset', chrome.offsetHeight + 8 + 'px');
+    root().style.setProperty('--sem-reader-bar-bottom', chrome.getBoundingClientRect().bottom + 'px');
+  };
   if (typeof ResizeObserver != 'undefined') {
     const ro = new ResizeObserver(measure);
     ro.observe(chrome);
     bin.push(() => ro.disconnect());
   } else on(bin, window, 'resize', measure);
   measure();
-  bin.push(() => root().style.removeProperty('--sem-reader-offset'));
+  bin.push(() => {
+    root().style.removeProperty('--sem-reader-offset');
+    root().style.removeProperty('--sem-reader-bar-bottom');
+  });
 
   const open = (o: boolean): void => {
     if (!nav) return;
