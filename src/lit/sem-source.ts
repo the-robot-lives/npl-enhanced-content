@@ -1,7 +1,7 @@
 import { SemElement } from './base.js';
 import { enhanceSourceElement } from '../reading/source.js';
 import { snapshotSourceElement } from '../vanilla/source.js';
-import { up } from '../shared/mkelem.js';
+import { onDomReady, up } from '../shared/mkelem.js';
 
 /**
  * sem-source — thin Lit wrapper over src/reading/source.ts.
@@ -26,8 +26,7 @@ export class SemSource extends SemElement {
     if (this.#snapshotted) return;
     this.#snapshotted = true;
     const take = (): void => { this.#snapshot(); };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', take, { once: true });
-    else take();
+    onDomReady(take);
   }
 
   updated(): void {
@@ -38,8 +37,7 @@ export class SemSource extends SemElement {
       enhanceSourceElement(this);
       up(this);
     };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true });
-    else go();
+    onDomReady(go);
   }
 
   /**

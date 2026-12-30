@@ -30,7 +30,7 @@
  * either order.
  */
 
-import { param } from '../shared/attr.js';
+import { chrome, param } from '../shared/attr.js';
 import { attachPreview, cloneContent } from '../shared/popover.js';
 import { openModalShell } from '../shared/modal.js';
 import { parseDataDeepLink } from '../data/deeplink.js';
@@ -192,7 +192,7 @@ function viewAllLink(target: ResolvedTarget): HTMLAnchorElement | null {
   if (!target.href) return null;
   const a = document.createElement('a');
   a.className = 'sem-see-also-view';
-  a.setAttribute('data-sem-chrome', '');
+  chrome(a);
   a.href = target.href;
   a.target = '_blank';
   a.rel = 'noopener';
@@ -211,7 +211,7 @@ export function enhanceSeeAlsoElement(el: Element): void {
   if (mode === 'inline') {
     // Embed the target in place: authored children stay as the label.
     const box = mk(document, 'div', 'sem-see-also-inline');
-    box.setAttribute('data-sem-chrome', '');
+    chrome(box);
     if (target.el) {
       box.appendChild(cloneContent(target.el, '.sem-popover'));
     } else if (target.kind === 'file') {
@@ -233,7 +233,7 @@ export function enhanceSeeAlsoElement(el: Element): void {
   label.appendChild(cloneContent(el, '.sem-popover'));
   const a = document.createElement('a');
   a.className = 'sem-see-also-link';
-  a.setAttribute('data-sem-chrome', '');
+  chrome(a);
   a.href = target.href || '#';
   a.setAttribute('aria-haspopup', 'dialog');
   a.appendChild(label);

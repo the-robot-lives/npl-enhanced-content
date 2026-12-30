@@ -15,3 +15,8 @@ export function param(el: Element, name: string): string | null {
 export function hasParam(el: Element, name: string): boolean {
   return el.hasAttribute('data-' + name) || el.hasAttribute(name);
 }
+
+/** Stamp the generated-chrome marker (`data-sem-chrome`) on `el`. */
+export function chrome(el: Element): void {
+  el.setAttribute('data-sem-chrome', '');
+}

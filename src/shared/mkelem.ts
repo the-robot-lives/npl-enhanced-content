@@ -26,3 +26,16 @@ export const mk = <T extends keyof HTMLElementTagNameMap>(
 export const up = (el: Element): void => {
   el.setAttribute('data-sem-upgraded', '');
 };
+
+/**
+ * Run `fn` now, or defer to DOMContentLoaded when the document is still
+ * parsing (SEMTEX-089 bundle-budget dedupe): identical timing to the
+ * hand-rolled gates it replaces.
+ */
+export const onDomReady = (fn: () => void): void => {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', fn, { once: true });
+  } else {
+    fn();
+  }
+};

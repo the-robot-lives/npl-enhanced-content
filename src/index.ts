@@ -44,6 +44,7 @@ export {
   writeLocal,
   removeLocal,
 } from './shared/state.js';
+import { onDomReady } from './shared/mkelem.js';
 
 /* Extraction — the former dist/semtext-extract.js (global SemTextExtract) */
 export type { SemRecord } from './extract/records.js';
@@ -349,11 +350,7 @@ function rescan(): void {
 }
 
 if (typeof document !== 'undefined') {
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init, { once: true });
-  } else {
-    init();
-  }
+  onDomReady(init);
   // The render-mode driver: one scan + mutation/attribute watches for
   // `render-mode="tui"` elements and every `<sem-tui>` subtree. Installed
   // after the handler scheduling above, so a same-event DOMContentLoaded

@@ -1,6 +1,6 @@
 import { SemElement } from './base.js';
 import { enhanceCodeElement } from '../reading/code.js';
-import { up } from '../shared/mkelem.js';
+import { onDomReady, up } from '../shared/mkelem.js';
 
 /**
  * sem-code — thin Lit wrapper over the reading bundle's enhance function.
@@ -41,13 +41,7 @@ export class SemCode extends SemElement {
     const settle = this.firstElementChild
       ? this.whenChildrenReady(':scope > *')
       : new Promise<Element[]>((resolve) => {
-          if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', () => resolve([]), {
-              once: true,
-            });
-          } else {
-            resolve([]);
-          }
+          onDomReady(() => resolve([]));
         });
     void settle.then(() => {
       enhanceCodeElement(this);
