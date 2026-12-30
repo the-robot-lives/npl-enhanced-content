@@ -64,11 +64,15 @@ The asking agent mints the session when it asks: it publishes a <code>form.open<
 - `add-entry` — appends one question; `id` must be new for the session.
 - `set-entry` — replaces an entry's structure (question text, option list, recommended). `recommended` is the option **text**, matching the element's text-keyed options.
 - `retract-entry` — removes a question from the live form; authored markup untouched.
-- `close-form` — ends the session; the form renders a closed banner and stops accepting new patches; answers on record are final.
+- `close-form` — ends the session; the form renders a closed banner and stops accepting new patches; answers on record are final. **Ordering:** `close-form` must be the LAST op in its patch — the relay rejects a whole patch that carries any op after it, and any patch (of any content) against a closed form bounces regardless of rev. The answer side stays open for a short grace window (default 5 min) after close so an in-flight `final` submission is not lost, then the session is fully closed.
 - The relay rejects any patch whose `rev` is not exactly `current + 1` (stale or replayed patches bounce), and any patch from a session other than the update-token holder (see Security).
 </sem-list>
 
 Rendering: the element applies ops in order to its live entry list and re-renders the affected entries in place — buttons, recommended star, and notes fields appear without reload. The user's in-flight notes text is never clobbered by a patch (see State).
+
+<sem-guard-rails>
+<sem-guard-rail severity="block" scope="extraction">Live session state is invisible to extraction: E(D) reads the authored seed only — the extractor ignores the session bootstrap, live entries, and patch state, and serializes exactly what it serializes today (authored markup + persisted localStorage answers). An in-place re-render must never make extraction see a session-only entry.</sem-guard-rail>
+</sem-guard-rails>
 </sem-section>
 
 <sem-section id="form-to-agent">
@@ -76,8 +80,8 @@ Rendering: the element applies ops in order to its live entry list and re-render
 Two emission modes, both always on once a session exists:
 
 <sem-list>
-- **live** — every change (option click, notes keystroke) emits a debounced update (800 ms after the last change). Keith sees nothing; the agent's context simply stays current.
-- **explicit** — the element gains a `Send answers` button beside `Copy answers` (session pages only), emitting a `final: true` envelope. This is the semantic "submitted" marker the agent waits on; live updates are advisory.
+- **live** — every change (option click, notes field blur) emits a debounced update (800 ms after the last emission). Notes stream on blur, not per keystroke, so in-progress text is not broadcast character by character; option picks emit immediately on click. A collection can silence live emission entirely with `data-sem-form-private` (send-only mode) — live streaming of un-sent answers is a convenience, never a requirement.
+- **explicit** — the element gains a `Send answers` button beside `Copy answers` (session pages only), emitting a `final: true` envelope. This is the semantic "submitted" marker the agent waits on; live updates are advisory and the agent treats every non-final envelope as such.
 </sem-list>
 
 <sem-code lang="json">
@@ -122,7 +126,7 @@ A local page has no origin server and a null origin, but it can still <code>fetc
 
 <sem-list>
 - **updates**: `EventSource` does not work cross-origin from `null` origin reliably — file:// pages use **long-poll** (`GET forms/&lt;form_id&gt;/poll?rev=&lt;n&gt;`, relay holds up to 25 s) on a 1 s restart loop. Same patch payloads as SSE.
-- **answers**: plain `POST forms/&lt;form_id&gt;/answers` with the answer token in the body — never a cookie (cookies do not work from `null` origin, and CORS with credentials would need a specific origin we do not have). Auth is entirely token-borne, so the relay sends `Access-Control-Allow-Origin: *`.
+- **answers**: plain `POST forms/&lt;form_id&gt;/answers` with the answer token in the body — never a cookie (cookies do not work from `null` origin, and CORS with credentials would need a specific origin we do not have). Auth is entirely token-borne, so the relay sends `Access-Control-Allow-Origin: *` for the file:// route; hosted pages SHOULD get an origin-restricted CORS policy instead (same endpoints, stricter headers — the tokens are short-lived either way, see Security).
 - **no relay configured**: the element renders today's static behaviour — localStorage answers, Copy answers. A page opts in by carrying the session bootstrap (`form_id` + answer token) in a `data-sem-form-session` attribute on the collection; absent attribute = offline contract, unchanged.
 </sem-list>
 
@@ -138,7 +142,8 @@ Who may update a form: **only the session that minted it**. Keith's decision for
 <sem-list>
 - **form id** — 128-bit random, unguessable; it is a locator, not an authority.
 - **update token** — held by the asking agent only; authorizes `form.open`/`form.patch`/`close-form` for exactly one form id. Never sent to the page, never embedded in the document.
-- **answer token** — embedded in the page bootstrap (`data-sem-form-session`); authorizes `GET` stream/poll and `POST` answers for that form id only. Compromise of a page cannot rewrite the form.
+- **answer token** — embedded in the page bootstrap (`data-sem-form-session`); authorizes `GET` stream/poll and `POST` answers for that form id only. **Short-lived by default (24 h)**, renewable only by the owner re-publishing the session; `close-form` invalidates it after the answer grace window. Never sent to the page as anything but that bootstrap, never stored in localStorage.
+- **honest scope limit** — a token in the page is readable by any script running in that page: XSS or a compromised page can forge answers, and no token design fixes that. The spec accepts it deliberately: answer envelopes are advisory input to the asking agent, Keith's own chat channel stays the authoritative confirmation path for anything consequential; SEMTEX-094 records this as a known, accepted risk with the 24 h expiry as mitigation.
 - **delegation** — a second agent updates the form only if the owning agent mints a delegated update token (scoped, revocable). No blanket "any agent in the room" mode in v1; if wanted later it is an explicit authored opt-in on a per-form basis.
 - **revocation** — the owner or the relay operator can revoke; `close-form` invalidates both tokens.
 - **rev enforcement** — the relay enforces `rev == current + 1` per form, so a stale holder of a leaked update token cannot rewind or replay history.
@@ -154,7 +159,7 @@ Who may update a form: **only the session that minted it**. Keith's decision for
 <h2>State, persistence, conflicts</h2>
 
 <sem-list>
-- **relay (server)** — form sessions live in relay memory + a TTL store (default 7 days, `close-form` ends early). The relay is not the system of record: the asking agent receives every answer envelope, so a relay crash loses the fan-out, not the answers. No database in v1.
+- **relay (server)** — form sessions live in relay memory + a TTL store (default 7 days, `close-form` ends early). The relay is NOT the system of record and never the durable store for answers: every answer POST is immediately republished onto the AMQP bus with durable delivery, and the asking agent consumes from the bus (ack-based, replayable) — a relay crash between POST and fan-out loses nothing, because the bus already holds the envelope. Sessions (form doc + rev) are relay memory; losing them means pages reconnect to nothing and degrade to copy, never that answers are lost.
 - **browser** — answers keep persisting to localStorage exactly as today (`semtext.open-questions.&lt;id&gt;`); the live layer stores only the session bootstrap and `rev_seen` in memory. Closing the tab keeps the local answers; reopening reconnects only if the session is still live and the page carries the bootstrap.
 - **agent** — the asking agent accumulates answer envelopes on the bus; `final: true` is the submit record it acts on.
 </sem-list>
@@ -177,11 +182,10 @@ Conflict rule: **the user owns field content; the agent owns structure.**
 | SEMTEX-091 | sem-open-questions live session layer | element upgrade: parse `data-sem-form-session` bootstrap, maintain live entry list, apply patch ops in place, rev tracking, closed banner, full degrade to static+copy when no session |
 | SEMTEX-092 | form relay service | SSE stream + long-poll + answers endpoints, AMQP `forms.#` bridge, rev-order enforcement, TTL session store, reconnect replay |
 | SEMTEX-093 | agent-side form API | bus publish contract (`form.open`/`form.patch`/`close-form`) + relay HTTPS publish fallback; answer-envelope consumption; docs in the element contract |
-| SEMTEX-094 | capability tokens + relay enforcement | mint/scope/revoke update and answer tokens, fail-closed checks, threat-model notes (leaked token, replay, null-origin page) |
+| SEMTEX-094 | capability tokens + relay enforcement | mint/scope/revoke update and answer tokens (24 h answer-token expiry, owner-renewable), fail-closed checks, close-form ordering + grace window, threat-model notes (leaked token, replay, null-origin page, accepted XSS-forged-answers risk) |
 | SEMTEX-095 | file:// long-poll bridge | null-origin fetch contract, CORS `*` with token-borne auth, poll loop in the element, copy fallback path verification |
 | SEMTEX-096 | state + conflict rules | user-owned notes preservation across patches, removed-option rows, retracted-entry answer survival, localStorage schema compat with SEMTEX-090 payloads |
-| SEMTEX-097 | docs + BDD + schema update | spec/schema/sem-open-questions.md live-session contract, test/bdd/sem-open-questions.feature cases, unit tests for patch apply + conflict rules, CHANGELOG |
-</sem-table>
+| SEMTEX-097 | docs + BDD + schema update | spec/schema/sem-open-questions.md live-session contract, test/bdd/sem-open-questions.feature cases, unit tests for patch apply + conflict rules, CHANGELOG |</sem-table>
 
 Dependency order: 094 → 092 → 093; 091 → 095, 096; 097 last. 091 and 092 are the critical path.
 </sem-section>
