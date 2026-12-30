@@ -49,7 +49,7 @@ import { OutlineList } from './outline.js';
 import { InspectorPanel } from './inspector.js';
 import { openPropertiesModal } from './property-modal.js';
 import { SHELL_CSS } from './shell-css.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 export const EDITOR_TAG = 'sem-editor';
 
@@ -427,7 +427,7 @@ export class SemEditor extends SemElement {
   #buildToolbar(doc: Document): HTMLElement {
     const bar = mk(doc, 'div', 'sem-ed-topbar');
     bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', 'Editor toolbar');
+    aria(bar, 'Editor toolbar');
     bar.addEventListener('keydown', (e) => this.#onToolbarKey(e));
     this.#toolbar = bar;
 
@@ -454,7 +454,7 @@ export class SemEditor extends SemElement {
       b.appendChild(text);
       b.title = opts.hint ? `${opts.label} (${opts.hint})` : opts.label;
       if (opts.shortcuts) b.setAttribute('aria-keyshortcuts', opts.shortcuts);
-      b.setAttribute('aria-label', opts.label);
+      aria(b, opts.label);
       b.addEventListener('click', () => opts.onClick());
       bar.appendChild(b);
       return b;
@@ -476,7 +476,7 @@ export class SemEditor extends SemElement {
     name.type = 'text';
     name.className = 'sem-ed-doc-name';
     name.value = this.#docName;
-    name.setAttribute('aria-label', 'Document name');
+    aria(name, 'Document name');
     name.spellcheck = false;
     name.addEventListener('change', () => this.#renameTo(name.value));
     this.#docNameInput = name;
@@ -487,7 +487,7 @@ export class SemEditor extends SemElement {
     // center: mode segmented control
     const group = mk(doc, 'div', 'sem-ed-mode-group');
     group.setAttribute('role', 'radiogroup');
-    group.setAttribute('aria-label', 'View mode');
+    aria(group, 'View mode');
     group.tabIndex = 0; // the toolbar's single stop for the whole group
     group.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -506,7 +506,7 @@ export class SemEditor extends SemElement {
       radio.setAttribute('role', 'radio');
       radio.dataset.modeValue = mode;
       radio.tabIndex = -1;
-      radio.setAttribute('aria-label', MODE_LABELS[mode]);
+      aria(radio, MODE_LABELS[mode]);
       radio.title = `${MODE_LABELS[mode]} view (Ctrl+Shift+E)`;
       radio.appendChild(iconSpan(MODE_ICONS[mode]));
       const text = mk(doc, 'span', 'sem-ed-btn-label');
@@ -700,7 +700,7 @@ export class SemEditor extends SemElement {
       if (Number.isFinite(px) && px >= 180 && px <= 400) host.style.width = `${px}px`;
     }
     resizer.setAttribute('role', 'separator');
-    resizer.setAttribute('aria-label', 'Resize outline');
+    aria(resizer, 'Resize outline');
     resizer.setAttribute('aria-orientation', 'vertical');
     resizer.tabIndex = 0;
     let startX = 0;
@@ -740,7 +740,7 @@ export class SemEditor extends SemElement {
   #buildCrumbs(doc: Document): HTMLElement {
     const nav = doc.createElement('nav');
     nav.className = 'sem-ed-crumbs';
-    nav.setAttribute('aria-label', 'Breadcrumb');
+    aria(nav, 'Breadcrumb');
     this.#crumbs = nav;
     return nav;
   }
@@ -761,11 +761,11 @@ export class SemEditor extends SemElement {
     const viewport = mk(doc, 'div', 'sem-ed-panes');
     viewport.tabIndex = 0;
     viewport.setAttribute('role', 'region');
-    viewport.setAttribute('aria-label', 'Document canvas');
+    aria(viewport, 'Document canvas');
 
     const wysiwyg = mk(doc, 'div', 'sem-ed-pane sem-ed-pane-wysiwyg');
     const canvas = mk(doc, 'div', 'sem-ed-canvas');
-    canvas.setAttribute('aria-label', 'Visual view');
+    aria(canvas, 'Visual view');
     wysiwyg.appendChild(canvas);
     this.#canvas = canvas;
 
@@ -793,7 +793,7 @@ export class SemEditor extends SemElement {
   #buildProblems(doc: Document): HTMLElement {
     const panel = mk(doc, 'div', 'sem-ed-problems');
     panel.setAttribute('role', 'region');
-    panel.setAttribute('aria-label', 'Problems');
+    aria(panel, 'Problems');
     panel.hidden = true;
     const head = doc.createElement('p');
     head.className = 'sem-ed-problems-head';
@@ -809,7 +809,7 @@ export class SemEditor extends SemElement {
   #buildStatusBar(doc: Document): HTMLElement {
     const bar = mk(doc, 'div', 'sem-ed-statusbar');
     bar.setAttribute('role', 'status');
-    bar.setAttribute('aria-label', 'Editor status');
+    aria(bar, 'Editor status');
 
     const mode = mk(doc, 'span', 'sem-ed-status-mode');
     mode.textContent = MODE_LABELS[this.mode];

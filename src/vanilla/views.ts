@@ -29,7 +29,7 @@
 
 import { bareSegments, setBare } from '../shared/state.js';
 import { sel } from '../shared/sel.js';
-import { mk, up } from '../shared/mkelem.js';
+import { mk, up , aria} from '../shared/mkelem.js';
 
 const VIEW = sel('view');
 
@@ -45,7 +45,7 @@ export function enhanceViews(scope: ParentNode): void {
     if (root.querySelector(':scope > .sem-views-tabs')) return;
     up(root);
     if (!root.hasAttribute('role')) root.setAttribute('role', 'region');
-    if (!root.hasAttribute('aria-label')) root.setAttribute('aria-label', root.id);
+    if (!root.hasAttribute('aria-label')) aria(root, root.id);
 
     const marked = views.filter((v) => v.hasAttribute('data-active'));
     if (marked.length > 1) {

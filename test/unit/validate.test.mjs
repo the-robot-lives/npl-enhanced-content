@@ -271,6 +271,18 @@ describe('sem-open-question authoring contract', () => {
     expect(warningsOf(r), JSON.stringify(r.diagnostics)).toEqual([]);
   });
 
+  it('sem-option choice children (recommended marking) validate clean (SEMTEX-090)', () => {
+    const r = validateSource(doc(`
+      <sem-open-questions id="oq">
+        <sem-open-question id="q1"><question>Deploy now?</question>
+          <sem-option recommended>Approve merge + deploy</sem-option>
+          <div class="sem-option">Hold</div>
+        </sem-open-question>
+      </sem-open-questions>`), schema);
+    expect(errorsOf(r), JSON.stringify(r.diagnostics)).toEqual([]);
+    expect(warningsOf(r), JSON.stringify(r.diagnostics)).toEqual([]);
+  });
+
   it('an entry without a <question> child is an error (fallback is resilience, not license)', () => {
     const r = validateSource(doc(`
       <sem-open-questions id="oq">

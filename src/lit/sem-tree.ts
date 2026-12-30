@@ -23,7 +23,7 @@
  */
 
 import { SemElement } from './base.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /** One tree entry. `label`/`kind` are optional author-facing refinements
  *  of `path`; `el` links a structured node to its authored element (null
@@ -259,14 +259,14 @@ export class TreeHost extends SemElement {
         btn.className = 'sem-tree-toggle';
         const collapsed = el.hasAttribute('collapsed');
         btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-        btn.setAttribute('aria-label', `${collapsed ? 'Expand' : 'Collapse'} ${name}`);
+        aria(btn, `${collapsed ? 'Expand' : 'Collapse'} ${name}`);
         btn.textContent = name;
         el.insertBefore(btn, el.firstChild);
         btn.addEventListener('click', () => {
           const nowCollapsed = !el.hasAttribute('collapsed');
           el.toggleAttribute('collapsed', nowCollapsed);
           btn.setAttribute('aria-expanded', nowCollapsed ? 'false' : 'true');
-          btn.setAttribute('aria-label', `${nowCollapsed ? 'Expand' : 'Collapse'} ${name}`);
+          aria(btn, `${nowCollapsed ? 'Expand' : 'Collapse'} ${name}`);
           applyTextCollapse();
         });
       } else {
@@ -281,12 +281,12 @@ export class TreeHost extends SemElement {
     const filter = document.createElement('input');
     filter.type = 'search';
     filter.className = 'sem-tree-filter';
-    filter.setAttribute('aria-label', `Filter ${this.localName}`);
+    aria(filter, `Filter ${this.localName}`);
     filter.placeholder = 'Filter…';
     const find = document.createElement('input');
     find.type = 'search';
     find.className = 'sem-tree-find';
-    find.setAttribute('aria-label', `Find in ${this.localName}`);
+    aria(find, `Find in ${this.localName}`);
     find.placeholder = 'Find… (Enter cycles matches)';
     const count = mk(document, 'span', 'sem-tree-count');
     count.setAttribute('role', 'status');

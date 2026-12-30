@@ -1,5 +1,5 @@
 import { SemElement } from './base.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /**
  * sem-provider-picker — radio group for choosing an AI provider.
@@ -79,7 +79,7 @@ export class SemProviderPicker extends SemElement {
     if (this.#built) return;
     this.#built = true;
     if (!this.hasAttribute('role')) this.setAttribute('role', 'radiogroup');
-    if (!this.hasAttribute('aria-label')) this.setAttribute('aria-label', 'AI provider');
+    if (!this.hasAttribute('aria-label')) aria(this, 'AI provider');
     for (const p of PROVIDERS) {
       const input = document.createElement('input');
       input.type = 'radio';

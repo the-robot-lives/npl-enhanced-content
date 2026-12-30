@@ -18,7 +18,7 @@
 
 import type { EditorNode, ElementNode } from '../model/types.js';
 import type { EditorContext } from './context.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 export interface OutlineEntry {
   id: string;
@@ -129,7 +129,7 @@ export class OutlineList {
     this.#hooks = hooks;
     this.root = document.createElement('nav');
     this.root.className = 'sem-ed-outline';
-    this.root.setAttribute('aria-label', 'Outline');
+    aria(this.root, 'Outline');
 
     const label = document.createElement('h2');
     label.className = 'sem-ed-outline-label';
@@ -369,7 +369,7 @@ export class OutlineList {
  */
 export function renderBreadcrumb(ctx: EditorContext, host: HTMLElement): void {
   host.textContent = '';
-  host.setAttribute('aria-label', 'Breadcrumb');
+  aria(host, 'Breadcrumb');
 
   const docCrumb = mk(document, 'button');
   docCrumb.type = 'button';

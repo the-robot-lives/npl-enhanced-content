@@ -26,7 +26,7 @@
 import type { ElementNode, TextNode } from '../model/types.js';
 import { getTemplateCompiler, type AttrSpec, type EditorContext } from './context.js';
 import { matchChildren, selectorSupports } from './selector.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 /** Select sentinel for "a hand-authored value outside the enum". */
 const CUSTOM = '__sem-ed-custom__';
@@ -302,7 +302,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
       remove.type = 'button';
       remove.className = 'sem-ed-btn sem-ed-btn-danger';
       remove.textContent = 'Remove';
-      remove.setAttribute('aria-label', `Remove attribute ${attr.name}`);
+      aria(remove, `Remove attribute ${attr.name}`);
       remove.addEventListener('click', () => {
         pending.set(name, { op: 'remove' });
         wrap.hidden = true;
@@ -351,7 +351,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
       up.type = 'button';
       up.className = 'sem-ed-btn';
       up.textContent = '↑';
-      up.setAttribute('aria-label', `Move ${itemList.label} ${i + 1} up`);
+      aria(up, `Move ${itemList.label} ${i + 1} up`);
       up.disabled = i === 0;
       up.addEventListener('click', () => swapRows(row, visible[i - 1]));
       line.appendChild(up);
@@ -360,7 +360,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
       down.type = 'button';
       down.className = 'sem-ed-btn';
       down.textContent = '↓';
-      down.setAttribute('aria-label', `Move ${itemList.label} ${i + 1} down`);
+      aria(down, `Move ${itemList.label} ${i + 1} down`);
       down.disabled = i === visible.length - 1;
       down.addEventListener('click', () => swapRows(row, visible[i + 1]));
       line.appendChild(down);
@@ -369,7 +369,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
       remove.type = 'button';
       remove.className = 'sem-ed-btn sem-ed-btn-danger';
       remove.textContent = '−';
-      remove.setAttribute('aria-label', `Remove ${itemList.label} ${i + 1}`);
+      aria(remove, `Remove ${itemList.label} ${i + 1}`);
       remove.addEventListener('click', () => {
         row.removed = true;
         renderItems();
@@ -417,7 +417,7 @@ export function openPropertiesModal(ctx: EditorContext, options: PropertyModalOp
     area.spellcheck = false;
     area.rows = 8;
     area.value = payloadText !== null ? doc.textOf(payloadText.id) : '';
-    area.setAttribute('aria-label', jsonSpec.label);
+    aria(area, jsonSpec.label);
     const jsonErr = document.createElement('p');
     jsonErr.className = 'sem-ed-field-warn';
     jsonErr.setAttribute('role', 'status');

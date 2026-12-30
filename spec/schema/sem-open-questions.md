@@ -27,6 +27,8 @@ mints its entry inside the collection (optionsIn: `sem-open-questions`).
 <sem-open-questions id="oq-review" kind="review">
   <sem-open-question id="oq-1">
     <question>Which of these steps can run in parallel?</question>
+    <sem-option recommended>A and B</sem-option>
+    <sem-option>None — serial only</sem-option>
   </sem-open-question>
   <sem-open-question id="oq-2">
     <question>Who signs off on the release?</question>
@@ -34,13 +36,33 @@ mints its entry inside the collection (optionsIn: `sem-open-questions`).
 </sem-open-questions>
 ```
 
+### Choices (options)
+
+An entry MAY carry direct `sem-option` children (alias `.sem-option`, the
+`sem-question` option token) — a multiple-choice form for the reader:
+each option becomes a single-select button row (recommended choice first,
+marked); the entry's textarea becomes that choice's notes field. The
+`recommended` (or `data-recommended`) attribute marks the suggested
+choice. Enhanced tier: the recommended button renders FIRST regardless
+of authored order and carries a visible marker. JS-off: authored order
+is preserved — author the recommended choice first — and the marker is
+the vocabulary CSS star on `[recommended]`; the same star marks the
+generated button. Choices are keyed by their TEXT (duplicate option
+texts within one entry cannot be distinguished — author distinct
+labels). Entries with no options keep the free-form answer contract
+unchanged. Chosen option + notes persist with the answers (below); the
+copy output gains `Chosen:` and `Notes:` lines per option entry.
+
 Class-form alias (conventions Appendix A): `div.sem-open-questions` ›
 `div.sem-open-question` › `.sem-question` — same dual-form contract as
 every `sem-*` tier.
 
 - `id`, `kind`, `tags` per the global attribute catalog; the
   collection's `id` also keys answer persistence
-  (`semtext.open-questions.<id>`, per-origin — file:// safe).
+  (`semtext.open-questions.<id>`, per-origin — file:// safe). An
+  entry's persisted value is a plain string (free-form answer) or a
+  `{c, n}` record (chosen option text + notes); a legacy string
+  payload still reads.
 - `<question>` — required per entry; the asked question; its text
   labels the answer input (aria-label). The legacy `.sem-question`
   class form is accepted at runtime and by the validator alike.
@@ -53,13 +75,23 @@ every `sem-*` tier.
 
 ## Rendered form
 
-Enhanced: each entry gains a labelled textarea below the question;
-the collection gains one copy affordance — a button plus an
-aria-live status region confirming the copy. Copy output is plain
-text, one blank-line-separated pair per entry:
+Enhanced: each entry gains a labelled textarea below the question —
+a notes field (`<question text> — notes`) when the entry carries
+options, the answer field otherwise; an option entry additionally
+gains a single-select choice-button row (`role="group"`, options as
+`aria-pressed` toggle buttons, recommended first + marked, keyboard
+activatable). The collection gains one copy affordance — a button plus
+an aria-live status region confirming the copy. Copy output is plain
+text, one blank-line-separated block per entry:
 
     Question: <question text>
     Answer: <reader's answer>
+
+or, for an entry with options:
+
+    Question: <question text>
+    Chosen: <chosen option text | em-dash when unset>
+    Notes: <notes | em-dash when empty>
 
 Answers persist per-origin through the shared safe storage accessor
 (src/shared/state.ts — Safari file:// safe; a dead store reads empty).

@@ -101,7 +101,12 @@ const RECORD_TYPES = [
   // Draftamo inline diagrams (spec/schema/semext/draftamo-diagram.md,
   // THEROB-170): the diagram mints ONE record carrying the native v1 graph
   // JSON; its node/edge/data children mint nothing.
-  'semext-draftamo-diagram'
+  'semext-draftamo-diagram',
+  // SEMTEX-090: the open-question collection mints the record the schema
+  // promised (record: true): authored question text + authored option
+  // text; generated chrome is class-stripped and reader answers/choices
+  // are value state, never textContent, so they stay out
+  'sem-open-questions'
 ] as const;
 
 /**

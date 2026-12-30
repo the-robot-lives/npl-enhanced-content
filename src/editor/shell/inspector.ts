@@ -17,7 +17,7 @@
 
 import type { ElementNode } from '../model/types.js';
 import { type AttrSpec, type EditorContext } from './context.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 const CUSTOM = '__sem-ed-custom__';
 
@@ -45,7 +45,7 @@ export class InspectorPanel {
     this.#hooks = hooks;
     this.root = document.createElement('aside');
     this.root.className = 'sem-ed-inspector';
-    this.root.setAttribute('aria-label', 'Properties inspector');
+    aria(this.root, 'Properties inspector');
 
     const head = mk(document, 'div', 'sem-ed-inspector-head');
     const title = document.createElement('h2');
@@ -143,7 +143,7 @@ export class InspectorPanel {
         remove.type = 'button';
         remove.className = 'sem-ed-btn sem-ed-btn-danger';
         remove.textContent = 'Remove';
-        remove.setAttribute('aria-label', `Remove attribute ${attr.name}`);
+        aria(remove, `Remove attribute ${attr.name}`);
         remove.addEventListener('click', () => this.#apply(ctx, host, attr.name.toLowerCase(), null));
         wrap.appendChild(remove);
         details.appendChild(wrap);

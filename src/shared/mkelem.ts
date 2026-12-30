@@ -22,6 +22,12 @@ export const mk = <T extends keyof HTMLElementTagNameMap>(
   return el;
 };
 
+/** Set `el`'s accessible name — collapses the repeated
+ *  `el.setAttribute('aria-label', label)` boilerplate (bundle dedupe). */
+export const aria = (el: Element, label: string): void => {
+  el.setAttribute('aria-label', label);
+};
+
 /** Stamp the `data-sem-upgraded` upgrade claim on `el`. */
 export const up = (el: Element): void => {
   el.setAttribute('data-sem-upgraded', '');

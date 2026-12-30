@@ -25,7 +25,7 @@
 import type { PropertyValues } from 'lit';
 import { SemElement } from './base.js';
 import { BindableElement } from './bind.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /** One authored step, read off the DOM. Attr spelling is dual: the
  *  component reads `data-x` first, then the bare `x` (conventions.md §2).
@@ -100,7 +100,7 @@ export class SemWorkflow extends BindableElement {
       toggle.className = 'sem-step-branch-toggle';
       toggle.setAttribute('aria-expanded', 'false');
       toggle.setAttribute('aria-controls', branchId);
-      toggle.setAttribute('aria-label', 'If the check fails');
+      aria(toggle, 'If the check fails');
       const branch = mk(document, 'div', 'sem-step-branch');
       branch.id = branchId;
       branch.hidden = true;

@@ -14,7 +14,7 @@
  */
 
 import { param } from '../shared/attr.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 export const TABLE = ':is(sem-table, .sem-table)';
 const STAMP = 'data-sem-source-index';
@@ -65,7 +65,7 @@ export function enhanceTableElement(el: Element): void {
     const input = document.createElement('input');
     input.type = 'search';
     input.className = 'sem-table-filter';
-    input.setAttribute('aria-label', 'Filter rows');
+    aria(input, 'Filter rows');
     input.placeholder = 'Filter rows';
     input.addEventListener('input', () => {
       const q = input.value.trim().toLowerCase();

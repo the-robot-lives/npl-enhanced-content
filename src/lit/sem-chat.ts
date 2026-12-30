@@ -1,5 +1,5 @@
 import { SemElement } from './base.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /**
  * sem-chat — endpoint-driven chat transcript + composer (Lit, light DOM).
@@ -166,7 +166,7 @@ export class SemChat extends SemElement {
     log.setAttribute('data-sem-chrome', '');
     log.setAttribute('role', 'log');
     log.setAttribute('aria-live', 'polite');
-    log.setAttribute('aria-label', 'Conversation');
+    aria(log, 'Conversation');
     this.#log = log;
 
     const error = mk(document, 'div', 'sem-chat-error');
@@ -184,7 +184,7 @@ export class SemChat extends SemElement {
     const input = document.createElement('textarea');
     input.className = 'sem-chat-input';
     input.setAttribute('rows', '1');
-    input.setAttribute('aria-label', 'Message');
+    aria(input, 'Message');
     input.addEventListener('keydown', this.#onKeydown);
     this.#input = input;
 
@@ -411,7 +411,7 @@ export class SemChat extends SemElement {
       row = document.createElement('div');
       row.className = 'sem-chat-reactions';
       row.setAttribute('role', 'group');
-      row.setAttribute('aria-label', 'Reactions');
+      aria(row, 'Reactions');
       msgEl.append(row);
     }
     row.replaceChildren(
@@ -421,7 +421,7 @@ export class SemChat extends SemElement {
         pill.className = 'sem-chat-reaction';
         pill.setAttribute('data-emoji', emoji);
         pill.setAttribute('aria-pressed', String(s.me));
-        pill.setAttribute('aria-label', `${emoji}, ${s.count} reaction${s.count === 1 ? '' : 's'}`);
+        aria(pill, `${emoji}, ${s.count} reaction${s.count === 1 ? '' : 's'}`);
         pill.textContent = `${emoji} ${s.count}`;
         return pill;
       }),
@@ -448,7 +448,7 @@ export class SemChat extends SemElement {
     if (!this.#roomsRail) {
       const rail = mk(document, 'div', 'sem-chat-rooms');
       rail.setAttribute('role', 'tablist');
-      rail.setAttribute('aria-label', 'Rooms');
+      aria(rail, 'Rooms');
       this.#roomsRail = rail;
       this.prepend(rail);
     }

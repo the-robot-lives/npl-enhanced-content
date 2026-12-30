@@ -22,7 +22,7 @@
 
 import { buildMenuItems } from './actions.js';
 import type { MenuHost, MenuItemSpec } from './types.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 const MENU_CLASS = 'sem-term-menu';
 const ITEM_CLASS = 'sem-term-menu-item';
@@ -128,7 +128,7 @@ export class ContextMenuController {
     const menu = mk(doc, 'div');
     menu.className = MENU_CLASS;
     menu.setAttribute('role', 'menu');
-    menu.setAttribute('aria-label', 'Terminal menu');
+    aria(menu, 'Terminal menu');
     for (const item of this.#items) {
       menu.appendChild(this.#renderItem(doc, item));
     }

@@ -10,6 +10,7 @@
  * the caller, never here.
  */
 
+import { aria } from '../shared/mkelem.js';
 import { param } from '../shared/attr.js';
 import { attachPreview, cloneContent } from '../shared/popover.js';
 import { ensureReferenceId } from '../shared/reference-id.js';
@@ -41,7 +42,7 @@ export function enhanceReferencesElement(root: Element): void {
       a.target = '_blank';
       a.rel = 'noopener';
       a.textContent = '↗';
-      a.setAttribute('aria-label', 'Open ' + (param(ref, 'cite') || href));
+      aria(a, 'Open ' + (param(ref, 'cite') || href));
       ref.appendChild(a);
     }
     const anchors = citers(id, root);
@@ -60,7 +61,7 @@ export function enhanceReferencesElement(root: Element): void {
       const b = document.createElement('a');
       b.href = '#' + a.id;
       b.textContent = '↩';
-      b.setAttribute('aria-label', 'Back to citation ' + (i + 1));
+      aria(b, 'Back to citation ' + (i + 1));
       back!.appendChild(b);
     });
   });

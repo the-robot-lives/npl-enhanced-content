@@ -1,6 +1,6 @@
 import { SemElement } from './base.js';
 import { readLocal, writeLocal, removeLocal } from '../shared/state.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /** Persisted full-width preference — `semtext.` prefix per bind.ts. */
 const FULL_WIDTH_KEY = 'semtext.view.full-width';
@@ -92,7 +92,7 @@ export class SemViewMenu extends SemElement {
     panel.id = panelId;
     panel.hidden = true;
     panel.setAttribute('role', 'menu');
-    panel.setAttribute('aria-label', 'View options');
+    aria(panel, 'View options');
     for (const action of ['full-width', 'print'] as const) {
       const item = mk(this.ownerDocument, 'button');
       item.type = 'button';

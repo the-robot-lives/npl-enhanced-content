@@ -41,7 +41,7 @@
 
 import { html, type TemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { mk } from './mkelem.js';
+import { mk , aria} from './mkelem.js';
 
 /** The class-name contract. Keep in one place; the CSS keys off these. */
 export const WINDOW_CHROME = {
@@ -250,7 +250,7 @@ export function createTabStrip(options: WindowTabStripOptions): HTMLElement {
   const strip = mk(doc, 'div');
   strip.className = WINDOW_CHROME.tabs;
   strip.setAttribute('role', 'tablist');
-  strip.setAttribute('aria-label', label);
+  aria(strip, label);
 
   for (const tab of tabs) {
     const group = mk(doc, 'div');
@@ -275,7 +275,7 @@ export function createTabStrip(options: WindowTabStripOptions): HTMLElement {
       const close = mk(doc, 'button');
       close.type = 'button';
       close.className = WINDOW_CHROME.tabClose;
-      close.setAttribute('aria-label', `Close ${tab.title}`);
+      aria(close, `Close ${tab.title}`);
       close.setAttribute('data-tab-close', tab.id);
       close.textContent = '×';
       group.appendChild(close);

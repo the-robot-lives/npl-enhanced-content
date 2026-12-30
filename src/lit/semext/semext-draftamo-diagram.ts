@@ -24,7 +24,7 @@ import { defineSemext, semextParam } from './shared.js';
 import { describe, layout, parseDiagram, graphToJson, graphFromJson, type DiagramModel } from './draftamo-diagram-model.js';
 import { importViewerModule, toViewerDocument, type ViewerInstance } from './draftamo-diagram-3d-adapter.js';
 import { buildCameraToolbar } from './draftamo-diagram-camera-ui.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 /**
  * Where the 3D view comes from when `viewer-src` is unset: the release-published
@@ -219,7 +219,7 @@ export class SemextDraftamoDiagram extends SemElement {
       // keyboard users can reach the diagram (the input feed listens on the
       // chrome, which also contains the toolbar).
       host.setAttribute('role', 'img');
-      host.setAttribute('aria-label', this.#accessibleName(model));
+      aria(host, this.#accessibleName(model));
       host.tabIndex = 0;
       // S4 camera UI (THEROB-169): toolbar above the canvas. Built AFTER a
       // successful mount and feature-detected against the instance, so a

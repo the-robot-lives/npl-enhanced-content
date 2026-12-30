@@ -1,3 +1,4 @@
+import { aria } from '../shared/mkelem.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { ansiSpans, type AnsiSpan } from './ansi/index.js';
 import { SemElement } from '../lit/base.js';
@@ -383,7 +384,7 @@ export class SemTerminal extends SemElement {
   /** Default accessible name/role when the author gave none (WCAG). The
    * subclass overrides to supply its own default label. */
   protected applyAccessibleDefaults(): void {
-    if (!this.hasAttribute('aria-label')) this.setAttribute('aria-label', 'Terminal');
+    if (!this.hasAttribute('aria-label')) aria(this, 'Terminal');
     if (!this.hasAttribute('role')) this.setAttribute('role', 'region');
   }
 

@@ -2,10 +2,17 @@ import { SemElement } from './base.js';
 import { part, sel } from '../shared/sel.js';
 import { readLocal, writeLocal } from '../shared/state.js';
 import { copyText } from '../shared/clipboard.js';
-import { mk } from '../shared/mkelem.js';
+import { aria, mk } from '../shared/mkelem.js';
 import { OPEN_QUESTIONS_CHROME } from '../shared/open-questions-chrome.js';
 
 const ENTRY = ':scope > ' + sel('open-question');
+const OPTION = ':scope > ' + sel('option');
+// named chrome slots (robot-review #144 note: numeric indices into the
+// canonical list are positional by design — the extractor shares it — but
+// the call sites read by name)
+const ROW_CLS = OPEN_QUESTIONS_CHROME[4];
+const BTN_CLS = OPEN_QUESTIONS_CHROME[5];
+const REC_CLS = OPEN_QUESTIONS_CHROME[6];
 // the generated-chrome purge selector, from the canonical class list —
 // the answer textarea carries its class, so no tag qualifier is needed
 const CHROME = OPEN_QUESTIONS_CHROME.map((c) => '.' + c).join(', ');
@@ -40,10 +47,20 @@ const hash = (s: string): string => {
  * works from file:// (no network, no fetches). Entries key their
  * answers by question-text hash, never by position.
  */
+interface OqOption {
+  text: string;
+  rec: boolean;
+  btn: HTMLButtonElement;
+}
+
 interface Entry {
   id: string;
   text: string;
   ta: HTMLTextAreaElement;
+  /** authored choice options — empty for a free-form question */
+  opts: OqOption[];
+  /** the pressed option, or null (single-select) */
+  chosen: OqOption | null;
 }
 
 export class SemOpenQuestions extends SemElement {
@@ -78,17 +95,56 @@ export class SemOpenQuestions extends SemElement {
       const child = q.querySelector(part('question')) as HTMLElement | null;
       const text = (child?.textContent || q.textContent || '').trim();
       if (!text) continue; // no question text anywhere — nothing to label or copy
+      // authored choices: direct sem-option / .sem-option children; a
+      // `recommended` (or data-recommended) attribute marks the suggested one
+      const opts: OqOption[] = [];
+      for (const o of q.querySelectorAll<HTMLElement>(OPTION)) {
+        const otext = (o.textContent || '').trim();
+        if (!otext) continue;
+        const rec = o.hasAttribute('recommended') || o.hasAttribute('data-recommended');
+        const btn = mk(document, 'button', BTN_CLS);
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.textContent = rec ? otext + ' (recommended)' : otext;
+        if (rec) btn.classList.add(REC_CLS);
+        opts.push({ text: otext, rec, btn });
+      }
       const ta = mk(document, 'textarea', OPEN_QUESTIONS_CHROME[3]);
-      ta.setAttribute('aria-label', text);
+      // an option entry's textarea is its NOTES field; free-form keeps the
+      // plain question label (existing contract)
+      aria(ta, opts.length ? `${text} — notes` : text);
       ta.addEventListener('input', () => { this.#save(); this.#grow(ta); });
+      const entry: Entry = { id: hash(text), text, ta, opts, chosen: null };
+      if (opts.length) {
+        opts.sort((a, b) => Number(b.rec) - Number(a.rec)); // recommended first
+        const row = mk(document, 'div', ROW_CLS);
+        row.setAttribute('role', 'group');
+        aria(row, `${text} — choose one`);
+        for (const o of opts) {
+          o.btn.addEventListener('click', () => this.#choose(entry, o));
+          row.appendChild(o.btn);
+        }
+        q.appendChild(row);
+      }
       q.appendChild(ta);
-      this.#entries.push({ id: hash(text), text, ta });
+      this.#entries.push(entry);
     }
     this.#key =
       'semtext.open-questions.' +
       (this.getAttribute('id') || 'h' + hash(this.#entries.map((e) => e.text).join('\n')));
     const saved = this.#load();
-    for (const e of this.#entries) e.ta.value = saved[e.id] ?? '';
+    for (const e of this.#entries) {
+      const v = saved[e.id];
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const rec = v as { c?: string | null; n?: string };
+        const hit = rec.c ? e.opts.find((o) => o.text === rec.c) : undefined;
+        if (hit) this.#mark(e, hit); // restore the pressed choice
+        else e.chosen = null;
+        e.ta.value = rec.n ?? '';
+      } else if (typeof v === 'string') {
+        e.ta.value = v; // legacy payload: a plain string answer
+      }
+    }
     for (const e of this.#entries) this.#grow(e.ta); // restored answers arrive pre-grown
     // a px height is a snapshot of ONE width: when the viewport narrows the
     // same text re-wraps taller and the stale height clips it (seen live in
@@ -131,19 +187,43 @@ export class SemOpenQuestions extends SemElement {
     this.appendChild(bar);
   }
 
+  #mark(e: Entry, hit: OqOption | null): void {
+    e.chosen = hit;
+    for (const o of e.opts) {
+      const on = o === hit;
+      o.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      o.btn.classList.toggle(OPEN_QUESTIONS_CHROME[7], on);
+    }
+  }
+
+  #choose(e: Entry, o: OqOption): void {
+    // single-select toggle: picking the pressed option clears it
+    this.#mark(e, e.chosen === o ? null : o);
+    this.#save();
+  }
+
   #text(): string {
     return this.#entries
-      .map((e) => `Question: ${e.text}\nAnswer: ${e.ta.value}`)
+      .map((e) => {
+        if (!e.opts.length) return `Question: ${e.text}\nAnswer: ${e.ta.value}`;
+        const notes = e.ta.value.trim();
+        return (
+          `Question: ${e.text}\n` +
+          `Chosen: ${e.chosen ? e.chosen.text : '—'}\n` +
+          `Notes: ${notes || '—'}`
+        );
+      })
       .join('\n\n');
   }
 
 
-  #load(): Record<string, string> {
-    // corrupt/empty payloads read as empty; #save only ever writes strings
+  #load(): Record<string, unknown> {
+    // corrupt/empty payloads read as empty; per-entry values are a plain
+    // string (free-form answer) or a {c, n} record (chosen + notes)
     try {
       const parsed: unknown = JSON.parse(readLocal(this.#key) || '{}');
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, string>;
+        return parsed as Record<string, unknown>;
       }
     } catch {
       /* fall through */
@@ -154,7 +234,12 @@ export class SemOpenQuestions extends SemElement {
   #save(): void {
     writeLocal(
       this.#key,
-      JSON.stringify(Object.fromEntries(this.#entries.map((e) => [e.id, e.ta.value]))),
+      JSON.stringify(Object.fromEntries(this.#entries.map((e) => [
+        e.id,
+        e.opts.length
+          ? { c: e.chosen ? e.chosen.text : null, n: e.ta.value }
+          : e.ta.value,
+      ]))),
     );
   }
 

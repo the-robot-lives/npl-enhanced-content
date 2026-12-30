@@ -8,7 +8,7 @@
  */
 
 import { sel, part } from '../shared/sel.js';
-import { mk, up } from '../shared/mkelem.js';
+import { mk, up , aria} from '../shared/mkelem.js';
 
 export function enhanceDetails(scope: ParentNode): void {
   scope.querySelectorAll(sel('details') + '[data-view-as="quiz"]:not([data-sem-upgraded])').forEach((root) => {
@@ -17,7 +17,7 @@ export function enhanceDetails(scope: ParentNode): void {
       span.textContent = h.textContent;
       span.setAttribute('role', 'button');
       span.setAttribute('tabindex', '0');
-      span.setAttribute('aria-label', 'reveal');
+      aria(span, 'reveal');
       const reveal = (): void => {
         span.className = 'sem-highlight sem-revealed';
         span.removeAttribute('role');

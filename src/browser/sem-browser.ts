@@ -28,7 +28,7 @@
 
 import { SemElement } from '../lit/base.js';
 import { createWindowTitlebar, WINDOW_CHROME } from '../shared/window-chrome.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /** A VFS path resolver: the host maps a relative path to document text. */
 export type SemBrowserResolver = (path: string) => string | null | Promise<string | null>;
@@ -165,7 +165,7 @@ export class SemBrowser extends SemElement {
 
   #labelViewport(viewport: HTMLElement | null): void {
     if (viewport === null) return;
-    viewport.setAttribute('aria-label', `${this.#tabTitle()} — browser viewport`);
+    aria(viewport, `${this.#tabTitle()} — browser viewport`);
   }
 
   /* ---------------------------------------------------------------- *

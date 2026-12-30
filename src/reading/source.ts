@@ -16,7 +16,7 @@
 import { param } from '../shared/attr.js';
 import { warn } from '../shared/audience.js';
 import { enhanceCodeElement } from './code.js';
-import { mk, up } from '../shared/mkelem.js';
+import { mk, up , aria} from '../shared/mkelem.js';
 
 export const SOURCE = ':is(sem-source, .sem-source)';
 
@@ -91,7 +91,7 @@ export function enhanceSourceElement(el: Element): void {
 
   const chrome = mk(document, 'div', 'sem-source-chrome');
   chrome.setAttribute('role', 'group');
-  chrome.setAttribute('aria-label', 'View as');
+  aria(chrome, 'View as');
   const label = param(el, 'label');
   if (label) {
     const s = mk(document, 'span', 'sem-source-label');

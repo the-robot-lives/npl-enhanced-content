@@ -22,7 +22,7 @@ import { param } from '../shared/attr.js';
 import { normalizeMd } from '../shared/mdsource.js';
 import { parseBlocks } from './parse.js';
 import { copyText, canCopy } from '../shared/clipboard.js';
-import { mk } from '../shared/mkelem.js';
+import { aria, mk } from '../shared/mkelem.js';
 
 export const MD = ':is(sem-md, .sem-md)';
 
@@ -104,7 +104,7 @@ function build(el: Element, source: string, enhanceFence?: (fence: Element) => v
   const copyOk = canCopy();
   controls.forEach((c) => {
     if (c === 'toggle' && !toggle) toggle = button('toggle', 'Markdown');
-    if (c === 'copy' && copyOk) button('copy', 'Copy').setAttribute('aria-label', 'Copy Markdown');
+    if (c === 'copy' && copyOk) aria(button('copy', 'Copy'), 'Copy Markdown');
   });
   chrome.appendChild(status);
 

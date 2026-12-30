@@ -23,6 +23,7 @@
  * module in a budgeted bundle.
  */
 
+import { aria } from '../shared/mkelem.js';
 import { param } from '../shared/attr.js';
 import { parseProfiles } from '../shared/audience.js';
 import { getParam, setParam, readLocal, writeLocal } from '../shared/state.js';
@@ -66,7 +67,7 @@ function decode(s: string): string {
 
 function outline(reader: Element, depth: number): HTMLElement {
   const nav = el('nav', 'sem-reader-outline');
-  nav.setAttribute('aria-label', 'Contents');
+  aria(nav, 'Contents');
   const scope = reader.closest(WRAPPER) || document.body;
   let sel = '';
   for (let l = 2; l <= depth; l++) sel += (sel ? ',h' : 'h') + l;
@@ -142,7 +143,7 @@ function progress(chrome: HTMLElement, bin: (() => void)[]): void {
 
 function select(cls: string, label: string, options: [string, string][]): HTMLSelectElement {
   const s = el('select', cls);
-  s.setAttribute('aria-label', label);
+  aria(s, label);
   options.forEach(([v, t]) => {
     const o = s.appendChild(el('option', '', t));
     o.value = v;
@@ -171,7 +172,7 @@ export function enhanceReaderElement(reader: Element): void {
 
   const chrome = el('div', 'sem-reader-chrome');
   chrome.setAttribute('role', 'region');
-  chrome.setAttribute('aria-label', 'Reading controls');
+  aria(chrome, 'Reading controls');
   const button = (act: string, text: string, pressed?: boolean): HTMLButtonElement => {
     const b = chrome.appendChild(el('button', '', text));
     b.type = 'button';
@@ -203,8 +204,8 @@ export function enhanceReaderElement(reader: Element): void {
   const steps: HTMLButtonElement[] = [];
   if (has('type')) {
     steps.push(button('type-down', 'A−'), button('type-up', 'A+'));
-    steps[0].setAttribute('aria-label', 'Smaller type');
-    steps[1].setAttribute('aria-label', 'Larger type');
+    aria(steps[0], 'Smaller type');
+    aria(steps[1], 'Larger type');
     button('font', 'Serif', get('font') == 'serif');
   }
   const syncType = (): void => {
