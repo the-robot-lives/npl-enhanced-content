@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en" data-sem-theme="minimal-tech-light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive sem-open-questions — live wire spec (SEMTEX-091..097)</title>
+<link rel="stylesheet" href="../themes/minimal-tech-light.css">
+<link rel="stylesheet" href="../themes/_vocabulary.css">
+<link rel="stylesheet" href="spec.css">
+<script defer src="../dist/semtext.js"></script>
+</head>
+<body>
+<sem-enhanced-document>
+<sem-reader controls="outline,progress,focus,type,color,print"></sem-reader>
+<agent>
+<name>SemText interactive forms spec</name>
+<bio>Specification for the realtime extension of the sem-open-questions element: agents push form updates over the wire, user answers flow back structured, with a transport, security and state model grounded in the house pubsub stack.</bio>
+<instructions>Treat this document as the source of the SEMTEX-091..097 ticket breakdown until the tobor-tobor board recovers and the tickets are filed. The normative element contract remains spec/schema/sem-open-questions.md; this spec changes that contract only via SEMTEX-097. Ticket keys here are provisional until filed — verify the next free key before creating them.</instructions>
+</agent>
+
+<h1 data-kind="title">Interactive <code>sem-open-questions</code> — live wire spec</h1>
+
+<sem-tldr>
+Keith's order: extend <code>sem-open-questions</code> so any agent can drive a form interactively — the agent publishes updates (new question, changed options, revised recommendation) and the open browser form updates live; the user's picks and notes flow back to the asking agent as structured data instead of clipboard paste. This document specs both wires, the transport options against the house stack (AMQP bus, agent-kit chat/pubsub, SSE/websocket, file:// poll), the security model, and state/conflict handling. No product code lands with this spec — the tickets below (SEMTEX-091..097) are the implementation plan, filed when the tobor-tobor board recovers.
+</sem-tldr>
+
+<sem-section id="status">
+<h2>Status and context</h2>
+The static element is merged: options, recommended marking, notes and copy output landed in npl-enhanced-content #144 / semtext.dev #269 (SEMTEX-090). Answers already persist per-origin under <code>semtext.open-questions.&lt;id&gt;</code> — file:// safe. A separate showcase lane is building the site demo. Today Keith answers agent decision forms by copy-pasting the copy output back into chat; the goal is to replace that round trip with a live wire.
+
+<sem-note variant="info">Ticket keys <code>SEMTEX-091</code>..<code>SEMTEX-097</code> are the next free keys at spec time (SEMTEX-090 was the last filed). The tobor-tobor board is down; when it recovers, file from this table first and re-key if anything was filed in between.</sem-note>
+</sem-section>
+
+<sem-section id="goals">
+<h2>Goals</h2>
+<sem-list>
+- **wire one (agent → form)** — an agent publishes a form update over the wire; the open form in Keith's browser re-renders live, no reload.
+- **wire two (form → agent)** — the user's choices and notes reach the asking agent as structured JSON, live (debounced) and on explicit send.
+- **file:// stays first-class** — local pages have no origin server; they get a poll-based wire against the same relay, and copy-paste remains the universal fallback.
+- **least authority** — only the asking agent's session may rewrite the form; a random agent cannot touch Keith's decision form.
+- **no new reader burden** — offline, missing token, or dead relay degrades to exactly today's behaviour: static form, localStorage answers, Copy answers.
+</sem-list>
+</sem-section>
+
+<sem-section id="agent-to-form">
+<h2>Wire one — agent to form (live updates)</h2>
+A form session is a live overlay on top of the authored document, never a rewrite of it. The authored <code>&lt;sem-open-questions&gt;</code> markup is the seed; the session carries a monotonic revision and patch ops. JS-off and extraction still read the authored markup only — the extraction invariant holds because live state is additive.
+
+The asking agent mints the session when it asks: it publishes a <code>form.open</code> envelope carrying the form id, the agent's identity, and the initial form doc (entries with question text, options, recommended marking). Subsequent updates are patches.
+
+<sem-code lang="json">
+{ "v": 1, "type": "form.patch", "form_id": "f-9f3c…", "rev": 7,
+  "from": "agent:sem-interactive-spec", "ts": 1767135600,
+  "ops": [
+    { "op": "add-entry",    "id": "oq-3", "question": "Ship today or Monday?", "options": ["Today", "Monday"], "recommended": "Today" },
+    { "op": "set-entry",    "id": "oq-1", "options": ["A and B", "C only", "None"], "recommended": "C only" },
+    { "op": "retract-entry","id": "oq-2" },
+    { "op": "close-form" }
+  ]
+}
+</sem-code>
+
+<sem-list>
+- `add-entry` — appends one question; `id` must be new for the session.
+- `set-entry` — replaces an entry's structure (question text, option list, recommended). `recommended` is the option **text**, matching the element's text-keyed options.
+- `retract-entry` — removes a question from the live form; authored markup untouched.
+- `close-form` — ends the session; the form renders a closed banner and stops accepting new patches. **Ordering:** `close-form` must be the LAST op in its patch — the relay rejects a whole patch that carries any op after it, and any patch (of any content) against a closed form bounces regardless of rev. **Answer grace window** (default 5 min): after close, the answer side accepts only `final: true` envelopes and only to rescue an in-flight submission — a final that arrives during the window is honoured exactly once (the agent applies the latest final envelope; duplicates are idempotent), and no grace envelope can supersede a final the agent already holds. When the window expires the session is fully closed and answer POSTs are rejected.
+- The relay rejects any patch whose `rev` is not exactly `current + 1` (stale or replayed patches bounce), and any patch from a session other than the update-token holder (see Security).
+</sem-list>
+
+Rendering: the element applies ops in order to its live entry list and re-renders the affected entries in place — buttons, recommended star, and notes fields appear without reload. The user's in-flight notes text is never clobbered by a patch (see State).
+
+<sem-guard-rails>
+<sem-guard-rail severity="block" scope="extraction">Live session state is invisible to extraction: E(D) reads the authored seed plus the persisted localStorage answers — exactly the SEMTEX-090 contract, unchanged. Session-only entries, patch state, and the bootstrap attribute are never serialized; an in-place re-render must never make extraction see a session-only entry.</sem-guard-rail>
+</sem-guard-rails>
+</sem-section>
+
+<sem-section id="form-to-agent">
+<h2>Wire two — form to agent (structured answers)</h2>
+Two emission modes, both always on once a session exists:
+
+<sem-list>
+- **live** — every change (option click, notes field blur) emits a debounced update (800 ms after the last emission). Notes stream on blur, not per keystroke, so in-progress text is not broadcast character by character; option picks emit immediately on click. A collection can silence live emission entirely with `data-sem-form-private` (send-only mode) — live streaming of un-sent answers is a convenience, never a requirement.
+- **explicit** — the element gains a `Send answers` button beside `Copy answers` (session pages only), emitting a `final: true` envelope. This is the semantic "submitted" marker the agent waits on; live updates are advisory and the agent treats every non-final envelope as such.
+</sem-list>
+
+<sem-code lang="json">
+{ "v": 1, "type": "form.answers", "form_id": "f-9f3c…", "rev_seen": 7,
+  "aseq": 12, "final": false, "ts": 1767135900,
+  "answers": [
+    { "entry_id": "oq-1", "chosen": "C only", "notes": "C blocks the release train" },
+    { "entry_id": "oq-2", "notes": "still typing…" }
+  ]
+}
+</sem-code>
+
+Payload contract: structured records per entry — <code>chosen</code> is the option text, <code>notes</code> the free text; free-form (optionless) entries emit <code>notes</code> only. This is the replacement for clipboard paste; the Copy answers button remains for file:// without a relay and for archiving. <code>rev_seen</code> lets the agent detect it is reading answers against an older form revision. <code>aseq</code> is a monotonic per-form answer sequence **assigned by the relay** at publish time (the page sends candidate payloads; the relay stamps the counter from the session record) — monotonicity is therefore server-guaranteed, survives page reloads, and ends with the session (a relay restart after the session is gone has nothing to sequence). It makes latest-wins well-defined: the agent applies the envelope with the highest <code>aseq</code> it has received regardless of arrival order, and an envelope whose <code>aseq</code> it already holds is a no-op.
+</sem-section>
+
+<sem-section id="transport">
+<h2>Transport options vs the house stack</h2>
+The house already runs an AMQP bus, agent-kit chat/pubsub channels, and pubsub tooling. Agents can hold bus credentials; a browser page cannot (and must not). That asymmetry decides the shape: agents talk to the bus, pages talk to a small relay that bridges the two.
+
+<sem-table label="Transport options">
+| Option | Verdict | Why |
+|---|---|---|
+| Browser speaks AMQP directly to the bus | **rejected** | no house browser AMQP client; would need agent creds in the page — least-authority violation |
+| agent-kit chat/pubsub channel as the agent side, browser polls chat | **rejected** | conflates the decision-form wire with chat; channel ACLs are room-scoped, not form-scoped |
+| Form relay service bridging the AMQP bus to SSE/long-poll | **chosen** | agents publish on the bus (or relay HTTP API); pages get one narrow, token-scoped connection |
+| Websocket instead of SSE | **deferred** | SSE is one-way server→page, which is exactly wire one; answers ride plain POSTs; WS adds nothing until bidirectional chat-in-form is wanted |
+| Copy-paste (today) | **kept** | universal fallback: no relay, offline, or file:// with no network |
+</sem-table>
+
+The relay is dumb on purpose: it validates tokens, enforces rev order, fans bus messages out to subscribed pages, and POSTs answers back onto the bus for the asking agent. It holds no logic about what a form means — the element does.
+
+<sem-list>
+- **hosted pages** (semtext.dev, site demos): one `EventSource` on `forms/&lt;form_id&gt;/stream` per open session; answers POST to `forms/&lt;form_id&gt;/answers`.
+- **agent side**: publish `form.open` / `form.patch` on a dedicated bus exchange (`forms.#`); the relay is the only consumer. Agents that cannot reach the bus use the relay's HTTPS publish endpoint with the update token — same enforcement either way.
+- **reconnect**: `EventSource` auto-reconnects; on reconnect the page sends `rev_seen` and the relay replays patches since that rev (sessions are retained for the session TTL).
+</sem-list>
+</sem-section>
+
+<sem-section id="file-fallback">
+<h2>file:// pages — the poll fallback</h2>
+A local page has no origin server and a null origin, but it can still <code>fetch()</code> an HTTPS endpoint if the relay's CORS allows it. So file:// is not copy-only:
+
+<sem-list>
+- **updates**: `EventSource` does not work cross-origin from `null` origin reliably — file:// pages use **long-poll** (`GET forms/&lt;form_id&gt;/poll?rev=&lt;n&gt;`, relay holds up to 25 s) on a 1 s restart loop. Same patch payloads as SSE.
+- **answers**: plain `POST forms/&lt;form_id&gt;/answers` with the answer token in the body — never a cookie (cookies do not work from `null` origin, and CORS with credentials would need a specific origin we do not have). Auth is entirely token-borne, so the relay sends `Access-Control-Allow-Origin: *` for the file:// route; hosted pages SHOULD get an origin-restricted CORS policy instead (same endpoints, stricter headers — the tokens are short-lived either way, see Security).
+- **no relay configured**: the element renders today's static behaviour — localStorage answers, Copy answers. A page opts in by carrying the session bootstrap (`form_id` + answer token) in a `data-sem-form-session` attribute on the collection; absent attribute = offline contract, unchanged.
+</sem-list>
+
+<sem-guard-rails>
+<sem-guard-rail severity="block" scope="file://">The static, JS-off, and no-session contracts of sem-open-questions never change. A file:// page without a session must behave exactly as it does today.</sem-guard-rail>
+</sem-guard-rails>
+</sem-section>
+
+<sem-section id="security">
+<h2>Security model — capability tokens</h2>
+Who may update a form: **only the session that minted it**. Keith's decision form is not writable by any agent that learns the form id.
+
+<sem-list>
+- **form id** — 128-bit random, unguessable; it is a locator, not an authority.
+- **update token** — held by the asking agent only; authorizes `form.open`/`form.patch`/`close-form` for exactly one form id. Never sent to the page, never embedded in the document.
+- **answer token** — embedded in the page bootstrap (`data-sem-form-session`); authorizes `GET` stream/poll and `POST` answers for that form id only. **Short-lived by default (24 h)**, renewable only by the owner re-publishing the session; `close-form` invalidates it after the answer grace window. Never sent to the page as anything but that bootstrap, never stored in localStorage.
+- **honest scope limit** — a token in the page is readable by any script running in that page: XSS or a compromised page can forge answers, and no token design fixes that. The spec accepts it deliberately: answer envelopes are advisory input to the asking agent, Keith's own chat channel stays the authoritative confirmation path for anything consequential; SEMTEX-094 records this as a known, accepted risk with the 24 h expiry as mitigation.
+- **delegation** — a second agent updates the form only if the owning agent mints a delegated update token (scoped, revocable). No blanket "any agent in the room" mode in v1; if wanted later it is an explicit authored opt-in on a per-form basis.
+- **revocation** — the owner or the relay operator can revoke; `close-form` invalidates both tokens.
+- **rev enforcement** — the relay enforces `rev == current + 1` per form, so a stale holder of a leaked update token cannot rewind or replay history.
+</sem-list>
+
+<sem-guard-rails>
+<sem-guard-rail severity="block" scope="relay">The relay must reject a patch whose token does not match the session's update token, whose rev is not current+1, or whose form id is unknown. Fail closed.</sem-guard-rail>
+<sem-guard-rail severity="block" scope="tokens">No agent credentials, bus credentials, or secrets of any kind in page payloads, bootstrap attributes, or localStorage. Only the per-form answer token ever reaches the page.</sem-guard-rail>
+</sem-guard-rails>
+</sem-section>
+
+<sem-section id="state">
+<h2>State, persistence, conflicts</h2>
+
+<sem-list>
+- **relay (server)** — form sessions live in relay memory + a TTL store (default 7 days, `close-form` ends early). The relay is NOT the system of record and never the durable store for answers: every answer POST is republished onto the AMQP bus with durable delivery, and the POST is acknowledged (202) **only after the bus publish confirms** — a relay crash between receipt and publish cannot lose an envelope, because the page retries the idempotent full-state POST on any non-2xx or timeout, and the agent consumes ack-based from the bus (replayable) either way. **Retries are deduplicated by envelope id:** each answer envelope carries a page-minted `form_id`-scoped UUID (the emission identity, reused across retries of the same emission — the page keeps it in its in-memory emission log for the retry lifetime); the relay's id-dedup is a best-effort recent-id set scoped to the relay's lifetime — "publishes each id once" holds while the relay is up, and a restart can let a delayed retry through, which is exactly why the delivery guarantee is stated below rather than resting on the id set. The guarantee is at-least-once delivery with exactly-once *effect* via the relay-assigned <code>aseq</code> (above): a reload or a new emission mints a fresh envelope id, and a duplicate envelope that slips through is a no-op because the agent applies the highest-<code>aseq</code> envelope per form. Sessions (form doc + rev) are relay memory; losing them means pages reconnect to nothing and degrade to copy, never that answers are lost.
+- **browser** — answers keep persisting to localStorage exactly as today (`semtext.open-questions.&lt;id&gt;`); the live layer stores only the session bootstrap and `rev_seen` in memory. Closing the tab keeps the local answers; reopening reconnects only if the session is still live and the page carries the bootstrap.
+- **agent** — the asking agent accumulates answer envelopes on the bus; `final: true` is the submit record it acts on.
+</sem-list>
+
+Conflict rule: **the user owns field content; the agent owns structure.**
+
+<sem-list>
+- A `set-entry` re-renders options and question text but never overwrites typed notes text mid-edit; the notes value in localStorage survives the re-render.
+- If the user's chosen option no longer exists after a patch, the choice survives as a disabled `(removed)` row with its notes intact — the agent's answer envelope keeps reporting it, flagged `"removed": true`.
+- `retract-entry` on an entry the user already answered keeps the answer in the copy output and the next answer envelope (marked retracted) — deleting a question never silently destroys Keith's typed answer.
+- Live answer emission is debounced and idempotent (full current state, not deltas), so a lost envelope costs nothing; the agent always applies the latest envelope per form.
+</sem-list>
+</sem-section>
+
+<sem-section id="tickets">
+<h2>Ticket breakdown (file when the board recovers)</h2>
+<sem-table label="SEMTEX-091..097">
+| Key | Title | Scope |
+|---|---|---|
+| SEMTEX-091 | sem-open-questions live session layer | element upgrade: parse `data-sem-form-session` bootstrap, maintain live entry list, apply patch ops in place, rev tracking, closed banner, full degrade to static+copy when no session |
+| SEMTEX-092 | form relay service | SSE stream + long-poll + answers endpoints, AMQP `forms.#` bridge, rev-order enforcement, TTL session store, reconnect replay |
+| SEMTEX-093 | agent-side form API | bus publish contract (`form.open`/`form.patch`/`close-form`) + relay HTTPS publish fallback; answer-envelope consumption; docs in the element contract |
+| SEMTEX-094 | capability tokens + relay enforcement | mint/scope/revoke update and answer tokens (24 h answer-token expiry, owner-renewable), fail-closed checks, close-form ordering + grace window, threat-model notes (leaked token, replay, null-origin page, accepted XSS-forged-answers risk) |
+| SEMTEX-095 | file:// long-poll bridge | null-origin fetch contract, CORS `*` with token-borne auth, poll loop in the element, copy fallback path verification |
+| SEMTEX-096 | state + conflict rules | user-owned notes preservation across patches, removed-option rows, retracted-entry answer survival, localStorage schema compat with SEMTEX-090 payloads |
+| SEMTEX-097 | docs + BDD + schema update | spec/schema/sem-open-questions.md live-session contract, test/bdd/sem-open-questions.feature cases, unit tests for patch apply + conflict rules, CHANGELOG |</sem-table>
+
+Dependency order: 094 → 092 → 093; 091 → 095, 096; 097 last. 091 and 092 are the critical path.
+</sem-section>
+
+<sem-section id="questions">
+<h2>Decisions for Keith</h2>
+The questions below use the element this spec extends — answer here, Copy answers, paste back.
+<sem-open-questions id="oq-interactive-spec" kind="decision">
+<sem-open-question id="oq-relay-home">
+<question>Where does the form relay service live?</question>
+<sem-option recommended>semtext.dev backend — it already serves the bundle and pages; the relay is one more route, and agent-kit stays chat-scoped</sem-option>
+<sem-option>agent-kit pubsub gateway — keeps all pubsub in one service, but couples the form wire to agent-kit deploys</sem-option>
+<sem-option>standalone small service (own repo, own deploy)</sem-option>
+</sem-open-question>
+<sem-open-question id="oq-live-answers">
+<question>Should live (debounced) answer emission be on by default, or explicit-send only in v1?</question>
+<sem-option recommended>Live debounced + explicit Send answers button — the agent context stays current; final flag keeps semantics clear</sem-option>
+<sem-option>Explicit send only in v1 — simpler, no partial-answer noise in agent context; add live later</sem-option>
+</sem-open-question>
+<sem-open-question id="oq-file-poll">
+<question>For file:// pages: is the long-poll wire worth building in v1, or copy-only for v1?</question>
+<sem-option recommended>Long-poll in v1 — it is the whole point of the file:// story; copy stays the fallback</sem-option>
+<sem-option>Copy-only in v1 — ship hosted-page SSE first, add the poll bridge in a follow-up ticket</sem-option>
+</sem-open-question>
+<sem-open-question id="oq-delegation">
+<question>Delegated update tokens (a second agent editing a form): v1 or defer?</question>
+<sem-option recommended>Defer — v1 is owner-only; the owner agent can re-ask with revised content instead</sem-option>
+<sem-option>Build in v1 — panels/coordination lanes will want two agents on one form early</sem-option>
+</sem-open-question>
+</sem-open-questions>
+</sem-section>
+
+<sem-section id="references">
+<h2>References</h2>
+<sem-list>
+- `spec/schema/sem-open-questions.md` — normative element contract (SEMTEX-090)
+- `src/lit/sem-open-questions.ts` — element implementation, localStorage key form
+- `test/bdd/sem-open-questions.feature` — BDD source of truth
+- npl-enhanced-content #144, semtext.dev #269 — the merged static element
+- house pubsub stack — AMQP bus, agent-kit chat/pubsub, pubsub tooling (pub-sub-test skill)
+</sem-list>
+</sem-section>
+</sem-enhanced-document>
+</body>
+</html>
