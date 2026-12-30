@@ -64,14 +64,14 @@ The asking agent mints the session when it asks: it publishes a <code>form.open<
 - `add-entry` — appends one question; `id` must be new for the session.
 - `set-entry` — replaces an entry's structure (question text, option list, recommended). `recommended` is the option **text**, matching the element's text-keyed options.
 - `retract-entry` — removes a question from the live form; authored markup untouched.
-- `close-form` — ends the session; the form renders a closed banner and stops accepting new patches; answers on record are final. **Ordering:** `close-form` must be the LAST op in its patch — the relay rejects a whole patch that carries any op after it, and any patch (of any content) against a closed form bounces regardless of rev. The answer side stays open for a short grace window (default 5 min) after close so an in-flight `final` submission is not lost, then the session is fully closed.
+- `close-form` — ends the session; the form renders a closed banner and stops accepting new patches. **Ordering:** `close-form` must be the LAST op in its patch — the relay rejects a whole patch that carries any op after it, and any patch (of any content) against a closed form bounces regardless of rev. **Answer grace window** (default 5 min): after close, the answer side accepts only `final: true` envelopes and only to rescue an in-flight submission — a final that arrives during the window is honoured exactly once (the agent applies the latest final envelope; duplicates are idempotent), and no grace envelope can supersede a final the agent already holds. When the window expires the session is fully closed and answer POSTs are rejected.
 - The relay rejects any patch whose `rev` is not exactly `current + 1` (stale or replayed patches bounce), and any patch from a session other than the update-token holder (see Security).
 </sem-list>
 
 Rendering: the element applies ops in order to its live entry list and re-renders the affected entries in place — buttons, recommended star, and notes fields appear without reload. The user's in-flight notes text is never clobbered by a patch (see State).
 
 <sem-guard-rails>
-<sem-guard-rail severity="block" scope="extraction">Live session state is invisible to extraction: E(D) reads the authored seed only — the extractor ignores the session bootstrap, live entries, and patch state, and serializes exactly what it serializes today (authored markup + persisted localStorage answers). An in-place re-render must never make extraction see a session-only entry.</sem-guard-rail>
+<sem-guard-rail severity="block" scope="extraction">Live session state is invisible to extraction: E(D) reads the authored seed plus the persisted localStorage answers — exactly the SEMTEX-090 contract, unchanged. Session-only entries, patch state, and the bootstrap attribute are never serialized; an in-place re-render must never make extraction see a session-only entry.</sem-guard-rail>
 </sem-guard-rails>
 </sem-section>
 
@@ -159,7 +159,7 @@ Who may update a form: **only the session that minted it**. Keith's decision for
 <h2>State, persistence, conflicts</h2>
 
 <sem-list>
-- **relay (server)** — form sessions live in relay memory + a TTL store (default 7 days, `close-form` ends early). The relay is NOT the system of record and never the durable store for answers: every answer POST is immediately republished onto the AMQP bus with durable delivery, and the asking agent consumes from the bus (ack-based, replayable) — a relay crash between POST and fan-out loses nothing, because the bus already holds the envelope. Sessions (form doc + rev) are relay memory; losing them means pages reconnect to nothing and degrade to copy, never that answers are lost.
+- **relay (server)** — form sessions live in relay memory + a TTL store (default 7 days, `close-form` ends early). The relay is NOT the system of record and never the durable store for answers: every answer POST is republished onto the AMQP bus with durable delivery, and the POST is acknowledged (202) **only after the bus publish confirms** — a relay crash between receipt and publish cannot lose an envelope, because the page retries the idempotent full-state POST on any non-2xx or timeout, and the agent consumes ack-based from the bus (replayable) either way. Sessions (form doc + rev) are relay memory; losing them means pages reconnect to nothing and degrade to copy, never that answers are lost.
 - **browser** — answers keep persisting to localStorage exactly as today (`semtext.open-questions.&lt;id&gt;`); the live layer stores only the session bootstrap and `rev_seen` in memory. Closing the tab keeps the local answers; reopening reconnects only if the session is still live and the page carries the bootstrap.
 - **agent** — the asking agent accumulates answer envelopes on the bus; `final: true` is the submit record it acts on.
 </sem-list>
