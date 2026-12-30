@@ -20,7 +20,7 @@
  * and hangs off the enhance below; see spec/data-visualizer.md §10.
  */
 
-import { param } from '../shared/attr.js';
+import { chrome, param } from '../shared/attr.js';
 import { warn } from '../shared/audience.js';
 import {
   inferSchema,
@@ -240,7 +240,7 @@ function loadSource(src: Element): void {
   }
   const pending = mk(document, 'div', 'sem-data-pending');
   // Runtime chrome (§2.4): positional mapping must skip it.
-  pending.setAttribute('data-sem-chrome', '');
+  chrome(pending);
   pending.setAttribute('role', 'status');
   pending.textContent = 'Loading ' + href + '…';
   src.appendChild(pending);
@@ -279,7 +279,7 @@ export function parkPayload(el: Element): void {
   if (el.querySelector(':scope > .sem-data-raw')) return;
   const raw = mk(document, 'div', 'sem-data-raw');
   // Runtime chrome (§2.4): positional mapping must skip it.
-  raw.setAttribute('data-sem-chrome', '');
+  chrome(raw);
   while (el.firstChild) raw.appendChild(el.firstChild);
   el.insertBefore(raw, el.firstChild);
 }
@@ -298,7 +298,7 @@ function renderTable(src: Element, table: TableData, schema: ColumnSchema[], for
 
   const body = mk(document, 'div', 'sem-data-body');
   // Runtime chrome (§2.4): positional mapping must skip it.
-  body.setAttribute('data-sem-chrome', '');
+  chrome(body);
   body.appendChild(buildTable(table, schema, shown, name));
   src.appendChild(body);
 
@@ -308,7 +308,7 @@ function renderTable(src: Element, table: TableData, schema: ColumnSchema[], for
   json.type = 'application/json';
   json.className = 'sem-data-schema';
   // Runtime chrome (§2.4): positional mapping must skip it.
-  json.setAttribute('data-sem-chrome', '');
+  chrome(json);
   json.textContent = JSON.stringify({
     name: name || null,
     format,
@@ -331,7 +331,7 @@ function renderError(src: Element, message: string): void {
   const p = document.createElement('p');
   p.className = 'sem-data-error';
   // Runtime chrome (§2.4): positional mapping must skip it.
-  p.setAttribute('data-sem-chrome', '');
+  chrome(p);
   p.setAttribute('role', 'alert');
   p.textContent = 'sem-data-source: ' + message;
   src.appendChild(p);

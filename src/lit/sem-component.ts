@@ -1,5 +1,5 @@
 import { SemElement } from './base.js';
-import { param } from '../shared/attr.js';
+import { chrome, param } from '../shared/attr.js';
 import { mk, up } from '../shared/mkelem.js';
 
 /**
@@ -46,7 +46,7 @@ export class SemComponent extends SemElement {
 
     if (tag || name || status) {
       const head = mk(document, 'div', 'sem-component-head');
-      head.setAttribute('data-sem-chrome', '');
+      chrome(head);
       if (tag) {
         const code = document.createElement('code');
         code.className = 'sem-component-tag';
@@ -69,7 +69,7 @@ export class SemComponent extends SemElement {
 
     if (type || source || labels.length > 0) {
       const meta = mk(document, 'div', 'sem-component-meta');
-      meta.setAttribute('data-sem-chrome', '');
+      chrome(meta);
       if (type) {
         const t = mk(document, 'span', 'sem-component-type');
         t.textContent = type;
