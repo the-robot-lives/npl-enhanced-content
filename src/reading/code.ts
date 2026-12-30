@@ -16,7 +16,7 @@ import { param, hasParam } from '../shared/attr.js';
 import { trimTrailingWs } from '../shared/trim.js';
 import { parseMarks } from '../shared/marks.js';
 import { copyText, canCopy } from '../shared/clipboard.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 export const CODE = ':is(sem-code, .sem-code)';
 
@@ -119,6 +119,6 @@ export function enhanceCodeElement(el: Element): void {
 
   if (pre.scrollWidth > pre.clientWidth) {
     pre.setAttribute('tabindex', '0');
-    pre.setAttribute('aria-label', filename || 'code');
+    aria(pre, filename || 'code');
   }
 }

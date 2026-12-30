@@ -1,3 +1,4 @@
+import { aria } from '../shared/mkelem.js';
 import type { PropertyValues } from 'lit';
 import { SemElement } from '../lit/base.js';
 import { SemTerminal } from '../terminal/sem-terminal.js';
@@ -308,7 +309,7 @@ export class SemShell extends SemTerminal {
 
   /** The shell's default accessible name — only when the author gave none. */
   protected override applyAccessibleDefaults(): void {
-    if (!this.hasAttribute('aria-label')) this.setAttribute('aria-label', 'SemText shell');
+    if (!this.hasAttribute('aria-label')) aria(this, 'SemText shell');
     if (!this.hasAttribute('role')) this.setAttribute('role', 'region');
   }
 

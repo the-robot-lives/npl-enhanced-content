@@ -35,6 +35,7 @@
  * and JS-off extraction stay byte-identical (conventions §8).
  */
 
+import { aria } from '../../shared/mkelem.js';
 import { renderElementAsText, PASS_THROUGH_TAGS } from '../../shared/text-render/index.js';
 
 export type RenderMode = 'rich' | 'tui';
@@ -125,7 +126,7 @@ export function mountTui(el: Element, text: string): void {
   }
   if (!el.hasAttribute(TUI_ACTIVE_ATTR)) el.setAttribute(TUI_ACTIVE_ATTR, '');
   if (pre.textContent !== text) pre.textContent = text;
-  if (pre.getAttribute('aria-label') !== tuiLabel(el)) pre.setAttribute('aria-label', tuiLabel(el));
+  if (pre.getAttribute('aria-label') !== tuiLabel(el)) aria(pre, tuiLabel(el));
 }
 
 /** Remove the terminal text view; the authored content shows again. */

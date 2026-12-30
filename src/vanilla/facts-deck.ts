@@ -29,7 +29,7 @@
 
 import { randomFor, shuffle } from '../shared/rng.js';
 import { sel, part } from '../shared/sel.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 const CONCLUSION = part('conclusion');
 const ADVANCE_DELAY_MS = 500;
@@ -88,7 +88,7 @@ export function wireFactsDeck(
       chip.type = 'button';
       chip.setAttribute('role', 'listitem');
       chip.textContent = String(k + 1);
-      chip.setAttribute('aria-label', 'Card ' + (k + 1));
+      aria(chip, 'Card ' + (k + 1));
       chip.addEventListener('click', () => {
         if (answeredAll()) return;
         pos = k;

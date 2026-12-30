@@ -1,4 +1,4 @@
-import { mk } from './mkelem.js';
+import { mk , aria} from './mkelem.js';
 /**
  * shared/modal — the one full-page modal shell (factored 0.9.5).
  *
@@ -84,7 +84,7 @@ export function openModalShell(container: Element, options: ModalShellOptions): 
   panel.className = opts.panelClass ?? 'sem-modal-panel';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
-  panel.setAttribute('aria-label', opts.label);
+  aria(panel, opts.label);
   const close = mk(document, 'button');
   close.type = 'button';
   close.className = opts.closeClass ?? 'sem-modal-close';

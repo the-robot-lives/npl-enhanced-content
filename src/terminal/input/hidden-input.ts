@@ -10,6 +10,7 @@
  * normalizeKey.
  */
 
+import { aria } from '../../shared/mkelem.js';
 import { normalizeKey } from './keys.js';
 import type { KeyEvent } from './types.js';
 
@@ -48,7 +49,7 @@ export function createHiddenInput(host: HiddenInputHost, doc: Document): HiddenI
   el.setAttribute('autocomplete', 'off');
   el.setAttribute('autocapitalize', 'off');
   el.setAttribute('autocorrect', 'off');
-  el.setAttribute('aria-label', 'Terminal input');
+  aria(el, 'Terminal input');
   // Visually absent (§7.2): nothing renders, no caret, no layout footprint.
   const s = el.style;
   s.position = 'absolute';

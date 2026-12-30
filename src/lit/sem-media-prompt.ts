@@ -1,7 +1,7 @@
 import { SemElement } from './base.js';
 import { parseMediaPrompt, type MediaPromptFields } from '../shared/media-prompt.js';
 import { box, wrapLine, meter, type TextRenderOptions } from '../shared/text-render/index.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /**
  * sem-media-prompt — the ACTIVE media-generation prompt record
@@ -131,7 +131,7 @@ export class SemMediaPrompt extends SemElement {
       const editor = document.createElement('textarea');
       editor.className = 'sem-media-prompt-input';
       editor.setAttribute('rows', '5');
-      editor.setAttribute('aria-label', 'Media prompt (.media.prompt YAML)');
+      aria(editor, 'Media prompt (.media.prompt YAML)');
       editor.value = this.#yamlText();
       editor.addEventListener('input', this.#onPromptInput);
       this.#editor = editor;

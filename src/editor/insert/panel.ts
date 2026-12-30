@@ -19,7 +19,7 @@ import { containerTagAt } from './placement.js';
 import { documentMovedSince, insertEntryAt } from './apply.js';
 import { openWizard } from './wizard.js';
 import type { InsertEntry, InsertOpenOptions, InsertTarget } from './types.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 export interface InsertPanelOptions extends InsertOpenOptions {}
 
@@ -78,7 +78,7 @@ export function openInsertPanel(
   search.type = 'search';
   search.className = 'sem-ed-input';
   search.placeholder = 'Filter blocks…';
-  search.setAttribute('aria-label', 'Filter blocks');
+  aria(search, 'Filter blocks');
   const searchWrap = mk(document, 'div', 'sem-ed-ins-search');
   searchWrap.appendChild(search);
   dialog.appendChild(searchWrap);

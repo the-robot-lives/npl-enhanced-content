@@ -30,7 +30,7 @@ import {
   type SelRange,
 } from './screen-shape.js';
 import type { DamageSet } from './types.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 export interface MirrorOptions {
   /** Damage-sync throttle floor, ms (§8.1: ≥ 100). */
@@ -78,7 +78,7 @@ export class DOMMirror {
     root.setAttribute('data-visible', 'false');
     root.setAttribute('role', 'log');
     root.setAttribute('aria-live', 'polite');
-    root.setAttribute('aria-label', 'Shell transcript');
+    aria(root, 'Shell transcript');
     root.setAttribute('aria-hidden', 'false');
     const live = mk(doc, 'div', 'sem-term-mirror-live');
     // NO aria-live here: the root log already announces appended output —

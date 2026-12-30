@@ -24,7 +24,7 @@ import { entriesForTarget, filterEntries } from './catalog.js';
 import { allowedTagsAt, indexAmongChildren } from './placement.js';
 import { insertEntryAt } from './apply.js';
 import type { InsertEntry, InsertTarget } from './types.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 export interface SlashOptions {
   /** Where keydown/input is observed (the canvas, or document.body). */
@@ -130,12 +130,12 @@ function openSlashMenu(
 
   const menu = mk(ownerDoc, 'div', 'sem-ed-ins-menu');
   menu.setAttribute('role', 'listbox');
-  menu.setAttribute('aria-label', 'Insert block');
+  aria(menu, 'Insert block');
 
   const filter = ownerDoc.createElement('input');
   filter.type = 'search';
   filter.className = 'sem-ed-input';
-  filter.setAttribute('aria-label', 'Filter blocks');
+  aria(filter, 'Filter blocks');
   menu.appendChild(filter);
 
   const list = mk(ownerDoc, 'div');

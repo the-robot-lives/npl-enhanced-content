@@ -1,5 +1,5 @@
 import { SemElement } from './base.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /**
  * sem-quota-meter — a rolling usage window (e.g. a provider's 5-hour cap).
@@ -78,7 +78,7 @@ export class SemQuotaMeter extends SemElement {
     const pct = hasLimit ? Math.round((used / limit) * 100) : 0;
 
     this.setAttribute('role', 'meter');
-    this.setAttribute('aria-label', this.label);
+    aria(this, this.label);
     this.setAttribute('aria-valuemin', '0');
     this.setAttribute('aria-valuenow', String(hasLimit ? used : 0));
     this.setAttribute('aria-valuemax', String(hasLimit ? limit : 0));

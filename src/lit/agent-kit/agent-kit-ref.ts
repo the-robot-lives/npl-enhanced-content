@@ -1,3 +1,4 @@
+import { aria } from '../../shared/mkelem.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { CachedEmbedElement, CachedEmbedProps } from '../shared/cached-embed.js';
 import { defineAkit } from './shared.js';
@@ -69,7 +70,7 @@ export class AkitRef extends CachedEmbedElement {
       const label = (this.textContent ?? '').replace(/\s+/g, ' ').trim();
       this.setAttribute('role', 'link');
       this.setAttribute('tabindex', '0');
-      this.setAttribute('aria-label', `Open ${kind}${label ? `: ${label}` : ` ${id.slice(0, 8)}`}`);
+      aria(this, `Open ${kind}${label ? `: ${label}` : ` ${id.slice(0, 8)}`}`);
     } else {
       this.removeAttribute('role');
       this.removeAttribute('tabindex');

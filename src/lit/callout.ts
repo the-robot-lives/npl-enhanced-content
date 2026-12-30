@@ -1,3 +1,4 @@
+import { aria } from '../shared/mkelem.js';
 import { SemElement } from './base.js';
 
 /**
@@ -19,7 +20,7 @@ export class SemCallout extends SemElement {
     super.connectedCallback();
     this.afterParse('callout', () => {
       if (!this.hasAttribute('role')) this.setAttribute('role', 'note');
-      if (!this.hasAttribute('aria-label')) this.setAttribute('aria-label', this.calloutLabel());
+      if (!this.hasAttribute('aria-label')) aria(this, this.calloutLabel());
     });
   }
 }

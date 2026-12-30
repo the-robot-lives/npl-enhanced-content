@@ -44,6 +44,7 @@
  * the module is terminal-independent and moves if the lead prefers.
  */
 
+import { aria } from '../shared/mkelem.js';
 import { LitElement, html, css, nothing, type TemplateResult } from 'lit';
 import type { PropertyValues } from 'lit';
 
@@ -230,7 +231,7 @@ export class SemScroll extends LitElement {
   protected updated(changed: PropertyValues): void {
     // Hidden entirely when the content fits (CORE-V2 §10).
     this.toggleAttribute('hidden', fits(this.#viewport()));
-    this.setAttribute('aria-label', this.label);
+    aria(this, this.label);
     this.setAttribute('aria-valuemin', '0');
     this.setAttribute('aria-valuemax', String(this.maxOffset));
     this.setAttribute('aria-valuenow', String(clampOffset(this.#viewport(), this.offset)));

@@ -10,7 +10,7 @@
 import type { EditorContext, ElementBinding } from './types.js';
 import { addItem, removeItem, setLink } from './actions.js';
 import { itemListItems } from './map.js';
-import { mk } from '../../shared/mkelem.js';
+import { mk , aria} from '../../shared/mkelem.js';
 
 const CHROME = 'data-sem-chrome';
 
@@ -60,7 +60,7 @@ export function showOutline(binding: ElementBinding, target: Element): void {
   chip.style.top = '-1.5em';
   chip.dataset.semEdChip = '1';
   const title = binding.descriptor?.title ?? target.tagName.toLowerCase();
-  chip.setAttribute('aria-label', `Edit ${title} (${target.tagName.toLowerCase()})`);
+  aria(chip, `Edit ${title} (${target.tagName.toLowerCase()})`);
   const name = mk(binding.el.ownerDocument, 'span');
   name.textContent = title;
   const tag = mk(binding.el.ownerDocument, 'span', 'sem-ed-chip-tag');
@@ -93,7 +93,7 @@ export function stampGlyphs(ctx: EditorContext, binding: ElementBinding): void {
     minus.setAttribute(CHROME, '');
     minus.dataset.glyph = 'minus';
     minus.textContent = '−';
-    minus.setAttribute('aria-label', `Remove ${list.label} ${i + 1} of ${items.length}`);
+    aria(minus, `Remove ${list.label} ${i + 1} of ${items.length}`);
     minus.addEventListener('click', () => removeItem(ctx, binding, item));
     item.appendChild(minus);
   });
@@ -106,7 +106,7 @@ export function stampGlyphs(ctx: EditorContext, binding: ElementBinding): void {
     plus.setAttribute(CHROME, '');
     plus.dataset.glyph = 'plus';
     plus.textContent = '+';
-    plus.setAttribute('aria-label', `Add ${list.label}`);
+    aria(plus, `Add ${list.label}`);
     plus.addEventListener('click', () => addItem(ctx, binding));
     parent.appendChild(plus);
   }

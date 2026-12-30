@@ -29,7 +29,7 @@ import { bindingFor } from '../editor/controller/attach.js';
 import { isRuntimeChrome } from '../editor/controller/map.js';
 import { createWindowTitlebar, WINDOW_CHROME } from '../shared/window-chrome.js';
 import type { RegionMap } from '../editor/schema/types.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 /** The wired frame maps to the host's model subtree (fallback children
  *  live inside the viewport; chrome maps to the host, never to content). */
@@ -78,7 +78,7 @@ registerDescriptor({
       viewport.className = WINDOW_CHROME.viewport;
       viewport.setAttribute('role', 'region');
       viewport.tabIndex = 0;
-      viewport.setAttribute('aria-label', `${fallbackTabTitle(el)} — browser viewport`);
+      aria(viewport, `${fallbackTabTitle(el)} — browser viewport`);
       frame.appendChild(viewport);
       el.appendChild(frame);
     }
@@ -101,7 +101,7 @@ registerDescriptor({
     if (fresh.length === 0) return;
     viewport.replaceChildren(...fresh);
     const title = fallbackTabTitle(el);
-    viewport.setAttribute('aria-label', `${title} — browser viewport`);
+    aria(viewport, `${title} — browser viewport`);
     if (el.hasAttribute('label')) {
       // label outranks every other title source — safe to sync even though
       // the element's resolved document title is unknown here

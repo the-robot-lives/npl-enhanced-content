@@ -14,7 +14,7 @@ import { inferSchema, parseViews, resolveView, visibleColumns, type TableData } 
 import { joinBuckets, parseQuery, runQuery, type Bucket, type BucketSet } from '../data/query.js';
 import { normalizeRef } from '../data/names.js';
 import { buildTable, wireSort, applyView } from './data-tableview.js';
-import { mk } from '../shared/mkelem.js';
+import { mk , aria} from '../shared/mkelem.js';
 
 const VISUALIZER = 'sem-data-visualizer, .sem-data-visualizer';
 const SOURCE = 'sem-data-source, .sem-data-source';
@@ -318,7 +318,7 @@ export function wireViewButtons(src: Element, table: HTMLTableElement, columns: 
   const current = resolveView(views, param(src, 'view'));
   const nav = mk(document, 'div', 'sem-data-views');
   nav.setAttribute('role', 'group');
-  nav.setAttribute('aria-label', 'Views');
+  aria(nav, 'Views');
   views.forEach((v) => {
     const b = mk(document, 'button');
     b.type = 'button';
