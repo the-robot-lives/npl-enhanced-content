@@ -16,6 +16,14 @@ Feature: sem-open-questions — the open-question answer form
     Then each typed answer reappears in its own input
     And unanswered questions stay empty
 
+  Scenario: An entry with options offers a multiple-choice form
+    Given an entry carrying sem-option children, one marked recommended
+    When the page loads with the SemText bundle
+    Then each option is a single-select button, the recommended one first and marked
+    And the entry's textarea is that choice's notes field
+    And the chosen option and its notes survive a reload
+    And the copy output carries "Chosen:" and "Notes:" lines for that entry
+
   Scenario: Copy produces Question/Answer pairs
     Given the reader has answered at least one question
     When the copy control is used

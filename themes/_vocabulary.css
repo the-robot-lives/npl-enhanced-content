@@ -4402,6 +4402,32 @@ sem-badge::before, .sem-badge::before { content: "•"; content: "•" / "neutra
   color: var(--sem-muted);
   min-height: 1.2em;
 }
+/* options chrome (sem-form-upgrade): choice buttons per question */
+.sem-open-questions-options {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0;
+}
+.sem-open-questions-option {
+  font: inherit;
+  text-align: left;
+  border: 1px solid var(--sem-border);
+  background: var(--sem-surface);
+  color: var(--sem-fg);
+  border-radius: 8px;
+  padding: 0.4rem 0.65rem;
+  cursor: pointer;
+}
+.sem-open-questions-option:hover { border-color: var(--sem-accent);
+  background: color-mix(in srgb, var(--sem-accent) 8%, var(--sem-surface)); }
+.sem-open-questions-option:focus-visible { outline: 2px solid var(--sem-accent); outline-offset: 2px; }
+.sem-open-questions-option[aria-pressed="true"] { border-color: var(--sem-accent);
+  background: color-mix(in srgb, var(--sem-accent) 12%, var(--sem-surface)); font-weight: 600; }
+.sem-open-questions-option-rec::after { content: " ★"; color: var(--sem-accent); font-weight: 700; }
+/* authored options hide once the component drives the entry (D12 gate) —
+   JS-off they read as a plain list inside the question */
+:is(sem-open-question, .sem-open-question) > :is(sem-option, .sem-option) { margin: 0.25rem 0; color: var(--sem-muted); }
+:is(sem-open-questions, .sem-open-questions)[data-sem-upgraded] :is(sem-open-question, .sem-open-question) > :is(sem-option, .sem-option) { display: none; }
 /* ── end sem-open-questions ── */
 
 /* ── sem-view-menu — floating view-options chrome (spec/schema/sem-view-menu.md).

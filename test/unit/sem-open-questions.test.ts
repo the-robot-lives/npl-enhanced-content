@@ -14,7 +14,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { SemOpenQuestions, SemOpenQuestion } from '../../src/lit/sem-open-questions.js';
-import { readLocal, removeLocal } from '../../src/shared/state.js';
+import { readLocal, removeLocal, writeLocal } from '../../src/shared/state.js';
 
 const KEY = 'semtext.open-questions.oq-spec';
 const AUTHORING = `
@@ -313,5 +313,164 @@ describe('sem-open-questions — auto-grow (SEMTEX-082 display audit)', () => {
       if (orig) Object.defineProperty(proto, 'scrollHeight', orig);
       else delete proto.scrollHeight;
     }
+  });
+});
+
+describe('sem-open-questions — options (sem-form-upgrade)', () => {
+  // same FNV-1a base-36 as the element (src/lit/sem-open-questions.ts hash)
+  const h = (s: string): string => {
+    let x = 5381;
+    for (let i = 0; i < s.length; ) x = Math.imul(x, 33) ^ s.charCodeAt(i++);
+    return (x >>> 0).toString(36);
+  };
+
+  const OPT_AUTHORING = `
+    <sem-open-question id="q1"><question>Deploy now?</question>
+      <sem-option>Hold for billing fix</sem-option>
+      <sem-option recommended>Approve merge + deploy</sem-option>
+    </sem-open-question>
+    <sem-open-question id="q2"><question>Free form?</question></sem-open-question>`;
+
+  async function mountOpt(): Promise<SemOpenQuestions> {
+    const el = document.createElement('sem-open-questions');
+    el.setAttribute('id', 'oq-spec');
+    el.innerHTML = OPT_AUTHORING;
+    document.body.appendChild(el);
+    if (!(el instanceof SemOpenQuestions)) customElements.upgrade(el);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    await el.updateComplete;
+    return el;
+  }
+
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    removeLocal(KEY);
+  });
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  it('renders one button per authored option, recommended first and marked', async () => {
+    const el = await mountOpt();
+    const rows = el.querySelectorAll('.sem-open-questions-options');
+    expect(rows).toHaveLength(1); // only q1 carries options
+    const btns = Array.from(
+      rows[0].querySelectorAll('.sem-open-questions-option'),
+    ) as HTMLButtonElement[];
+    expect(btns).toHaveLength(2);
+    expect(btns[0].textContent).toContain('Approve merge + deploy'); // recommended first
+    expect(btns[0].classList.contains('sem-open-questions-option-rec')).toBe(true);
+    expect(btns[1].classList.contains('sem-open-questions-option-rec')).toBe(false);
+    for (const b of btns) {
+      expect(b.getAttribute('aria-pressed')).toBe('false');
+      expect(b.getAttribute('type')).toBe('button');
+    }
+    // authored options stay readable in the light DOM (JS-off parity)
+    const authored = el.querySelectorAll('sem-open-question > sem-option');
+    expect(authored).toHaveLength(2);
+  });
+
+  it('clicking selects one option (single-select) and the choice persists', async () => {
+    const el = await mountOpt();
+    const btns = Array.from(
+      el.querySelectorAll('.sem-open-questions-option'),
+    ) as HTMLButtonElement[];
+    btns[1].click(); // pick the non-recommended one
+    expect(btns[1].getAttribute('aria-pressed')).toBe('true');
+    btns[0].click(); // switch — single select
+    expect(btns[0].getAttribute('aria-pressed')).toBe('true');
+    expect(btns[1].getAttribute('aria-pressed')).toBe('false');
+    const again = await mountOpt();
+    const reBtns = Array.from(
+      again.querySelectorAll('.sem-open-questions-option'),
+    ) as HTMLButtonElement[];
+    expect(reBtns[0].getAttribute('aria-pressed')).toBe('true'); // choice follows the question text
+    expect(reBtns[1].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('option entries get a notes textarea; free-form entries keep the plain answer label', async () => {
+    const el = await mountOpt();
+    const tas = Array.from(
+      el.querySelectorAll('.sem-open-questions-answer'),
+    ) as HTMLTextAreaElement[];
+    expect(tas).toHaveLength(2);
+    expect(tas[0].getAttribute('aria-label')).toBe('Deploy now? — notes');
+    expect(tas[1].getAttribute('aria-label')).toBe('Free form?'); // unchanged contract
+  });
+
+  it('copy lists Chosen + Notes for option entries, Answer for free-form entries', async () => {
+    const el = await mountOpt();
+    const btns = Array.from(
+      el.querySelectorAll('.sem-open-questions-option'),
+    ) as HTMLButtonElement[];
+    btns[1].click();
+    const tas = Array.from(
+      el.querySelectorAll('.sem-open-questions-answer'),
+    ) as HTMLTextAreaElement[];
+    tas[0].value = 'after billing is fixed';
+    tas[0].dispatchEvent(new Event('input'));
+    tas[1].value = 'plain answer';
+    tas[1].dispatchEvent(new Event('input'));
+    let wrote = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (t: string) => { wrote = t; } },
+      configurable: true,
+    });
+    const copy = el.querySelector('.sem-open-questions-copy') as HTMLButtonElement;
+    copy.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(wrote).toContain('Question: Deploy now?\nChosen: Hold for billing fix\nNotes: after billing is fixed');
+    expect(wrote).toContain('Question: Free form?\nAnswer: plain answer');
+  });
+
+  it('copy shows an em-dash placeholder when nothing is chosen', async () => {
+    const el = await mountOpt();
+    let wrote = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (t: string) => { wrote = t; } },
+      configurable: true,
+    });
+    const copy = el.querySelector('.sem-open-questions-copy') as HTMLButtonElement;
+    copy.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(wrote).toContain('Chosen: —');
+    expect(wrote).toContain('Notes: —');
+  });
+
+  it('restores a {chosen, notes} payload and a legacy string payload alike', async () => {
+    writeLocal(
+      KEY,
+      JSON.stringify({
+        [h('Deploy now?')]: { c: 'Approve merge + deploy', n: 'ship it' },
+        [h('Free form?')]: 'legacy plain answer',
+      }),
+    );
+    const el = await mountOpt();
+    const btns = Array.from(
+      el.querySelectorAll('.sem-open-questions-option'),
+    ) as HTMLButtonElement[];
+    expect(btns[0].getAttribute('aria-pressed')).toBe('true'); // recommended one was chosen
+    const tas = Array.from(
+      el.querySelectorAll('.sem-open-questions-answer'),
+    ) as HTMLTextAreaElement[];
+    expect(tas[0].value).toBe('ship it');
+    expect(tas[1].value).toBe('legacy plain answer'); // old bundle's string payload still reads
+  });
+
+  it('re-wiring a copied collection keeps exactly one options row per entry', async () => {
+    const el = await mountOpt();
+    const twin = document.createElement('sem-open-questions');
+    twin.setAttribute('id', 'oq-spec');
+    twin.innerHTML = el.innerHTML; // wired DOM, chrome included
+    document.body.appendChild(twin);
+    if (!(twin instanceof SemOpenQuestions)) customElements.upgrade(twin);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await twin.updateComplete;
+    await twin.updateComplete;
+    expect(twin.querySelectorAll('.sem-open-questions-options')).toHaveLength(1);
+    expect(twin.querySelectorAll('.sem-open-questions-option')).toHaveLength(2);
+    const labels = Array.from(
+      twin.querySelectorAll('.sem-open-questions-answer'),
+    ).map((b) => b.getAttribute('aria-label'));
+    expect(labels).toEqual(['Deploy now? — notes', 'Free form?']);
   });
 });

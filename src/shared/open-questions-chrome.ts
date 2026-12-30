@@ -10,4 +10,10 @@ export const OPEN_QUESTIONS_CHROME = [
   'sem-open-questions-copy',
   'sem-open-questions-status',
   'sem-open-questions-answer',
+  // options chrome (sem-form-upgrade): row container, choice button,
+  // recommended marker, selected state
+  'sem-open-questions-options',
+  'sem-open-questions-option',
+  'sem-open-questions-option-rec',
+  'sem-open-questions-option-chosen',
 ] as const;
