@@ -17,7 +17,7 @@
  * authorable chrome that mints and consumes those links.
  */
 
-import { param } from '../shared/attr.js';
+import { chrome, param } from '../shared/attr.js';
 import { canCopy, copyText } from '../shared/clipboard.js';
 import { closeModalShell, modalShellOpenFor, openModalShell } from '../shared/modal.js';
 import { setParam } from '../shared/state.js';
@@ -107,13 +107,13 @@ export function wireDataTools(container: Element): void {
   // bar/buttons below are chrome.
   const bar = mk(document, 'div', 'sem-data-tools');
   // Runtime chrome (§2.4): positional mapping must skip it.
-  bar.setAttribute('data-sem-chrome', '');
+  chrome(bar);
 
   const expand = mk(document, 'button');
   expand.type = 'button';
   expand.className = 'sem-data-expand';
   // Runtime chrome (§2.4): positional mapping must skip it.
-  expand.setAttribute('data-sem-chrome', '');
+  chrome(expand);
   expand.textContent = 'Expand';
   expand.setAttribute('aria-haspopup', 'dialog');
   expand.setAttribute('aria-expanded', 'false');
