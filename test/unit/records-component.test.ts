@@ -47,3 +47,32 @@ describe('extraction — component-inventory pair', () => {
     expect(rec!.text).toContain('waitlist intake');
   });
 });
+
+describe('extraction — sem-open-questions option parity (SEMTEX-090)', () => {
+  it('authored options stay in the record; generated chrome and typed answers do not', async () => {
+    const { SemOpenQuestions } = await import('../../src/lit/sem-open-questions.js');
+    const host = document.createElement('sem-open-questions');
+    host.id = 'oq-x';
+    host.innerHTML = `
+      <sem-open-question id="q1"><question>Deploy now?</question>
+        <sem-option recommended>Approve merge</sem-option>
+        <sem-option>Hold</sem-option>
+      </sem-open-question>`;
+    document.body.appendChild(host);
+    if (!(host instanceof SemOpenQuestions)) customElements.upgrade(host);
+    await new Promise((r) => setTimeout(r, 0));
+    await host.updateComplete;
+    await host.updateComplete;
+    // simulate a typed answer + copied chrome living in the wired DOM
+    const ta = host.querySelector('textarea') as HTMLTextAreaElement;
+    ta.value = 'typed secret answer';
+    const rec = extractRecords(document).find((r) => r.type === 'sem-open-questions');
+    expect(rec).toBeTruthy();
+    expect(rec!.text).toContain('Deploy now?');
+    expect(rec!.text).toContain('Approve merge'); // authored option = authored content
+    expect(rec!.text).toContain('Hold');
+    expect(rec!.text).not.toContain('typed secret answer'); // reader state, not record
+    expect(rec!.text).not.toContain('Copy answers'); // chrome excluded
+    document.body.innerHTML = '';
+  });
+});

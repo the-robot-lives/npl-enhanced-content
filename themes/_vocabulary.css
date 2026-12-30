@@ -4427,6 +4427,9 @@ sem-badge::before, .sem-badge::before { content: "•"; content: "•" / "neutra
 /* authored options hide once the component drives the entry (D12 gate) —
    JS-off they read as a plain list inside the question */
 :is(sem-open-question, .sem-open-question) > :is(sem-option, .sem-option) { margin: 0.25rem 0; color: var(--sem-muted); }
+/* JS-off recommended marker: the authored element keeps source order and
+   shows the star; the enhanced tier's chrome buttons carry their own */
+:is(sem-open-question, .sem-open-question) > :is(sem-option, .sem-option):is([recommended], [data-recommended])::after { content: " ★"; color: var(--sem-accent); font-weight: 700; }
 :is(sem-open-questions, .sem-open-questions)[data-sem-upgraded] :is(sem-open-question, .sem-open-question) > :is(sem-option, .sem-option) { display: none; }
 /* ── end sem-open-questions ── */
 

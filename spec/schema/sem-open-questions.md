@@ -43,10 +43,15 @@ An entry MAY carry direct `sem-option` children (alias `.sem-option`, the
 each option becomes a single-select button row (recommended choice first,
 marked); the entry's textarea becomes that choice's notes field. The
 `recommended` (or `data-recommended`) attribute marks the suggested
-choice — it renders first and carries a visible marker, in both tiers.
-Entries with no options keep the free-form answer contract unchanged.
-Chosen option + notes persist with the answers (below); the copy output
-gains `Chosen:` and `Notes:` lines per option entry.
+choice. Enhanced tier: the recommended button renders FIRST regardless
+of authored order and carries a visible marker. JS-off: authored order
+is preserved — author the recommended choice first — and the marker is
+the vocabulary CSS star on `[recommended]`; the same star marks the
+generated button. Choices are keyed by their TEXT (duplicate option
+texts within one entry cannot be distinguished — author distinct
+labels). Entries with no options keep the free-form answer contract
+unchanged. Chosen option + notes persist with the answers (below); the
+copy output gains `Chosen:` and `Notes:` lines per option entry.
 
 Class-form alias (conventions Appendix A): `div.sem-open-questions` ›
 `div.sem-open-question` › `.sem-question` — same dual-form contract as

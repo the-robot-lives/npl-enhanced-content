@@ -7,6 +7,12 @@ import { OPEN_QUESTIONS_CHROME } from '../shared/open-questions-chrome.js';
 
 const ENTRY = ':scope > ' + sel('open-question');
 const OPTION = ':scope > ' + sel('option');
+// named chrome slots (robot-review #144 note: numeric indices into the
+// canonical list are positional by design — the extractor shares it — but
+// the call sites read by name)
+const ROW_CLS = OPEN_QUESTIONS_CHROME[4];
+const BTN_CLS = OPEN_QUESTIONS_CHROME[5];
+const REC_CLS = OPEN_QUESTIONS_CHROME[6];
 // the generated-chrome purge selector, from the canonical class list —
 // the answer textarea carries its class, so no tag qualifier is needed
 const CHROME = OPEN_QUESTIONS_CHROME.map((c) => '.' + c).join(', ');
@@ -96,11 +102,11 @@ export class SemOpenQuestions extends SemElement {
         const otext = (o.textContent || '').trim();
         if (!otext) continue;
         const rec = o.hasAttribute('recommended') || o.hasAttribute('data-recommended');
-        const btn = mk(document, 'button', OPEN_QUESTIONS_CHROME[5]);
+        const btn = mk(document, 'button', BTN_CLS);
         btn.type = 'button';
         btn.setAttribute('aria-pressed', 'false');
         btn.textContent = rec ? otext + ' (recommended)' : otext;
-        if (rec) btn.classList.add(OPEN_QUESTIONS_CHROME[6]);
+        if (rec) btn.classList.add(REC_CLS);
         opts.push({ text: otext, rec, btn });
       }
       const ta = mk(document, 'textarea', OPEN_QUESTIONS_CHROME[3]);
@@ -111,7 +117,7 @@ export class SemOpenQuestions extends SemElement {
       const entry: Entry = { id: hash(text), text, ta, opts, chosen: null };
       if (opts.length) {
         opts.sort((a, b) => Number(b.rec) - Number(a.rec)); // recommended first
-        const row = mk(document, 'div', OPEN_QUESTIONS_CHROME[4]);
+        const row = mk(document, 'div', ROW_CLS);
         row.setAttribute('role', 'group');
         aria(row, `${text} — choose one`);
         for (const o of opts) {

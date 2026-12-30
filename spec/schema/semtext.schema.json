@@ -1206,6 +1206,14 @@
         "sem-open-question"
       ]
     },
+    "sem-option": {
+      "source": "spec/schema/sem-question.md (quiz options) + spec/schema/sem-open-questions.md (choice options)",
+      "record": false,
+      "attributes": {
+        "recommended": { "type": "boolean" },
+        "correct": { "type": "boolean" }
+      }
+    },
     "sem-open-question": {
       "source": "spec/schema/sem-open-questions.md",
       "record": true,
