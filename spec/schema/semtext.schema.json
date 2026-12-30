@@ -1211,7 +1211,9 @@
       "record": false,
       "attributes": {
         "recommended": { "type": "boolean" },
-        "correct": { "type": "boolean" }
+        "correct": { "type": "boolean" },
+        "data-recommended": { "type": "boolean" },
+        "data-correct": { "type": "boolean" }
       }
     },
     "sem-open-question": {
@@ -1223,7 +1225,8 @@
       ],
       "attributes": {},
       "children": [
-        "question"
+        "question",
+        "sem-option"
       ],
       "childRules": [
         {

@@ -73,6 +73,7 @@ describe('extraction — sem-open-questions option parity (SEMTEX-090)', () => {
     expect(rec!.text).toContain('Hold');
     expect(rec!.text).not.toContain('typed secret answer'); // reader state, not record
     expect(rec!.text).not.toContain('Copy answers'); // chrome excluded
+    expect(rec!.text).not.toContain('(recommended)'); // chrome-only suffix: buttons never mint
     document.body.innerHTML = '';
   });
 });
